@@ -109,8 +109,7 @@
 }
 
 .sops-markdown-editor .cm-editor.cm-focused {
-  outline: 1px solid #99b5a4;
-  outline-offset: -1px;
+  outline: none;
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
