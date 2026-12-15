@@ -304,7 +304,7 @@ function EditSkill({ skill }: { skill: Skill }) {
   const [links, setLinks] = useState(skill.apps)
   const [rename, setRename] = useState('')
   const [file, setFile] = useState('')
-  const [confirm, setConfirm] = useState<'remove' | 'undo'>()
+  const [confirm, setConfirm] = useState<'remove' | 'undo' | 'file'>()
   const close = () => { if (!busy) show(undefined) }
   const readOnly = Boolean(setup.readOnly)
   const changed = links.length !== skill.apps.length || links.some(id => !skill.apps.includes(id))
@@ -329,11 +329,7 @@ function EditSkill({ skill }: { skill: Skill }) {
       }
       const existing = await call('document', { id })
       if (existing.draft || existing.disk !== null) throw new Error('Choose a new file path.')
-      await draft.load(id)
-      const loaded = await call('document', { id })
-      if (loaded.version !== existing.version) throw new Error('This file path changed. Choose a new file path.')
-      draft.change('')
-      await draft.save()
+      await call('save',{edits:[{id,version:existing.version,text:''}]})
       await source(id)
       notify('File added to the private draft.')
     })
@@ -362,6 +358,19 @@ function EditSkill({ skill }: { skill: Skill }) {
           onChange={event => setFile(event.target.value)}/></label>
         <button className="button" disabled={busy || !file.trim()}>Add file</button>
       </form>
+      {draft.doc && draft.doc.id !== main && <div className="stack">
+        <button className="link danger" onClick={() => setConfirm('file')}>Remove {assetName(draft.doc.id)}…</button>
+        {confirm === 'file' && <div className="note-box stack">
+          <p>Remove this file from the skill? You can review the affected copies before applying.</p>
+          <button className="button danger" disabled={busy} onClick={() => modify(async () => {
+            const doc = draft.doc
+            if (!doc || doc.id === main || skillOf(doc.id) !== skill.id) throw new Error('Choose a supporting file first.')
+            await call('save',{edits:[{id:doc.id,version:doc.version,text:null}]})
+            await source(main)
+            notify('Removed the file from the draft.')
+          })}>Remove file from draft</button>
+        </div>}
+      </div>}
       <form className="row wrap skills-panel-form" onSubmit={event => {
         event.preventDefault()
         modify(async () => {

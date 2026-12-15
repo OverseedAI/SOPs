@@ -40,7 +40,7 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
     notify(result.result)
   })
   const blocked = !!plan?.blocked.length || plan?.changes.some(c=>c.needsApproval)
-  const hasChanges = !!plan && (plan.changes.length > 0 || plan.publication.length > 0 || (mode === 'apply' && setup.linkDrafts.length > 0))
+  const hasChanges = !!plan && (plan.changes.length > 0 || plan.publication.length > 0 || plan.links.length > 0)
   const sharing = info.computers.filter(c=>c.sending)
   const showApps = mode !== 'restore'
   const choice = () => {setMode(mode === 'apply' ? 'publish' : 'apply');setChecked(false)}
@@ -68,9 +68,11 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
       </div>
     </div>}
     {busy ? <p role="status">Checking files…</p> : plan && !error && <>
-      {setup.linkDrafts.length > 0 && (mode === 'apply' || mode === 'publish') && <p className="note-box">
-        Save skill availability for {setup.linkDrafts.join(', ')}. Unchecked apps keep their current files.
-      </p>}
+      {plan.links.length > 0 && <div className="stack note-box">
+        <h3>Skill availability</h3>
+        {plan.links.map(link => <p key={link.skill}><strong>{link.skill}</strong> · {link.before.join(', ') || 'No apps'} → {link.after.join(', ') || 'No apps'}</p>)}
+        {showApps && <small>Unchecked apps keep their current files.</small>}
+      </div>}
       {plan.branch && <p className="note-box">Branch <code>{plan.branch.branch}</code> · {plan.branch.head.slice(0,9)} · Remote {plan.branch.upstream.slice(0,9)}</p>}
       {plan.blocked.map((note,i)=><Alert key={i}>{note}</Alert>)}
       {!!plan.blocked.length && <button className="link" onClick={() => show({type:'manageDrafts'})}>Open private edits</button>}

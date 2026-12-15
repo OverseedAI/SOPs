@@ -46,11 +46,24 @@ fn folders(path: &Path) -> Result<Vec<String>> {
     let mut result = Vec::new();
     for entry in fs::read_dir(path)?.take(1000).flatten() {
         let id = entry.file_name().to_string_lossy().to_string();
-        if safe_name(&id) && (entry.file_type()?.is_dir() || entry.file_type()?.is_symlink()) {
+        let kind = entry.file_type()?;
+        if safe_name(&id) && (kind.is_symlink() || (kind.is_dir() && !empty_folder(&entry.path())))
+        {
             result.push(id);
         }
     }
     Ok(result)
+}
+
+fn empty_folder(path: &Path) -> bool {
+    check_path(path).is_ok()
+        && WalkDir::new(path)
+            .min_depth(1)
+            .follow_links(false)
+            .into_iter()
+            .take(513)
+            .enumerate()
+            .all(|(index, entry)| index < 512 && entry.is_ok_and(|file| file.file_type().is_dir()))
 }
 
 fn assets(folder: &Path, strict: bool) -> Result<Vec<String>> {
@@ -76,6 +89,14 @@ fn assets(folder: &Path, strict: bool) -> Result<Vec<String>> {
                 .strip_prefix(folder)?
                 .to_string_lossy()
                 .replace('\\', "/");
+            if entry.file_type().is_file()
+                && matches!(
+                    entry.file_name().to_str(),
+                    Some(".DS_Store" | "Thumbs.db" | "desktop.ini")
+                )
+            {
+                continue;
+            }
             let safe = entry.file_type().is_file()
                 && validate_relative(&id).is_ok()
                 && supported_asset(&id);
@@ -275,6 +296,18 @@ impl Workspace {
         self.save()
     }
 
+    fn available_skill_name(&self, id: &str) -> Result<bool> {
+        validate_name(id)?;
+        let dir = checked(&self.state.setup.root, &format!("shared/skills/{id}"))?;
+        Ok((!dir.try_exists()? || empty_folder(&dir))
+            && !self
+                .state
+                .ledger
+                .drafts
+                .keys()
+                .any(|path| skill_id(path).is_some_and(|name| name.eq_ignore_ascii_case(id))))
+    }
+
     pub fn new_skill(
         &mut self,
         title: &str,
@@ -287,14 +320,7 @@ impl Workspace {
             "Choose a short skill name."
         );
         ensure!(
-            self.skill_files(&id, false)?.is_empty()
-                && !self
-                    .state
-                    .setup
-                    .root
-                    .join("shared/skills")
-                    .join(&id)
-                    .exists(),
+            self.available_skill_name(&id)?,
             "That name is already in use. Choose a different name."
         );
         let mut sources = SourceMap::new();
@@ -350,15 +376,7 @@ impl Workspace {
         let new_id = rename.map(slug);
         if let Some(next) = &new_id {
             ensure!(
-                next != id
-                    && self.skill_files(next, false)?.is_empty()
-                    && !self
-                        .state
-                        .setup
-                        .root
-                        .join("shared/skills")
-                        .join(next)
-                        .exists(),
+                next != id && self.available_skill_name(next)?,
                 "Choose an unused skill name."
             );
             let ledger = &mut self.state.ledger;
@@ -480,7 +498,7 @@ impl Workspace {
                     agent.name
                 );
                 let known = ledger.copies.keys().any(|path| path.starts_with(&dir));
-                ensure!(!dir.exists() || known || fs::read_dir(&dir)?.next().is_none(),
+                ensure!(!dir.exists() || known || empty_folder(&dir),
                     "{} already has a local copy of {id}. Keep it and unlink this skill, or choose another name.", agent.name);
                 for file in &files {
                     ensure!(valid_source(file), "Choose a supported skill file.");

@@ -203,6 +203,20 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
     ws.discard_skill("inspect-a-change")?;
     assert!(!ws.document(&skill_path(&id))?.deleted);
     assert!(ws.state.ledger.drafts.is_empty() && ws.state.ledger.link_drafts.is_empty());
+    ws.set_links(&id, BTreeSet::new())?;
+    let unlink = ws.review(Options::default())?;
+    assert_eq!(unlink.links.len(), 1);
+    let unlinked = ws.confirm(Options::default(), &unlink.token)?;
+    assert!(ws.link_targets(&id).is_empty() && copy.exists());
+    let restore = Options {
+        action: Action::Restore,
+        receipt: Some(unlinked.id),
+        ..Options::default()
+    };
+    let undo = ws.review(restore.clone())?;
+    assert!(undo.changes.is_empty());
+    ws.confirm(restore, &undo.token)?;
+    assert!(ws.link_targets(&id).contains("codex"));
     fs::write(&copy, "Local changes")?;
     ws.change_skill(&id, None)?;
     assert!(!ws.review(here())?.can_confirm());

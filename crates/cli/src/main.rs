@@ -10,7 +10,7 @@ use sops_core::{
     history::Receipt,
     pairing,
     profile::{device_name, valid_display, Profile, Workspace},
-    review::{Action, Change, Kind, Options},
+    review::{Action, Change, Options},
 };
 use std::{
     io::{self, IsTerminal, Write},
@@ -285,9 +285,6 @@ fn reviewed(
         "Use --dry-run to review the destination, then pass its ID with --confirm."
     );
     let mut workspace = profile.inspect_state()?;
-    let sources_only = selection
-        .as_ref()
-        .is_some_and(|selection| selection.sources_only);
     if let Some(selection) = selection {
         let implicit = matches!(options.action, Action::Publish | Action::Update)
             && interactive()
@@ -298,10 +295,7 @@ fn reviewed(
         options.overwrite = targets.overwrite;
     }
     let plan = workspace.review(options.clone())?;
-    let needs_skill_apply = sources_only
-        && (!workspace.state.ledger.link_drafts.is_empty()
-            || plan.changes.iter().any(|change| change.kind == Kind::Skill));
-    let can_confirm = plan.can_confirm() && !needs_skill_apply;
+    let can_confirm = plan.can_confirm();
     if approval.confirm.is_none() {
         output.print(json!({
             "action": options.action,
@@ -309,7 +303,7 @@ fn reviewed(
             "targets": options.targets,
             "reviewId": plan.token,
             "canConfirm": can_confirm,
-            "requiresSkillApply": needs_skill_apply,
+            "links": plan.links,
             "blockedCount": plan.blocked.len(),
             "changes": plan.changes.iter().map(|change| change_info(change, output.show_text)).collect::<Vec<_>>(),
             "publication": plan.publication.iter().map(|change| change_info(change, output.show_text)).collect::<Vec<_>>(),
@@ -324,8 +318,8 @@ fn reviewed(
                     print_change(change, output.show_text);
                 }
             }
-            if needs_skill_apply {
-                println!("Pending skill installations require a review with local targets.");
+            for link in &plan.links {
+                println!("Skill {} available to {:?} (previously {:?})", terminal_text(&link.skill), link.after, link.before);
             }
             for blocker in &plan.blocked {
                 println!("{}", terminal_text(blocker));
@@ -356,7 +350,7 @@ fn reviewed(
 fn receipt_info(receipt: &Receipt) -> Value {
     json!({
         "id": receipt.id, "at": receipt.at, "action": receipt.action,
-        "revision": receipt.revision, "pathCount": receipt.paths.len(),
+        "revision": receipt.revision, "pathCount": receipt.paths.len(), "linkCount": receipt.links.len(),
         "commit": receipt.commit, "pushed": receipt.pushed, "complete": receipt.complete,
     })
 }

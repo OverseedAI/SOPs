@@ -51,10 +51,18 @@ pub struct Change {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct LinkChange {
+    pub skill: String,
+    pub before: BTreeSet<String>,
+    pub after: BTreeSet<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Review {
     pub token: String,
     pub options: Options,
     pub changes: Vec<Change>,
+    pub links: Vec<LinkChange>,
     pub blocked: Vec<String>,
     pub publication: Vec<Change>,
     pub branch: Option<Revision>,
@@ -179,6 +187,14 @@ impl Review {
     }
 
     fn record_sources(&mut self, ws: &Workspace) -> Result<()> {
+        let ledger = &ws.state.ledger;
+        for (id, apps) in &ledger.link_drafts {
+            self.links.push(LinkChange {
+                skill: id.clone(),
+                before: ledger.links.get(id).cloned().unwrap_or_default(),
+                after: apps.clone(),
+            });
+        }
         for (id, draft) in &ws.state.ledger.drafts {
             let doc = ws.document(id)?;
             if doc.conflict {
@@ -277,6 +293,31 @@ impl Review {
             .as_deref()
             .context("Choose a backup from History.")?;
         let backup = ws.backup(id)?;
+        for link in &backup.link_changes {
+            ensure!(
+                !ws.state.ledger.link_drafts.contains_key(&link.skill),
+                "Review the pending changes to {} before restoring.",
+                link.skill
+            );
+            let current = ws.link_targets(&link.skill);
+            if current == link.before {
+                continue;
+            }
+            ensure!(
+                current == link.after,
+                "The apps using {} have changed since this backup.",
+                link.skill
+            );
+            ensure!(
+                link.before.iter().all(|id| ws.agent(id).is_ok()),
+                "A previously linked app is no longer available."
+            );
+            self.links.push(LinkChange {
+                skill: link.skill.clone(),
+                before: current,
+                after: link.before.clone(),
+            });
+        }
         for old in backup.changes.iter().rev() {
             let current = read(&old.path)?;
             if current == old.before {
@@ -299,7 +340,7 @@ impl Review {
             self.changes.push(inverse);
         }
         ensure!(
-            !self.changes.is_empty(),
+            !self.changes.is_empty() || !self.links.is_empty(),
             "These files already match the backup."
         );
         Ok(())
@@ -320,6 +361,7 @@ impl Review {
         }
         self.revision = fingerprint(&(
             &self.outputs,
+            &self.links,
             &self
                 .changes
                 .iter()
@@ -338,6 +380,7 @@ impl Workspace {
         let mut plan = Review {
             options,
             changes: vec![],
+            links: vec![],
             publication: vec![],
             branch: None,
             blocked: vec![],

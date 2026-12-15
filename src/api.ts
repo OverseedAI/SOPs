@@ -98,10 +98,13 @@ export type Change = {
   previous: string | null
   needsApproval: boolean
 }
+export type LinkChange = { skill: string, before: string[], after: string[] }
+
 export type Review = {
   token: string
   options: Options
   changes: Change[]
+  links: LinkChange[]
   blocked: string[]
   publication: Change[]
   branch: { head: string, upstream: string, branch: string } | null
@@ -114,6 +117,7 @@ export type Receipt = {
   action: Action
   revision: string
   paths: string[]
+  links: LinkChange[]
   result: string
   commit: string | null
   complete: boolean

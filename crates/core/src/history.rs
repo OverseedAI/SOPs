@@ -1,16 +1,12 @@
 use crate::{
     profile::{Output, Workspace},
     repository,
-    review::{Action, Change, Kind, Options, Review},
+    review::{Action, Change, Kind, LinkChange, Options, Review},
     storage::*,
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::PathBuf,
-};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 use uuid::Uuid;
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -21,6 +17,8 @@ pub struct Receipt {
     pub action: Action,
     pub revision: String,
     pub paths: Vec<PathBuf>,
+    #[serde(default)]
+    pub links: Vec<LinkChange>,
     pub result: String,
     pub commit: Option<String>,
     pub pushed: bool,
@@ -30,7 +28,8 @@ pub struct Receipt {
 #[derive(Serialize, Deserialize)]
 pub struct Backup {
     pub changes: Vec<Change>,
-    pub links: BTreeMap<String, BTreeSet<String>>,
+    #[serde(default)]
+    pub link_changes: Vec<LinkChange>,
     pub copies: BTreeMap<PathBuf, String>,
     pub outputs: BTreeMap<String, Output>,
 }
@@ -68,7 +67,7 @@ impl Workspace {
         let ledger = &self.state.ledger;
         let backup = Backup {
             changes: plan.changes.clone(),
-            links: ledger.links.clone(),
+            link_changes: plan.links.clone(),
             copies: ledger.copies.clone(),
             outputs: ledger.outputs.clone(),
         };
@@ -79,6 +78,7 @@ impl Workspace {
             action: plan.options.action,
             revision: plan.revision.clone(),
             paths: plan.changes.iter().map(|c| c.path.clone()).collect(),
+            links: plan.links.clone(),
             result: "Backed up. Check the files before resuming.".into(),
             commit: None,
             pushed: false,
@@ -170,20 +170,24 @@ impl Workspace {
         } else if !matches!(action, Action::Restore | Action::Update) {
             ledger.drafts.clear();
             ledger.renames.clear();
-            for (id, apps) in std::mem::take(&mut ledger.link_drafts) {
-                if apps.is_empty() {
-                    ledger.links.remove(&id);
-                } else {
-                    ledger.links.insert(id, apps);
-                }
+            ledger.link_drafts.clear();
+        }
+        for link in &plan.links {
+            if link.after.is_empty() {
+                ledger.links.remove(&link.skill);
+            } else {
+                ledger.links.insert(link.skill.clone(), link.after.clone());
             }
         }
         if let Some(backup) = restore {
-            if plan.changes.iter().any(|v| v.kind == Kind::Skill) {
-                ledger.links = backup.links;
-                ledger.copies = backup.copies;
-            }
             for change in &plan.changes {
+                if change.kind == Kind::Skill {
+                    if let Some(old) = backup.copies.get(&change.path) {
+                        ledger.copies.insert(change.path.clone(), old.clone());
+                    } else {
+                        ledger.copies.remove(&change.path);
+                    }
+                }
                 if change.kind == Kind::Output {
                     if let Some(old) = backup.outputs.get(&change.id) {
                         ledger.outputs.insert(change.id.clone(), old.clone());
@@ -255,7 +259,7 @@ impl Workspace {
             !plan.changes.is_empty()
                 || !plan.publication.is_empty()
                 || !plan.outputs.is_empty()
-                || !self.state.ledger.link_drafts.is_empty()
+                || !plan.links.is_empty()
                 || incoming.is_some(),
             "Everything is already up to date."
         );
