@@ -1,12 +1,30 @@
+x-builder: &builder
+  network_mode: bridge
+  user: "${SOPS_BUILD_USER:-0:0}"
+  environment:
+    HOME: /build
+    CARGO_HOME: /build/cargo
+    CARGO_TARGET_DIR: /build/target
+    CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-4}
+    COREPACK_HOME: /build/corepack
+    XDG_CACHE_HOME: /build/cache
+
 services:
   linux:
+    <<: *builder
     build:
       context: .
       dockerfile: packaging/linux.Dockerfile
     volumes:
       - .:/project:ro
       - ${SOPS_BUILD_DIR:-./target/linux}:/build
-    environment:
-      CARGO_HOME: /build/cargo
-      CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-4}
     command: ["bash", "/project/packaging/linux.sh"]
+  windows:
+    <<: *builder
+    build:
+      context: .
+      dockerfile: packaging/windows.Dockerfile
+    volumes:
+      - .:/project:ro
+      - ${SOPS_BUILD_DIR:-./target/windows}:/build
+    command: ["bash", "/project/packaging/windows.sh"]
