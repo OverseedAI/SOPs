@@ -187,12 +187,13 @@ pub enum Operation {
         code: String,
         name: String,
     },
+    ShareChoices,
     Offer {
-        skills: BTreeSet<String>,
+        selected: BTreeSet<String>,
     },
     Approve {
         request_id: String,
-        skills: BTreeSet<String>,
+        selected: BTreeSet<String>,
         revision: String,
     },
     Incoming {
@@ -336,12 +337,13 @@ impl ActiveSetup {
             Invite => json!(self.hub.invite()?),
             Cancel => json!(self.hub.cancel()?),
             Join { code, name } => json!(self.hub.request(&code, &name)?),
-            Offer { skills } => json!(pairing::available(profile, &skills)?),
+            ShareChoices => json!(pairing::choices(profile)?),
+            Offer { selected } => json!(pairing::available(profile, &selected)?),
             Approve {
                 request_id,
-                skills,
+                selected,
                 revision,
-            } => json!(self.hub.approve(&request_id, &skills, &revision)?),
+            } => json!(self.hub.approve(&request_id, &selected, &revision)?),
             Incoming {
                 id,
                 targets,

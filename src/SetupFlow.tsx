@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
-import { call, shared, toggle, type Activity, type Inspection, type Incoming } from './api'
+import { call, shared, skillFile, skillOf, toggle, type Activity, type Inspection, type Incoming } from './api'
 import type { Flow, ShellActions } from './desk'
 import { Alert, Mark, Select, useAction, useLoad } from './components/Controls'
 import { Diff, FileChange } from './components/Diff'
@@ -187,10 +187,23 @@ function Invite(props:Props) {
 }
 
 function Approve({activity,cancel,done,info}:Props & {activity:Activity,cancel:()=>void,done:()=>Promise<void>}) {
-  const [skills,setSkills] = useState<string[]>([])
+  const [selected,setSelected] = useState<string[]>([])
   const [choose,setChoose] = useState(false)
-  const {data,error,busy} = useLoad(() => call('offer',{skills}),[skills])
-  const list = useLoad(() => call('skills'),[])
+  const {data,error,busy} = useLoad(() => call('offer',{selected}),[selected])
+  const list = useLoad(() => call('shareChoices'),[])
+  const label = (path:string) => {
+    if (path === shared) return 'Shared instructions'
+    const id = skillOf(path)
+    if (id) return id + ' · ' + path.split('/').slice(3).join('/')
+    const app = path.split('/')[1]
+    return (info.setup?.agents.find(agent => agent.id === app)?.name ?? app) + ' additions'
+  }
+  const chooseFile = (path:string) => {
+    const id = skillOf(path)
+    if (id && path === skillFile(id) && selected.includes(path)) {
+      setSelected(selected.filter(file => skillOf(file) !== id))
+    } else setSelected(toggle(selected,path))
+  }
   const send = useAction()
   const name = activity.requester
   return <main className="onboarding pairing-page"><section>
@@ -202,17 +215,22 @@ function Approve({activity,cancel,done,info}:Props & {activity:Activity,cancel:(
         {!busy && data && !error && Object.entries(data.files).map(([file, text]) =>
           <details key={file} className="tinted">
             <summary className="item"><Check size={18}/>
-              <span className="grow"><strong>{file === shared ? 'Shared instructions' : file.split('/')[2]}</strong>
+              <span className="grow"><strong>{label(file)}</strong>
                 <small>Applied version · {file}</small></span><span className="button compact">Read</span></summary>
             <pre className="file-view">{text}</pre>
           </details>)}
-        <div className="item"><div><strong>Skills</strong><small>{skills.length ? 'Only selected SKILL.md files' : 'Optional. None selected.'}</small></div>
-          <button className="button" onClick={() => setChoose(v=>!v)}>{choose ? 'Done' : 'Choose skills'}</button></div>
+        <div className="item"><div><strong>App additions and skills</strong><small>{selected.length ? 'Only selected files' : 'Optional. None selected.'}</small></div>
+          <button className="button" onClick={() => setChoose(v=>!v)}>{choose ? 'Done' : 'Choose files'}</button></div>
         {choose && <div className="stack note-box">
           {list.error && <Alert>{list.error}</Alert>}
-          {!list.data?.some(s=>s.shared) && <p>No shared skills yet.</p>}
-          {list.data?.filter(s=>s.shared).map(s => <label className="check" key={s.id}>
-            <input type="checkbox" checked={skills.includes(s.id)} onChange={() => setSkills(toggle(skills,s.id))}/>{s.name}</label>)}
+          {!list.busy && !list.error && !list.data?.length && <p>Apply app additions or skill notes locally to offer them here.</p>}
+          {list.data?.map(path => {
+            const id = skillOf(path)
+            if (id && path !== skillFile(id) && !selected.includes(skillFile(id))) return null
+            return <label className="check" key={path}>
+              <input type="checkbox" checked={selected.includes(path)} onChange={() => chooseFile(path)}/>{label(path)}
+            </label>
+          })}
         </div>}
       </div>
     </div>
@@ -225,7 +243,7 @@ function Approve({activity,cancel,done,info}:Props & {activity:Activity,cancel:(
         <button className="button" onClick={cancel}>Decline</button>
         <button className="button primary" disabled={busy || send.busy || !!error || !data} onClick={() => send.act(async () => {
           if (!data || !activity.requestId) return
-          await call('approve',{requestId:activity.requestId,skills,revision:data.revision})
+          await call('approve',{requestId:activity.requestId,selected,revision:data.revision})
           await done()
         })}>Approve {name}</button>
       </div>

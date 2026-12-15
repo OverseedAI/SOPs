@@ -115,6 +115,25 @@ fn metadata(id: &str, body: &str) -> (String, String) {
 }
 
 impl Workspace {
+    pub fn applied_skill_files(&self) -> Result<Vec<String>> {
+        let root = self.state.setup.root.join("shared/skills");
+        let mut files = Vec::new();
+        for id in folders(&root)? {
+            let Ok(names) = assets(&root.join(&id), false) else {
+                continue;
+            };
+            if names.iter().any(|name| name == "SKILL.md") {
+                files.extend(
+                    names
+                        .into_iter()
+                        .map(|name| format!("shared/skills/{id}/{name}")),
+                );
+            }
+        }
+        files.sort();
+        Ok(files)
+    }
+
     pub fn link_targets(&self, id: &str) -> BTreeSet<String> {
         self.state
             .ledger

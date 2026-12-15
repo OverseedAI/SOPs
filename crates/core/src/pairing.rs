@@ -32,6 +32,13 @@ pub struct Edition {
     pub files: BTreeMap<String, String>,
 }
 
+fn allowed_note(id: &str) -> bool {
+    valid_source(id)
+        && (id == SHARED
+            || id.starts_with("agents/")
+            || (skill_id(id).is_some() && (id.ends_with(".md") || id.ends_with(".txt"))))
+}
+
 impl Edition {
     fn validate(&self) -> Result<()> {
         ensure!(
@@ -44,12 +51,12 @@ impl Edition {
         );
         let mut paths = BTreeSet::new();
         for (path, content) in &self.files {
-            let is_note = path == SHARED
-                || (skill_id(path).is_some() && (path.ends_with(".md") || path.ends_with(".txt")));
+            let has_main = skill_id(path)
+                .is_none_or(|id| self.files.contains_key(&crate::skills::skill_path(id)));
             ensure!(
-                valid_source(path)
+                allowed_note(path)
                     && paths.insert(path.to_lowercase())
-                    && is_note
+                    && has_main
                     && !content.contains('\0')
                     && content.len() as u64 <= FILE_LIMIT
                     && !likely_sensitive(content),
@@ -175,19 +182,33 @@ pub fn computers(profile: &Profile) -> Result<Vec<Computer>> {
         .collect())
 }
 
-pub fn available(profile: &Profile, skills: &BTreeSet<String>) -> Result<Edition> {
+pub fn choices(profile: &Profile) -> Result<Vec<String>> {
     let ws = profile.inspect_state()?;
     ws.writable()?;
-    let mut paths = vec![SHARED.to_string()];
-    for skill in skills {
-        validate_name(skill)?;
-        let main = crate::skills::skill_path(skill);
-        ensure!(
-            ws.disk(&main)?.is_some(),
-            "Apply this skill locally before sharing."
-        );
-        paths.push(main);
+    let mut paths = Vec::new();
+    for agent in ws.state.setup.agents.keys() {
+        let path = format!("agents/{agent}/extra.md");
+        if ws.disk(&path)?.is_some_and(|text| !text.trim().is_empty()) {
+            paths.push(path);
+        }
     }
+    paths.extend(
+        ws.applied_skill_files()?
+            .into_iter()
+            .filter(|path| allowed_note(path)),
+    );
+    paths.retain(|path| !ws.state.ledger.received.contains(path));
+    Ok(paths)
+}
+
+pub fn available(profile: &Profile, selected: &BTreeSet<String>) -> Result<Edition> {
+    let ws = profile.inspect_state()?;
+    ws.writable()?;
+    ensure!(
+        selected.iter().all(|id| allowed_note(id)),
+        "Only app additions and selected skill notes can be shared."
+    );
+    let paths = std::iter::once(SHARED.to_owned()).chain(selected.iter().cloned());
     edition(&ws, paths)
 }
 
@@ -692,10 +713,10 @@ impl Hub {
     pub fn approve(
         &self,
         request_id: &str,
-        skills: &BTreeSet<String>,
+        selected: &BTreeSet<String>,
         revision: &str,
     ) -> Result<()> {
-        let edition = available(&self.profile, skills)?;
+        let edition = available(&self.profile, selected)?;
         ensure!(
             edition.revision == revision,
             "The content changed. Review it again."

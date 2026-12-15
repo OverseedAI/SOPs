@@ -218,12 +218,36 @@ fn nearby_shares_only_explicit_applied_notes_and_rejects_unsafe_inputs() -> Resu
     let (_dir, mut ws) = local()?;
     draft(&mut ws, SHARED, "Public")?;
     draft(&mut ws, "hosts/laptop/host.md", "Local")?;
+    let extra = "agents/codex/extra.md";
+    draft(&mut ws, extra, "App addition")?;
+    let skill = skill_path(&ws.new_skill("Plan", "Choose tasks", None)?);
+    let notes = "shared/skills/plan/notes.txt";
+    draft(&mut ws, notes, "Read me")?;
+    draft(&mut ws, "shared/skills/plan/sample.sh", "echo example")?;
     let plan = ws.review(here())?;
     ws.confirm(here(), &plan.token)?;
     draft(&mut ws, SHARED, "Private draft")?;
     let content = pairing::available(&ws.profile, &BTreeSet::new())?;
     assert_eq!(content.files.len(), 1);
     assert_eq!(content.files[SHARED], "Public");
+    let permitted = BTreeSet::from([extra.to_owned(), skill, notes.to_owned()]);
+    assert_eq!(
+        pairing::choices(&ws.profile)?
+            .into_iter()
+            .collect::<BTreeSet<_>>(),
+        permitted
+    );
+    let selected = pairing::available(&ws.profile, &permitted)?;
+    assert_eq!(selected.files.len(), 4);
+    assert_eq!(selected.files[notes], "Read me");
+    for path in [
+        "hosts/laptop/host.md",
+        "shared/skills/plan/sample.sh",
+        notes,
+        POLICY,
+    ] {
+        assert!(pairing::available(&ws.profile, &BTreeSet::from([path.into()])).is_err());
+    }
     assert!(likely_sensitive(
         "api_key = \"fictional-value-do-not-copy\""
     ));
