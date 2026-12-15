@@ -2,6 +2,7 @@ use crate::{
     documents::{valid_source, SourceMap},
     profile::{Workspace, SHARED},
     repository::{self, Revision},
+    rules::RuleHint,
     storage::*,
 };
 use anyhow::{ensure, Context, Result};
@@ -63,6 +64,7 @@ pub struct Review {
     pub options: Options,
     pub changes: Vec<Change>,
     pub links: Vec<LinkChange>,
+    pub hints: BTreeMap<String, Vec<RuleHint>>,
     pub blocked: Vec<String>,
     pub publication: Vec<Change>,
     pub branch: Option<Revision>,
@@ -109,7 +111,11 @@ impl Review {
             "Choose whether SOPs may create the {} folder.",
             agent.name
         );
-        let output = ws.preview(id, &ws.state.setup.host, drafts)?.text;
+        let preview = ws.preview(id, &ws.state.setup.host, drafts)?;
+        if !preview.hints.is_empty() {
+            self.hints.insert(id.to_owned(), preview.hints);
+        }
+        let output = preview.text;
         ensure!(
             output.len() as u64 <= FILE_LIMIT,
             "The {} instructions exceed 2 MB.",
@@ -381,6 +387,7 @@ impl Workspace {
             options,
             changes: vec![],
             links: vec![],
+            hints: BTreeMap::new(),
             publication: vec![],
             branch: None,
             blocked: vec![],

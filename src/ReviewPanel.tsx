@@ -4,7 +4,7 @@ import { call, shared, toggle, type Action, type Change, type Options } from './
 import { Alert, Dialog, Select, useAction, useLoad } from './components/Controls'
 import { Diff, FileChange } from './components/Diff'
 import { useDesk } from './desk'
-import { sourceTitle } from './Instructions'
+import { RuleChecks, sourceTitle } from './Instructions'
 
 const titles: Record<Action,string> = {
   apply: 'Review changes',
@@ -68,6 +68,8 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
       </div>
     </div>}
     {busy ? <p role="status">Checking files…</p> : plan && !error && <>
+      {Object.entries(plan.hints).map(([app,hints])=>
+        <RuleChecks key={app} hints={hints} label={setup.agents.find(a=>a.id===app)?.name ?? app} incoming={mode === 'update'}/>)}
       {plan.links.length > 0 && <div className="stack note-box">
         <h3>Skill availability</h3>
         {plan.links.map(link => <p key={link.skill}><strong>{link.skill}</strong> · {link.before.join(', ') || 'No apps'} → {link.after.join(', ') || 'No apps'}</p>)}

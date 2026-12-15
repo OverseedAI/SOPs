@@ -304,6 +304,7 @@ fn reviewed(
             "reviewId": plan.token,
             "canConfirm": can_confirm,
             "links": plan.links,
+            "ruleHintCount": plan.hints.values().map(Vec::len).sum::<usize>(),
             "blockedCount": plan.blocked.len(),
             "changes": plan.changes.iter().map(|change| change_info(change, output.show_text)).collect::<Vec<_>>(),
             "publication": plan.publication.iter().map(|change| change_info(change, output.show_text)).collect::<Vec<_>>(),
@@ -320,6 +321,9 @@ fn reviewed(
             }
             for link in &plan.links {
                 println!("Skill {} available to {:?} (previously {:?})", terminal_text(&link.skill), link.after, link.before);
+            }
+            for (agent, hints) in &plan.hints {
+                println!("{} possible overlaps for {}. Open the desktop preview to compare.", hints.len(), terminal_text(agent));
             }
             for blocker in &plan.blocked {
                 println!("{}", terminal_text(blocker));
@@ -456,9 +460,10 @@ fn run(command: Command, output: &Output) -> Result<()> {
         Command::Preview { agent, sources, .. } => {
             let workspace = profile.inspect_state()?;
             let preview = workspace.preview(&agent, &workspace.state.setup.host, true)?;
-            let mut info = json!({"agent": agent, "host": workspace.state.setup.host});
+            let mut info = json!({"agent": agent, "host": workspace.state.setup.host,"ruleHintCount":preview.hints.len()});
             if output.show_text {
                 info["text"] = json!(preview.text);
+                info["ruleHints"] = json!(preview.hints);
             }
             if sources {
                 info["sources"] = json!(preview

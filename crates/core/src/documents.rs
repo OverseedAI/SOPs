@@ -1,5 +1,6 @@
 use crate::{
     profile::{Agent, Draft, DraftMove, Workspace, POLICY, SHARED},
+    rules::{compare, RuleHint},
     storage::*,
 };
 use anyhow::{bail, ensure, Result};
@@ -38,6 +39,7 @@ pub struct Section {
 #[derive(Serialize, Debug)]
 pub struct Preview {
     pub sections: Vec<Section>,
+    pub hints: Vec<RuleHint>,
     pub text: String,
 }
 
@@ -380,7 +382,12 @@ impl Workspace {
                 text: value,
             });
         }
-        Ok(Preview { sections, text })
+        let hints = if drafts { compare(&sections) } else { vec![] };
+        Ok(Preview {
+            sections,
+            text,
+            hints,
+        })
     }
 
     pub fn status(&self, agent: &Agent) -> AppStatus {
@@ -417,7 +424,7 @@ impl Workspace {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct SearchHit {
     pub id: String,
     pub line: usize,

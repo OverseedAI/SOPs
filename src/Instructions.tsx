@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, PanelRight } from 'lucide-react'
-import { call, policy, shared, type Setup, type Section } from './api'
+import { call, policy, shared, type Setup, type Section, type RuleHint } from './api'
 import { useDesk, useEditorFocus } from './desk'
 import { Alert, Menu, Select, useLoad } from './components/Controls'
 import { MarkdownEditor } from './editor/MarkdownEditor'
@@ -68,9 +68,37 @@ function usePreview() {
   return {...state,sections}
 }
 
+export function RuleChecks({hints, label, close, incoming}: {hints?: RuleHint[], label?: string, close?:()=>void, incoming?:boolean}) {
+  const {setup, info, source, task} = useDesk()
+  if (!hints?.length) return null
+  const repeats = hints.filter(h => h.repeated).length
+  const conflicts = hints.length - repeats
+  const summary = [
+    conflicts ? conflicts + (conflicts === 1 ? ' possible conflict' : ' possible conflicts') : '',
+    repeats ? repeats + (repeats === 1 ? ' repeated line' : ' repeated lines') : '',
+  ].filter(Boolean).join(' · ')
+  return <details className="rule-checks">
+    <summary>{label && label+' · '}{summary}</summary>
+    <p>Both lines apply here. Keep both or edit the source you want to change.</p>
+    {hints.map(({first,second,repeated},i)=><div className="rule-pair" key={i}>
+      <strong>{repeated ? 'Repeated line' : 'Possible conflict'}</strong>
+      {[first,second].map(hit=>{
+        const title = sourceTitle(hit.id,setup,info.platform)+' · Line '+hit.line
+        return <div key={hit.id+'-'+hit.line}>
+          {incoming ? <small>{title}</small> : <button className="link" onClick={()=>task(async()=>{
+            await source(hit.id,hit.line)
+            close?.()
+          })}>{title}</button>}
+          <p>{hit.text}</p>
+        </div>
+      })}
+    </div>)}
+  </details>
+}
+
 function PreviewPanel({close,overlay}:{close:()=>void,overlay:boolean}) {
   const {source,draft,setup,info,pageTo,task,agent,host,show} = useDesk()
-  const {sections,error,busy} = usePreview()
+  const {data,sections,error,busy} = usePreview()
   const dismiss = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (overlay) dismiss.current?.focus()
@@ -110,6 +138,7 @@ function PreviewPanel({close,overlay}:{close:()=>void,overlay:boolean}) {
       })}
     </div>}
     {!accessible && sections && <p className="hint">The open document doesn’t apply to this preview.</p>}
+    {!busy && !draft.doc?.dirty && <RuleChecks hints={data?.hints} close={overlay ? close : undefined}/>}
     <p className="hint">Additions are kept separately. They never change the shared instructions.</p>
     <button className="button full" onClick={() => pageTo('preview')}>Preview the full result</button>
     {host !== setup.host ? <p className="hint">This is the expected result. Installation on {host} is unverified.</p> :
@@ -256,6 +285,7 @@ export function Combined() {
     <div className="scroll">
       <div className="combined">
         {error && <Alert>{error}</Alert>}
+        <RuleChecks hints={data?.hints}/>
         {raw ? <pre className="full-text">{data?.text}</pre> : sections?.map(s => <PreviewSection key={s.source} section={s}/>)}
         <div className="row wrap end-actions">
           <button className="button" onClick={() => setRaw(v=>!v)}>{raw ? 'Show sources' : 'Show exact file'}</button>

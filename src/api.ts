@@ -86,7 +86,8 @@ export type Source = {
 
 export type Edit = { id: string, version: string, text: string | null, resolve?: boolean }
 export type Section = { source: string, text: string }
-export type Preview = { sections: Section[], text: string }
+export type RuleHint = { repeated:boolean, first:Hit, second:Hit }
+export type Preview = { sections: Section[], text: string, hints: RuleHint[] }
 export type Hit = { id: string, text: string, line: number }
 export type Action = 'apply' | 'restore' | 'publish' | 'update'
 export type Options = { action: Action, targets: string[], overwrite: string[], receipt?: string }
@@ -106,6 +107,7 @@ export type Review = {
   options: Options
   changes: Change[]
   links: LinkChange[]
+  hints: Record<string, RuleHint[]>
   blocked: string[]
   publication: Change[]
   branch: { head: string, upstream: string, branch: string } | null

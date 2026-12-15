@@ -346,3 +346,16 @@ button.item:hover { background: var(--side); }
 @media (prefers-reduced-motion: reduce) {
   *, *::after, *::before { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
+
+.rule-checks {
+  background: #fff8ec;
+  border: 1px solid #eadcc4;
+  border-radius: 9px;
+  padding: .75rem .9rem;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.rule-checks summary { color: #824713; }
+.rule-pair { display: grid; gap: .55rem; margin-top: .8rem; border-top: 1px solid #eadcc4; padding-top: .8rem; }
+.rule-pair .link { text-align: left; }
+.preview-panel .rule-checks { margin-top: .7rem; }

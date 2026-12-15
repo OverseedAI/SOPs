@@ -94,6 +94,18 @@ fn renderer_preserves_source_bytes_and_isolates_memory_and_target_additions() ->
         ws.document(SHARED)?.text,
         "# Title\r\n\r\n<!-- keep -->\r\n"
     );
+    draft(
+        &mut ws,
+        SHARED,
+        "Use Safari for previews.\nRun tests before pushing.\nAlways verify results.\n",
+    )?;
+    draft(&mut ws, to, "Use Chrome for previews.\n- Run tests before pushing.\nNever verify results.\n~~~\nNever verify results.\n~~~\n")?;
+    let hints = ws.preview("codex", "laptop", true)?.hints;
+    assert_eq!(hints.len(), 3);
+    assert!(hints[1].repeated && !hints[0].repeated && !hints[2].repeated);
+    assert_eq!(hints[0].first.id, SHARED);
+    assert_eq!(hints[0].second.id, to);
+    assert!(ws.preview("codex", "office", true)?.hints.is_empty());
     Ok(())
 }
 
