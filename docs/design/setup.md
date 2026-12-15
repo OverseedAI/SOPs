@@ -2,7 +2,7 @@
 
 [Project overview](../../README.md) · [Everyday editing](README.md) · [Setup requirements](../specs/desktop.md#first-launch)
 
-These are proposed screens for Linux, macOS and Windows. The names and code are examples.
+These Paraframe designs show the intended setup on Linux, macOS and Windows. The names and code are examples. See [what works in the preview](../preview.md).
 
 ## Start on one computer
 

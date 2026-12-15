@@ -1,6 +1,8 @@
 # SOPs desktop feature spec
 
-**Design proposal.** Someone who has never opened a terminal should be able to install SOPs, write an instruction, see which apps will receive it and safely bring a second computer online. The desktop app is the primary product. The command line is optional.
+This spec describes the release goals. See the [0.1.0 preview guide](../preview.md) for implemented behavior, verification and remaining work.
+
+Someone who has never opened a terminal should be able to install SOPs, write an instruction, see which apps will receive it and safely bring a second computer online. The desktop app is the primary product. The command line is optional.
 
 [Setup screens](../design/setup.md) · [Editor screens](../design/README.md) · [Platform and CLI](platform.md) · [Delivery order](#delivery-order) · [Release checks](#release-checks)
 

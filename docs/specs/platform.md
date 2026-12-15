@@ -2,6 +2,8 @@
 
 [Desktop spec](desktop.md) · [Setup walkthrough](../design/setup.md) · [Engineering rules](../../AGENTS.md)
 
+The tables describe release targets. The [developer preview](../preview.md) lists the packages built and the checks completed so far.
+
 ## Decision
 
 Use **Tauri 2 with Rust** for macOS, Windows and Linux. Build the editor with React and TypeScript. A single Rust library handles instructions, skills, previews, permissions, changes, backups, pairing and recovery. The desktop UI calls typed Rust operations directly. The optional CLI calls the same operations without loading a webview.
@@ -59,9 +61,9 @@ Share only reviewed instruction sources and explicitly selected skill files. Res
 
 ## Optional CLI
 
-The proposed executable is **`sopsctl`**. Keep [`sops`](https://getsops.io/) and [`agents`](https://github.com/OverseedAI/agents-config) untouched. Offer command-line setup in advanced settings. Detect name conflicts and never replace an existing command. The app must work when the CLI is absent.
+The optional executable is **`sopsctl`**. Keep [`sops`](https://getsops.io/) and [`agents`](https://github.com/OverseedAI/agents-config) untouched. Offer command-line setup in advanced settings. Detect name conflicts and never replace an existing command. The app must work when the CLI is absent.
 
-These examples describe the proposed interface. There is no executable to install yet.
+These examples use the preview CLI in an interactive terminal. For automation, see [how to confirm a reviewed change](../preview.md#optional-cli).
 
 | Intent | Example |
 | --- | --- |
@@ -73,7 +75,9 @@ These examples describe the proposed interface. There is no executable to instal
 | Preview the combined result and show each source | `sopsctl preview --agent codex --here --sources` |
 | Review changes without writing | `sopsctl apply --agent codex --here --dry-run` |
 | Confirm the reviewed change on this computer | `sopsctl apply --agent codex --here` |
-| Review and share approved changes | `sopsctl publish` |
+| Review a private Git publication | `sopsctl publish --sources-only --dry-run` |
+| Review a private Git update on this computer | `sopsctl update --all --here --dry-run` |
+| List local recovery records | `sopsctl history` |
 
 Make manual changes explicit about their destination. To replace a shared rule, edit its source or narrow its scope. Appending conflicting text cannot guarantee an override. Detect edits made in another editor or terminal and offer a comparison before overwriting them.
 
