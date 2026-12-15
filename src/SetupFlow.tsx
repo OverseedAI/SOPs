@@ -37,10 +37,10 @@ export function SetupFlow(props:Props) {
     update(data)
     flow()
   })
-  const inspect = (root?:string,host?:string) => act(async () => {
-    const folder = root ?? await call('pick',{kind:'folder'})
-    if (!folder) return
-    const result = await call('inspect',{root:folder, name:info.suggestion,host})
+  const inspect = (root?:string|null,host?:string) => act(async () => {
+    const folder = root === undefined ? await call('pick',{kind:'folder'}) : root
+    if (!folder && root !== null) return
+    const result = await call('inspect',{root:folder ?? undefined, name:info.setup?.name ?? info.suggestion,host})
     setInspection(result)
     flow({type:'import'})
   })
@@ -61,25 +61,46 @@ export function SetupFlow(props:Props) {
   })
   if (current.type === 'invite') return <Invite {...props}/>
   if (current.type === 'incoming') return <Receive {...props} id={current.id} name={name}/>
+  if (current.type === 'folders' && info.setup) {
+    return <Intro title="Setup folder" intro="Each setup keeps its own private edits, backups and computer connections. Switching leaves your apps’ files untouched.">
+      <div className="stack join">
+        <div><h3>{info.setup.external ? 'Open folder' : 'Local setup'}</h3><code>{info.setup.root}</code></div>
+        {error && <Alert>{error}</Alert>}
+        <button className="button primary" disabled={busy} onClick={() => inspect()}>Open an existing setup folder…</button>
+        {info.setup.external && <button className="button" disabled={busy} onClick={() => inspect(null)}>Use local setup</button>}
+        <button className="back" onClick={() => flow()}><ChevronLeft size={16}/>Back to SOPs</button>
+      </div>
+    </Intro>
+  }
   if (current.type === 'import' && inspection) {
     const {setup, fingerprint, hosts, existing, shared: contents} = inspection
-    return <Intro title="Open this setup?" intro={<>SOPs found <strong>{Object.values(setup.agents).map(a => a.name).join(', ')}</strong> in this setup. No scripts will run.</>}>
+    return <Intro title={inspection.returning ? 'Return to this setup?' : 'Open this setup?'} intro={inspection.returning
+      ? 'Your saved drafts, history and computer connections will be available again.'
+      : <>This setup supports <strong>{Object.values(setup.agents).map(a => a.name).join(', ')}</strong>. No scripts will run.</>}>
       <div className="stack join">
         <code>{setup.root}</code>
         <label className="field">Use these computer-specific instructions
-          <Select label="This computer" value={setup.host} onChange={h => inspect(setup.root,h)}>
+          <Select label="This computer" disabled={inspection.returning || !setup.external || hosts.length < 2} value={setup.host} onChange={h => inspect(setup.root,h)}>
             {hosts.map(h => <option key={h} value={h}>{h}</option>)}
           </Select>
         </label>
         <details><summary>Read the shared instructions</summary><pre className="file-view">{contents || 'Empty document'}</pre></details>
-        {existing.length > 0 && <p className="note-box">Existing files for {existing.map(id => setup.agents[id]?.name).join(', ')} will stay untouched. Connect apps individually after opening.</p>}
+        {existing.length > 0 && <p className="note-box">Existing files for {existing.map(id => setup.agents[id]?.name).join(', ')} will stay untouched. {inspection.returning ? 'Review any changes before applying.' : 'Connect apps individually after opening.'}</p>}
         {setup.readOnly && <Alert>{setup.readOnly} You can inspect and export this setup.</Alert>}
         {error && <Alert>{error}</Alert>}
         <div className="row wrap end-actions">
           <button className="button" onClick={cancel}>Back</button>
           <button className="button primary" disabled={busy} onClick={() => act(async () => {
-            update(await call('start',{root:setup.root,name:setup.name,host:setup.host,confirmation:fingerprint}))
-            flow()
+            const next = await call('start',{root:setup.external ? setup.root : undefined,name:setup.name,host:setup.host,
+              confirmation:fingerprint,switchFrom:info.setup?.root})
+            if (info.setup) {
+              const {clearEditorCache} = await import('./editor/MarkdownEditor')
+              clearEditorCache()
+              props.reopen()
+            } else {
+              update(next)
+              flow()
+            }
           })}>{setup.readOnly ? 'Open read-only' : 'Open setup'}</button>
         </div>
       </div>

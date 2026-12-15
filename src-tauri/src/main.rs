@@ -4,7 +4,7 @@ mod commands;
 
 use commands::{Desktop, Operation};
 use serde_json::Value;
-use sops_core::{pairing::Hub, profile::Profile};
+use sops_core::profile::Profile;
 use tauri::State;
 
 #[tauri::command]
@@ -22,10 +22,10 @@ async fn run(
 
 fn main() {
     let profile = Profile::discover().expect("No local data folder available");
-    let hub = Hub::new(profile.clone());
-    let startup = hub.clone();
+    let desktop = Desktop::new(profile);
+    let startup = desktop.clone();
     tauri::Builder::default()
-        .manage(Desktop { profile, hub })
+        .manage(desktop)
         .plugin(tauri_plugin_dialog::init())
         .setup(move |_| {
             tauri::async_runtime::spawn_blocking(move || {

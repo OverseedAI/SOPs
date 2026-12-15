@@ -64,7 +64,8 @@ export type Summary = {
 }
 
 export type Inspection = {
-  setup: Pick<Setup, 'host' | 'root' | 'name' | 'readOnly'> & { agents: Record<string, Agent> }
+  returning: boolean
+  setup: Pick<Setup, 'host' | 'root' | 'name' | 'readOnly' | 'external'> & { agents: Record<string, Agent> }
   hosts: string[]
   existing: string[]
   shared: string
@@ -161,8 +162,8 @@ type Id = { id: string }
 type Commands = {
   summary: [void, Summary]
   pick: [{ kind: 'file' | 'folder' | 'destination' }, string | null]
-  inspect: [{ root: string, name: string, host?: string }, Inspection]
-  start: [{ name: string, host?: string, root?: string, confirmation?: string }, Summary]
+  inspect: [{ root?: string, name: string, host?: string }, Inspection]
+  start: [{ name: string, host?: string, root?: string, confirmation?: string, switchFrom?: string }, Summary]
   document: [Id, Source]
   save: [{ edits: Edit[] }, Source[]]
   discard: [Id & { version: string }, void]

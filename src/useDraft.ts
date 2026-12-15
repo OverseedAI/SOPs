@@ -81,8 +81,11 @@ export function useDraft(onSave: (doc: Source) => void, report: (message: string
     const latest = active.current
     if (before !== latest || before.version === next.version || savingNow.current) return
     if (latest.dirty) present({ ...latest, external: next })
-    else present({ ...next, dirty: false })
-  }, [present])
+    else {
+      present({ ...next, dirty: false })
+      onSave(next)
+    }
+  }, [present,onSave])
 
   useEffect(() => {
     const check = () => { refresh().catch(err => report(problem(err))) }

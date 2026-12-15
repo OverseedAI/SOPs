@@ -438,8 +438,7 @@ fn run(command: Command, output: &Output) -> Result<()> {
                     host.as_deref(),
                     Some(&plan.fingerprint),
                 )?;
-                drop(workspace);
-                status(&profile, output)?;
+                status(&workspace.profile, output)?;
             }
             Ok(())
         }

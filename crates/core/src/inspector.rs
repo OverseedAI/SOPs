@@ -129,8 +129,8 @@ impl Workspace {
             "This document is too large or may contain a credential. Check it before exporting."
         );
         ensure!(
-            !path.starts_with(&self.profile.data)
-                && !path.starts_with(&self.state.setup.root)
+            !within(path, &self.profile.base)
+                && !within(path, &self.state.setup.root)
                 && !self
                     .state
                     .setup
@@ -151,8 +151,8 @@ impl Workspace {
         check_path(&folder)?;
         ensure!(
             !folder.exists()
-                && !folder.starts_with(&self.state.setup.root)
-                && !folder.starts_with(&self.profile.data),
+                && !within(&folder, &self.state.setup.root)
+                && !within(&folder, &self.profile.base),
             "Choose a folder without an existing SOPs template."
         );
         let path = checked(&folder, SHARED)?;

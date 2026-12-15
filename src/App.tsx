@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, CircleAlert, X } from 'lucide-react'
 import { call, problem, shared, skillOf, type Source, type Summary } from './api'
 import { Alert, Mark, Menu } from './components/Controls'
 import { DeskContext, useDesk, type Desk, type Flow, type Page, type Panel } from './desk'
 import type { EditorHandle } from './editor/MarkdownEditor'
 import { useDraft } from './useDraft'
-import { Instructions, Combined } from './Instructions'
 import { SetupFlow } from './SetupFlow'
-import { Skills } from './Skills'
-import { Panels } from './Panels'
+
+const Instructions = lazy(() => import('./Instructions').then(module => ({default:module.Instructions})))
+const Combined = lazy(() => import('./Instructions').then(module => ({default:module.Combined})))
+const Skills = lazy(() => import('./Skills').then(module => ({default:module.Skills})))
+const Panels = lazy(() => import('./Panels').then(module => ({default:module.Panels})))
 
 export function App() {
+  const [generation, setGeneration] = useState(0)
+  return <Workspace key={generation} reopen={() => setGeneration(value => value + 1)}/>
+}
+
+function Workspace({reopen}: {reopen: () => void}) {
   const [info, update] = useState<Summary>()
   const [flow,setFlow] = useState<Flow>()
   const [error,report] = useState('')
@@ -148,7 +155,7 @@ export function App() {
   if (!info) return <main className="boot"><Mark large />{error ? <>
     <Alert>{error}</Alert><button className="button" onClick={() => task(reload)}>Try again</button>
   </> : <p role="status">Opening SOPs…</p>}</main>
-  const actions = { info, update, reload, flow:navigate, notify, report }
+  const actions = { info, update, reload, flow:navigate, notify, report, reopen }
   const messages = <>
     {error && <div className="toast failure" role="alert"><CircleAlert size={18}/><span>{error}</span>
       <button aria-label="Dismiss message" onClick={() => report('')}><X size={16}/></button></div>}
@@ -178,8 +185,10 @@ export function App() {
       {draft.doc?.external || draft.doc?.conflict ? <div className="global-alert warning">
         This file changed in another editor. Your version is still here.
         <button className="link" onClick={() => show({type:'conflict'})}>Compare versions</button></div> : null}
-      {page === 'skills' ? <Skills /> : page === 'preview' ? <Combined /> : <Instructions />}
-      {panel && <Panels key={panel.type}/>}
+      <Suspense fallback={<main className="boot" role="status">Opening document…</main>}>
+        {page === 'skills' ? <Skills /> : page === 'preview' ? <Combined /> : <Instructions />}
+      </Suspense>
+      {panel && <Suspense fallback={null}><Panels key={panel.type}/></Suspense>}
       {messages}
     </div>
   </DeskContext.Provider>
@@ -190,7 +199,7 @@ function Brand() {
 }
 
 function Toolbar() {
-  const {page,pageTo,show,setup,info,draft,task,review} = useDesk()
+  const {page,pageTo,show,setup,info,draft,task,review,flow} = useDesk()
   const shortcut = info.system === 'macos' ? '⌘' : 'Ctrl+'
   const active = info.computers.filter(c => c.incoming).length
   function panel(p:Panel) {
@@ -212,6 +221,7 @@ function Toolbar() {
         <button onClick={() => panel({type:'computers'})}>Computers {active ? '('+active+' updates)' : ''}</button>
         <button onClick={() => panel({type:'history'})}>History and recovery</button>
         <button onClick={() => panel({type:'diagnostics'})}>Memory and settings</button>
+        <button onClick={() => task(async () => { await draft.save(); flow({type:'folders'}) })}>Setup folder…</button>
         <hr/>
         <button onClick={() => review()}>Review changes</button>
         {setup.git && <button onClick={() => review('publish')}>Publish to Git</button>}

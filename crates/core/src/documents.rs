@@ -162,7 +162,7 @@ impl Workspace {
     pub fn document(&self, id: &str) -> Result<Document> {
         let disk = self.disk(id)?;
         let draft = self.state.ledger.drafts.get(id);
-        let version = fingerprint(&(&disk, draft))?;
+        let version = fingerprint(&(&self.profile.data, id, &disk, draft))?;
         let (text, base) = if let Some(draft) = draft {
             (draft.text.clone(), draft.base.clone())
         } else {

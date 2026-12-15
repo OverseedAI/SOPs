@@ -14,6 +14,7 @@ pub const LOCAL_APP_ID: &str = "ai.overseed.sops";
 
 #[derive(Clone, Debug)]
 pub struct Profile {
+    pub(crate) base: PathBuf,
     pub data: PathBuf,
     pub home: PathBuf,
     pub disposable: bool,
@@ -118,6 +119,7 @@ pub struct SetupInspection {
     pub existing: Vec<String>,
     pub shared: String,
     pub fingerprint: String,
+    pub returning: bool,
 }
 
 pub fn platform_name() -> &'static str {
@@ -258,13 +260,13 @@ impl Profile {
         if let Some(dir) = env::var_os("SOPS_PROFILE") {
             return Self::isolated(PathBuf::from(dir));
         }
-        Ok(Self {
-            data: dirs::data_local_dir()
+        Self::selected(
+            dirs::data_local_dir()
                 .context("Local app data is unavailable.")?
                 .join(LOCAL_APP_ID),
-            home: dirs::home_dir().context("Home folder is unavailable.")?,
-            disposable: false,
-        })
+            dirs::home_dir().context("Home folder is unavailable.")?,
+            false,
+        )
     }
 
     pub fn isolated(root: PathBuf) -> Result<Self> {
@@ -273,11 +275,58 @@ impl Profile {
             "SOPS_PROFILE must be an absolute folder."
         );
         check_path(&root)?;
+        Self::selected(root.join("data"), root.join("home"), true)
+    }
+
+    fn selected(base: PathBuf, home: PathBuf, disposable: bool) -> Result<Self> {
+        let selection: Option<String> = json(&base.join("active.json"))?;
+        let data = match selection.as_deref() {
+            None | Some("local") => base.clone(),
+            Some(id) => {
+                ensure!(
+                    id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()),
+                    "The saved setup location is invalid."
+                );
+                checked(&base, &format!("setups/{id}"))?
+            }
+        };
         Ok(Self {
-            data: root.join("data"),
-            home: root.join("home"),
-            disposable: true,
+            base,
+            data,
+            home,
+            disposable,
         })
+    }
+
+    fn at(&self, root: Option<&Path>) -> Self {
+        let mut next = self.clone();
+        next.data = if let Some(path) = root {
+            let name = path.to_string_lossy();
+            let key = if cfg!(any(target_os = "macos", windows)) {
+                hash(name.to_lowercase())
+            } else {
+                hash(name.as_bytes())
+            };
+            self.base.join("setups").join(key)
+        } else {
+            self.base.clone()
+        };
+        next
+    }
+
+    pub fn ensure_active(&self) -> Result<()> {
+        let active = Self::selected(self.base.clone(), self.home.clone(), self.disposable)?;
+        ensure!(
+            self.data == active.data,
+            "Another window switched setups. Reopen SOPs before continuing."
+        );
+        Ok(())
+    }
+
+    fn guard(&self) -> Result<File> {
+        let guard = lock(&self.base)?;
+        self.ensure_active()?;
+        Ok(guard)
     }
 
     pub fn path(&self) -> PathBuf {
@@ -295,13 +344,14 @@ impl Profile {
             "Choose a computer name with 1–64 letters, numbers or spaces."
         );
         let external = root.is_some();
+        let target = self.at(root);
         let root = root
             .map(Path::to_path_buf)
-            .unwrap_or_else(|| self.data.join("workspace"));
+            .unwrap_or_else(|| self.base.join("workspace"));
         check_path(&root)?;
         if external {
             ensure!(
-                root.is_dir() && !root.starts_with(&self.data) && !self.data.starts_with(&root),
+                root.is_dir() && !within(&root, &self.base) && !within(&self.base, &root),
                 "Choose an existing setup folder outside SOPs data."
             );
         }
@@ -321,13 +371,7 @@ impl Profile {
             Some(Err(err)) => (builtins(&self.home), Some(err.to_string())),
             None => (builtins(&self.home), None),
         };
-        let existing = agents
-            .values()
-            .filter(|a| a.output.exists())
-            .map(|a| a.id.clone())
-            .collect::<Vec<_>>();
-        let hosts = hosts(&root, &host)?;
-        let setup = Setup {
+        let mut setup = Setup {
             root,
             name: name.trim().to_string(),
             host,
@@ -337,13 +381,30 @@ impl Profile {
             manifest: raw.map(hash),
             git: false,
         };
-        let fingerprint = fingerprint(&(&setup, &shared, &existing, &hosts))?;
+        let returning = target.path().try_exists()?;
+        if returning {
+            let saved = target.load(false)?.state.setup;
+            ensure!(
+                same_location(&saved.root, &setup.root),
+                "This setup belongs to a different folder."
+            );
+            setup = saved;
+        }
+        let existing = setup
+            .agents
+            .values()
+            .filter(|a| a.output.exists())
+            .map(|a| a.id.clone())
+            .collect::<Vec<_>>();
+        let hosts = hosts(&setup.root, &setup.host)?;
+        let fingerprint = fingerprint(&(&setup, &shared, &existing, &hosts, returning))?;
         Ok(SetupInspection {
             setup,
             hosts,
             existing,
             shared: shared.unwrap_or_default(),
             fingerprint,
+            returning,
         })
     }
 
@@ -354,9 +415,9 @@ impl Profile {
         host: Option<&str>,
         confirmation: Option<&str>,
     ) -> Result<Workspace> {
-        let guard = lock(&self.data)?;
+        let guard = self.guard()?;
         ensure!(
-            !self.path().exists(),
+            !self.path().try_exists()?,
             "This computer is already set up. Return to the editor."
         );
         let inspection = self.inspect(root, name, host)?;
@@ -364,21 +425,65 @@ impl Profile {
             root.is_none() || confirmation == Some(&inspection.fingerprint),
             "The folder changed. Review this setup again."
         );
+        self.activate(inspection, guard)
+    }
+
+    pub fn switch(
+        &self,
+        root: Option<&Path>,
+        name: &str,
+        host: Option<&str>,
+        confirmation: &str,
+    ) -> Result<Workspace> {
+        let guard = self.guard()?;
+        ensure!(self.path().try_exists()?, "Set up this computer first.");
+        let inspection = self.inspect(root, name, host)?;
+        ensure!(
+            confirmation == inspection.fingerprint,
+            "The folder changed. Review this setup again."
+        );
+        self.activate(inspection, guard)
+    }
+
+    fn activate(&self, inspection: SetupInspection, guard: File) -> Result<Workspace> {
+        let target = self.at(inspection
+            .setup
+            .external
+            .then_some(inspection.setup.root.as_path()));
+        if inspection.returning {
+            let mut ws = target.load(false)?;
+            ws._lock = Some(guard);
+            target.select()?;
+            return Ok(ws);
+        }
         let state = State {
             setup: inspection.setup,
             ledger: Ledger::default(),
         };
         let ws = Workspace {
-            profile: self.clone(),
+            profile: target,
             state,
             _lock: Some(guard),
         };
         ws.save()?;
+        ws.profile.select()?;
         Ok(ws)
     }
 
+    fn select(&self) -> Result<()> {
+        let id = if self.data == self.base {
+            "local"
+        } else {
+            self.data
+                .file_name()
+                .and_then(|v| v.to_str())
+                .context("The setup name is unavailable.")?
+        };
+        write_json(&self.base.join("active.json"), &id)
+    }
+
     pub(crate) fn for_incoming(&self, name: &str) -> Result<Workspace> {
-        let guard = lock(&self.data)?;
+        let guard = self.guard()?;
         if self.path().exists() {
             let mut ws = self.load(false)?;
             ws._lock = Some(guard);
@@ -404,11 +509,7 @@ impl Profile {
     }
 
     fn load(&self, exclusive: bool) -> Result<Workspace> {
-        let guard = if exclusive {
-            Some(lock(&self.data)?)
-        } else {
-            None
-        };
+        let guard = if exclusive { Some(self.guard()?) } else { None };
         let mut state: State =
             json(&self.path())?.context("Open SOPs to set up this computer first.")?;
         let root = &state.setup.root;
@@ -495,9 +596,9 @@ impl Workspace {
         for path in std::iter::once(&agent.output).chain(custom_skills) {
             check_path(path)?;
             ensure!(
-                !within(path, &self.profile.data)
+                !within(path, &self.profile.base)
                     && !within(path, &self.state.setup.root)
-                    && !within(&self.profile.data, path)
+                    && !within(&self.profile.base, path)
                     && !within(&self.state.setup.root, path),
                 "Agent files must be outside the setup and backup folders."
             );

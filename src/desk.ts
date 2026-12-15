@@ -9,9 +9,10 @@ export type Panel =
   | { type: 'publish', id: string }
 
 export type Page = 'instructions' | 'skills' | 'preview'
-export type Flow = { type: 'welcome' | 'invite' | 'join' | 'import' } | { type: 'incoming', id: string }
+export type Flow = { type: 'welcome' | 'invite' | 'join' | 'import' | 'folders' } | { type: 'incoming', id: string }
 
 export type ShellActions = {
+  reopen: () => void
   info: Summary
   update: (info: Summary) => void
   reload: () => Promise<Summary>

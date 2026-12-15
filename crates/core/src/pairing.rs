@@ -641,6 +641,7 @@ impl Hub {
     }
 
     fn respond(&self, channel: &mut Channel) -> Result<()> {
+        self.profile.ensure_active()?;
         let key = channel.peer_id();
         match wire_recv(channel, 5)? {
             Message::Check { verified } => edit_book(&self.profile, |peers| {

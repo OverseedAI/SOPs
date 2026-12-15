@@ -136,6 +136,42 @@ fn external_source_edit_and_stale_client_do_not_replace_a_saved_draft() -> Resul
 }
 
 #[test]
+fn switching_setup_folders_keeps_drafts_history_and_approvals_separate() -> Result<()> {
+    let (dir, mut ws) = local()?;
+    draft(&mut ws, SHARED, "Original")?;
+    let review = ws.review(here())?;
+    let receipt = ws.confirm(here(), &review.token)?;
+    draft(&mut ws, SHARED, "Private local draft")?;
+    let profile = ws.profile.clone();
+    drop(ws);
+
+    let folder = dir.path().join("project");
+    fs::create_dir_all(folder.join("shared"))?;
+    fs::write(folder.join(SHARED), "Original")?;
+    let setup = profile.inspect(Some(&folder), "Office", None)?;
+    assert!(profile
+        .switch(Some(&folder), "Office", None, "expired")
+        .is_err());
+    let mut other = profile.switch(Some(&folder), "Office", None, &setup.fingerprint)?;
+    assert_eq!(other.document(SHARED)?.text, "Original");
+    assert!(!other.agent("codex")?.enabled);
+    assert!(other.backup(&receipt.id).is_err());
+    draft(&mut other, SHARED, "Other setup draft")?;
+    drop(other);
+
+    assert!(profile.open().is_err());
+    let current = Profile::isolated(dir.path().to_path_buf())?;
+    let local = current.inspect(None, "Laptop", None)?;
+    assert!(local.returning);
+    let original = current.switch(None, "Laptop", None, &local.fingerprint)?;
+    assert_eq!(original.document(SHARED)?.text, "Private local draft");
+    assert!(original.agent("codex")?.enabled);
+    assert_eq!(original.history()?.len(), 1);
+    assert_eq!(fs::read_to_string(folder.join(SHARED))?, "Original");
+    Ok(())
+}
+
+#[test]
 fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result<()> {
     let (_dir, mut ws) = local()?;
     draft(&mut ws, SHARED, "Write simply.")?;

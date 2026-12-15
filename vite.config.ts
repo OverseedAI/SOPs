@@ -12,5 +12,12 @@ export default defineConfig({
   },
   build: {
     target: ['es2022', 'safari16', 'chrome105'],
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'editor-syntax', test: /[\\/]@lezer[\\/]/ }],
+        },
+      },
+    },
   },
 })

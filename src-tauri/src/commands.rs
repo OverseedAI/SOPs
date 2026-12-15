@@ -8,14 +8,93 @@ use sops_core::{
     repository,
     review::Options,
 };
-use std::{collections::BTreeSet, path::PathBuf};
+use std::{
+    collections::BTreeSet,
+    path::PathBuf,
+    sync::{Arc, RwLock},
+};
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Clone)]
-pub struct Desktop {
-    pub profile: Profile,
-    pub hub: Hub,
+pub struct Desktop(Arc<RwLock<ActiveSetup>>);
+
+struct ActiveSetup {
+    profile: Profile,
+    hub: Hub,
+}
+
+impl ActiveSetup {
+    fn new(profile: Profile) -> Self {
+        let hub = Hub::new(profile.clone());
+        Self { profile, hub }
+    }
+}
+
+impl Desktop {
+    pub fn new(profile: Profile) -> Self {
+        Self(Arc::new(RwLock::new(ActiveSetup::new(profile))))
+    }
+
+    pub fn resume(&self) -> Result<()> {
+        self.0
+            .read()
+            .map_err(|_| anyhow::anyhow!("Reopen SOPs to resume sharing."))?
+            .hub
+            .resume()
+    }
+
+    pub fn execute(&self, app: &AppHandle, request: Operation) -> Result<Value> {
+        let unavailable = |_| anyhow::anyhow!("Reopen SOPs to use this setup.");
+        if let Operation::Start {
+            root,
+            name,
+            host,
+            confirmation,
+            switch_from,
+        } = request
+        {
+            let mut session = self
+                .0
+                .write()
+                .map_err(|_| anyhow::anyhow!("Reopen SOPs before changing setups."))?;
+            let profile = &session.profile;
+            let workspace = if let Some(current) = switch_from {
+                ensure!(
+                    profile.inspect_state()?.state.setup.root == current,
+                    "Review the current setup before switching."
+                );
+                profile.switch(
+                    root.as_deref(),
+                    &name,
+                    host.as_deref(),
+                    confirmation
+                        .as_deref()
+                        .context("Review this setup first.")?,
+                )?
+            } else {
+                profile.start(
+                    root.as_deref(),
+                    &name,
+                    host.as_deref(),
+                    confirmation.as_deref(),
+                )?
+            };
+            if workspace.profile.data != session.profile.data {
+                let _ = session.hub.cancel();
+                *session = ActiveSetup::new(workspace.profile.clone());
+                let hub = session.hub.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    let _ = hub.resume();
+                });
+            }
+            drop(workspace);
+            return session.summary();
+        }
+        let session = self.0.read().map_err(unavailable)?;
+        session.profile.ensure_active()?;
+        session.execute(app, request)
+    }
 }
 
 #[derive(Deserialize)]
@@ -26,7 +105,7 @@ pub enum Operation {
         kind: Picker,
     },
     Inspect {
-        root: PathBuf,
+        root: Option<PathBuf>,
         name: String,
         host: Option<String>,
     },
@@ -35,6 +114,7 @@ pub enum Operation {
         name: String,
         host: Option<String>,
         confirmation: Option<String>,
+        switch_from: Option<PathBuf>,
     },
     Document {
         id: String,
@@ -158,7 +238,7 @@ fn pick(app: &AppHandle, kind: Picker) -> Result<Option<PathBuf>> {
         .transpose()
 }
 
-impl Desktop {
+impl ActiveSetup {
     fn summary(&self) -> Result<Value> {
         let profile = &self.profile;
         let mut info = json!({
@@ -197,22 +277,9 @@ impl Desktop {
             Summary => self.summary()?,
             Pick { kind } => json!(pick(app, kind)?),
             Inspect { root, name, host } => {
-                json!(profile.inspect(Some(&root), &name, host.as_deref())?)
+                json!(profile.inspect(root.as_deref(), &name, host.as_deref())?)
             }
-            Start {
-                root,
-                name,
-                host,
-                confirmation,
-            } => {
-                drop(profile.start(
-                    root.as_deref(),
-                    &name,
-                    host.as_deref(),
-                    confirmation.as_deref(),
-                )?);
-                self.summary()?
-            }
+            Start { .. } => anyhow::bail!("Review this setup first."),
             Document { id } => json!(read()?.document(&id)?),
             Save { edits } => json!(open()?.edit(&edits)?),
             Discard { id, version } => json!(open()?.discard(&id, &version)?),
