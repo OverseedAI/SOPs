@@ -308,6 +308,7 @@ pub struct Incoming {
     pub files: BTreeMap<String, String>,
     pub apps: Vec<crate::documents::AppStatus>,
     pub conflicts: Vec<String>,
+    pub drafts: BTreeMap<String, Option<String>>,
 }
 
 pub fn receive(
@@ -323,8 +324,11 @@ pub fn receive(
         .context(NOT_ALLOWED)?;
     peer.edition.validate()?;
     let mut ws = profile.for_incoming(&peer.local_name)?;
-    ensure!(ws.state.ledger.drafts.is_empty() && ws.state.ledger.link_drafts.is_empty(),
-        "Finish or save a copy of your private edits before reviewing this update. They are still here.");
+    let local = ws.state.ledger.clone();
+    ws.state.ledger.drafts.clear();
+    ws.state.ledger.link_drafts.clear();
+    ws.state.ledger.renames.clear();
+    let mut drafts = BTreeMap::new();
     let apps = ws
         .state
         .setup
@@ -335,13 +339,19 @@ pub fn receive(
     let mut conflicts = Vec::new();
     for (path, text) in &peer.edition.files {
         let disk = ws.disk(path)?;
-        let expected = ws.state.ledger.incoming_hashes.get(path);
-        if let Some(local) = &disk {
-            if local != text
-                && !local.is_empty()
-                && expected != Some(&hash(local))
-                && !overwrite.contains(path)
+        let expected = local.incoming_hashes.get(path);
+        if disk.as_ref() != Some(text) {
+            if let Some(draft) = local
+                .drafts
+                .get(path)
+                .filter(|d| d.text.as_ref() != Some(text))
             {
+                drafts.insert(path.clone(), draft.text.clone());
+            }
+            let changed = disk
+                .as_ref()
+                .is_some_and(|value| !value.is_empty() && expected != Some(&hash(value)));
+            if (changed || drafts.contains_key(path)) && !overwrite.contains(path) {
                 conflicts.push(path.clone());
             }
         }
@@ -362,7 +372,9 @@ pub fn receive(
         overwrite,
         ..Options::default()
     };
-    let plan = ws.review(options.clone())?;
+    let mut plan = ws.review(options)?;
+    ws.state.ledger = local;
+    plan.token = fingerprint(&(&plan.token, &ws.state, id, &peer.edition.revision))?;
     let mut receipt = None;
     if let Some(token) = confirm {
         ensure!(
@@ -375,21 +387,7 @@ pub fn receive(
             "A newer update is ready. Review that edition first."
         );
         let verified = !plan.outputs.is_empty();
-        if !plan.changes.is_empty() || verified {
-            receipt = Some(ws.confirm(options, token)?);
-        }
-        for (path, value) in &current.files {
-            ensure!(
-                ws.disk(path)?.as_ref() == Some(value),
-                "An incoming file could not be verified."
-            );
-            ws.state.ledger.received.insert(path.clone());
-            ws.state
-                .ledger
-                .incoming_hashes
-                .insert(path.clone(), hash(value));
-        }
-        ws.save()?;
+        receipt = Some(ws.commit_review(plan.clone(), token, Some(&current.files))?);
         edit_book(profile, |peers| {
             let contact = peers.get_mut(id).context(NOT_ALLOWED)?;
             contact.accepted = Some(peer.edition.revision.clone());
@@ -407,6 +405,7 @@ pub fn receive(
             files: peer.edition.files,
             apps,
             conflicts,
+            drafts,
         },
         receipt,
     ))

@@ -297,9 +297,14 @@ function Receive({id,name,info,reload,notify,flow}:Props & {id:string,name:strin
     </div>}
     {changes.filter(c=>c.kind!=='output').map(change=><div key={change.path}>
       <FileChange change={change}/>
+      {review && change.id in review.drafts && <div className="stack note-box">
+        <h3>You also have a private draft</h3>
+        <p>Compare your draft with the incoming text. Your private edit stays here for you to resolve after applying.</p>
+        <Diff before={review.drafts[change.id]} after={change.after}/>
+      </div>}
       {(review?.conflicts.includes(change.id) || overwrite.includes(change.id)) && <label className="check">
         <input type="checkbox" checked={overwrite.includes(change.id)} onChange={() => setOverwrite(toggle(overwrite,change.id))}/>
-        Keep a backup and replace this local source
+        Back up this local source and use the incoming version
       </label>}
     </div>)}
     {plan?.blocked.map(v=><Alert key={v}>{v}</Alert>)}

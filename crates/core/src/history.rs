@@ -134,7 +134,12 @@ impl Workspace {
         Ok(())
     }
 
-    fn accept_changes(&mut self, plan: &Review, receipt: &Receipt) -> Result<()> {
+    fn accept_changes(
+        &mut self,
+        plan: &Review,
+        receipt: &Receipt,
+        incoming: Option<&BTreeMap<String, String>>,
+    ) -> Result<()> {
         let action = plan.options.action;
         let restore = if action == Action::Restore {
             Some(
@@ -149,7 +154,20 @@ impl Workspace {
             None
         };
         let ledger = &mut self.state.ledger;
-        if !matches!(action, Action::Restore | Action::Update) {
+        if let Some(files) = incoming {
+            for (id, text) in files {
+                ledger.incoming_hashes.insert(id.clone(), hash(text));
+                ledger.received.insert(id.clone());
+                ledger.pending.remove(id);
+                if ledger
+                    .drafts
+                    .get(id)
+                    .is_some_and(|draft| draft.text.as_ref() == Some(text))
+                {
+                    ledger.drafts.remove(id);
+                }
+            }
+        } else if !matches!(action, Action::Restore | Action::Update) {
             ledger.drafts.clear();
             ledger.renames.clear();
             for (id, apps) in std::mem::take(&mut ledger.link_drafts) {
@@ -181,7 +199,7 @@ impl Workspace {
                     ledger.drafts.remove(&change.id);
                     ledger.pending.remove(&change.id);
                 }
-                Kind::Source => {
+                Kind::Source if incoming.is_none() && self.state.setup.external => {
                     ledger
                         .pending
                         .insert(change.id.clone(), change.after.clone());
@@ -215,6 +233,16 @@ impl Workspace {
     pub fn confirm(&mut self, options: Options, token: &str) -> Result<Receipt> {
         self.require_lock()?;
         let plan = self.review(options)?;
+        self.commit_review(plan, token, None)
+    }
+
+    pub(crate) fn commit_review(
+        &mut self,
+        plan: Review,
+        token: &str,
+        incoming: Option<&BTreeMap<String, String>>,
+    ) -> Result<Receipt> {
+        self.require_lock()?;
         ensure!(
             token == plan.token,
             "Something changed after review. Nothing was written. Review the changes again."
@@ -227,7 +255,8 @@ impl Workspace {
             !plan.changes.is_empty()
                 || !plan.publication.is_empty()
                 || !plan.outputs.is_empty()
-                || !self.state.ledger.link_drafts.is_empty(),
+                || !self.state.ledger.link_drafts.is_empty()
+                || incoming.is_some(),
             "Everything is already up to date."
         );
         let mut receipt = self.begin(&plan)?;
@@ -236,13 +265,22 @@ impl Workspace {
             self.record(&receipt)?;
             return Err(err);
         }
-        self.accept_changes(&plan, &receipt)?;
+        if let Some(files) = incoming {
+            for (path, text) in files {
+                ensure!(
+                    self.disk(path)?.as_ref() == Some(text),
+                    "An incoming file could not be verified. Check History before retrying."
+                );
+            }
+        }
+        self.accept_changes(&plan, &receipt, incoming)?;
         receipt.complete = true;
         receipt.result = match plan.options.action {
             Action::Restore => {
                 "Restored the reviewed files. A copy of the replaced version is in History."
             }
             Action::Update => "Updated the local folder and verified the selected files.",
+            _ if incoming.is_some() => "Saved the reviewed update and verified the selected files.",
             _ => "Applied locally and verified the selected files.",
         }
         .into();

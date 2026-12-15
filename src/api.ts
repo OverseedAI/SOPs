@@ -142,7 +142,7 @@ export type Activity = {
 }
 export type Edition = { name: string, revision: string, files: Record<string, string> }
 export type Incoming = {
-  review: { name: string, files: Record<string, string>, apps: AppStatus[], plan: Review, conflicts: string[] }
+  review: { name: string, files: Record<string, string>, apps: AppStatus[], plan: Review, conflicts: string[], drafts: Record<string, string | null> }
   receipt: Receipt | null
 }
 export type Snapshot = { at: number, name: string, apps: Record<string, Record<string, string>> }
