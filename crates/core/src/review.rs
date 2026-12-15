@@ -137,10 +137,19 @@ impl Review {
     }
 
     fn record_skills(&mut self, ws: &Workspace) -> Result<()> {
-        let desired = ws.proposed_copies()?;
+        let mut folders = BTreeMap::new();
+        for id in &self.options.targets {
+            let agent = ws.agent(id)?;
+            ensure!(agent.enabled, "Connect {} first.", agent.name);
+            if let Some(dir) = &agent.skills {
+                folders.insert(dir, id);
+            }
+        }
+        let desired = ws.proposed_copies(&self.options.targets)?;
         let current = &ws.state.ledger.copies;
         let paths = current
             .keys()
+            .filter(|path| folders.keys().any(|dir| within(path, dir)))
             .chain(desired.keys())
             .collect::<BTreeSet<_>>();
         for path in paths {
@@ -151,10 +160,11 @@ impl Review {
             }
             ensure!(before.as_ref().is_none_or(|value| current.get(path) == Some(&hash(value))),
                 "A linked skill was edited outside SOPs. Keep its local copy and compare it before applying.");
-            let id = desired
-                .get(path)
-                .map(|(app, _)| app.clone())
-                .unwrap_or_default();
+            let id = folders
+                .iter()
+                .find(|(dir, _)| within(path, dir))
+                .map(|(_, id)| (*id).clone())
+                .context("Choose the app that owns this skill.")?;
             self.changes.push(Change {
                 kind: Kind::Skill,
                 id,

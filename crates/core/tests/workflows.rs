@@ -148,6 +148,13 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
         .unwrap()
         .join(&id)
         .join("SKILL.md");
+    let sources = ws.review(Options::default())?;
+    assert!(sources
+        .changes
+        .iter()
+        .all(|change| change.path.starts_with(&ws.state.setup.root)));
+    ws.confirm(Options::default(), &sources.token)?;
+    assert!(!copy.exists());
     let review = ws.review(here())?;
     ws.confirm(here(), &review.token)?;
     assert_eq!(ws.preview("codex", "laptop", false)?.text, "Write simply.");
@@ -155,9 +162,17 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
         fs::read_to_string(&copy)?,
         ws.document(&skill_path(&id))?.text
     );
+    ws.change_skill(&id, Some("Inspect a change"))?;
+    assert!(ws.document(&skill_path(&id))?.deleted);
+    ws.discard_skill("inspect-a-change")?;
+    assert!(!ws.document(&skill_path(&id))?.deleted);
+    assert!(ws.state.ledger.drafts.is_empty() && ws.state.ledger.link_drafts.is_empty());
     fs::write(&copy, "Local changes")?;
     ws.change_skill(&id, None)?;
     assert!(!ws.review(here())?.can_confirm());
+    let sources = ws.review(Options::default())?;
+    assert!(sources.can_confirm());
+    ws.confirm(Options::default(), &sources.token)?;
     assert_eq!(fs::read_to_string(copy)?, "Local changes");
     Ok(())
 }

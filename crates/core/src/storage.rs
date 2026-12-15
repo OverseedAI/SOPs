@@ -35,6 +35,10 @@ pub fn same_location(a: &Path, b: &Path) -> bool {
     }
 }
 
+pub fn within(path: &Path, directory: &Path) -> bool {
+    path.ancestors().any(|part| same_location(part, directory))
+}
+
 pub fn safe_name(name: &str) -> bool {
     let stem = name
         .split('.')

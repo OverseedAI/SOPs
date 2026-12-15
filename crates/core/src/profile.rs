@@ -58,6 +58,13 @@ pub struct Output {
     pub at: u64,
 }
 
+#[derive(Clone, Serialize, Deserialize, Debug)]
+pub struct Rename {
+    pub original: String,
+    pub edits: BTreeMap<String, Draft>,
+    pub links: Option<BTreeSet<String>>,
+}
+
 #[derive(Default, Clone, Serialize, Deserialize, Debug)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Ledger {
@@ -66,6 +73,7 @@ pub struct Ledger {
     pub pending: BTreeMap<String, Option<String>>,
     pub pending_push: Option<String>,
     pub links: BTreeMap<String, BTreeSet<String>>,
+    pub renames: BTreeMap<String, Rename>,
     pub link_drafts: BTreeMap<String, BTreeSet<String>>,
     pub copies: BTreeMap<PathBuf, String>,
     pub last_revision: Option<String>,
@@ -457,6 +465,19 @@ impl Workspace {
         );
         let current = self.state.setup.agents.get(&agent.id);
         agent.builtin = current.is_some_and(|a| a.builtin);
+        if let Some(old) = current {
+            if !agent.enabled
+                && old.output == agent.output
+                && old.skills == agent.skills
+                && old.name == agent.name
+            {
+                self.state.setup.agents.insert(agent.id.clone(), agent);
+                return self.save();
+            }
+            if old.skills != agent.skills {
+                self.ensure_unlinked(old)?;
+            }
+        }
         if let Some(old) = current.filter(|v| v.builtin) {
             ensure!(
                 old.output == agent.output && old.skills == agent.skills && old.name == agent.name,
@@ -470,10 +491,14 @@ impl Workspace {
                 .is_some_and(|v| v.eq_ignore_ascii_case("md")),
             "Choose a Markdown instruction file."
         );
-        for path in std::iter::once(&agent.output).chain(agent.skills.iter()) {
+        let custom_skills = agent.skills.as_ref().filter(|_| !agent.builtin);
+        for path in std::iter::once(&agent.output).chain(custom_skills) {
             check_path(path)?;
             ensure!(
-                !path.starts_with(&self.profile.data) && !path.starts_with(&self.state.setup.root),
+                !within(path, &self.profile.data)
+                    && !within(path, &self.state.setup.root)
+                    && !within(&self.profile.data, path)
+                    && !within(&self.state.setup.root, path),
                 "Agent files must be outside the setup and backup folders."
             );
             ensure!(
@@ -488,11 +513,12 @@ impl Workspace {
                 .filter(|a| a.id != agent.id)
             {
                 ensure!(
-                    !same_location(path, &other.output)
+                    !within(path, &other.output)
+                        && !within(&other.output, path)
                         && !other
                             .skills
                             .as_ref()
-                            .is_some_and(|s| same_location(s, path) || path.starts_with(s)),
+                            .is_some_and(|s| within(s, path) || within(path, s)),
                     "Another app already uses this location."
                 );
             }
@@ -501,11 +527,28 @@ impl Workspace {
             !agent
                 .skills
                 .as_ref()
-                .is_some_and(|s| agent.output.starts_with(s)),
+                .is_some_and(|s| within(&agent.output, s) || within(s, &agent.output)),
             "Use separate locations for instructions and skills."
         );
         self.state.setup.agents.insert(agent.id.clone(), agent);
         self.save()
+    }
+
+    fn ensure_unlinked(&self, agent: &Agent) -> Result<()> {
+        let ledger = &self.state.ledger;
+        ensure!(
+            !ledger
+                .links
+                .values()
+                .chain(ledger.link_drafts.values())
+                .any(|links| links.contains(&agent.id))
+                && !agent
+                    .skills
+                    .as_ref()
+                    .is_some_and(|dir| ledger.copies.keys().any(|path| within(path, dir))),
+            "Unlink this app’s skills and apply those changes before changing its folder."
+        );
+        Ok(())
     }
 
     pub fn remove_agent(&mut self, id: &str) -> Result<()> {
@@ -513,15 +556,7 @@ impl Workspace {
             !self.agent(id)?.builtin,
             "Turn off a built-in app to stop managing it."
         );
-        ensure!(
-            !self
-                .state
-                .ledger
-                .links
-                .values()
-                .any(|links| links.contains(id)),
-            "Remove this app’s skill connections first."
-        );
+        self.ensure_unlinked(self.agent(id)?)?;
         self.state.setup.agents.remove(id);
         self.state.ledger.outputs.remove(id);
         self.save()

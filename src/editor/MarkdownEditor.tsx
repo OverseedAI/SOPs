@@ -66,27 +66,24 @@ const listMarker = Decoration.mark({ class: "sops-list-marker" });
 
 function draftDecorations(state: EditorState): DecorationSet {
   const base = state.facet(draftBase);
-  if (base === undefined) return Decoration.none;
+  if (!base || base.length > 500_000 || state.doc.length > 500_000) return Decoration.none;
   const current = state.doc.toJSON();
   const changes = diffArrays(base.split(/\r\n?|\n/), current, { maxEditLength: 800 });
   const changed = new Set<number>();
   let line = 1;
 
-  if (!changes) {
-    for (let index = 1; index <= current.length; index++) changed.add(index);
-  } else {
-    for (let index = 0; index < changes.length; index++) {
-      const part = changes[index];
-      if (part.removed) {
-        if (!changes[index + 1]?.added) changed.add(Math.min(line, current.length));
-        continue;
-      }
-      const end = line + part.value.length;
-      if (part.added) {
-        for (; line < end; line++) changed.add(line);
-      }
-      line = end;
+  if (!changes) return Decoration.none;
+  for (let index = 0; index < changes.length; index++) {
+    const part = changes[index];
+    if (part.removed) {
+      if (!changes[index + 1]?.added) changed.add(Math.min(line, current.length));
+      continue;
     }
+    const end = line + part.value.length;
+    if (part.added) {
+      for (; line < end; line++) changed.add(line);
+    }
+    line = end;
   }
 
   return Decoration.set(Array.from(changed, (number) => draftLine.range(state.doc.line(number).from)), true);

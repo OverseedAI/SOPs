@@ -20,3 +20,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde.workspace = true
 serde_json.workspace = true
+anyhow.workspace = true
+
+[features]
+disposable-test = ["sops-core/disposable-test"]

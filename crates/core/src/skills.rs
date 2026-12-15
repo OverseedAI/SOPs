@@ -1,6 +1,6 @@
 use crate::{
     documents::{skill_id, supported_asset, valid_source, SourceMap},
-    profile::{slug, Workspace},
+    profile::{slug, Rename, Workspace},
     storage::*,
 };
 use anyhow::{ensure, Context, Result};
@@ -22,6 +22,7 @@ pub struct Skill {
     pub files: Vec<String>,
     pub apps: BTreeSet<String>,
     pub edited: bool,
+    pub rename_origin: Option<String>,
     pub removed: bool,
     pub copies: Vec<CopyInfo>,
     pub shared: bool,
@@ -56,12 +57,16 @@ fn assets(folder: &Path, strict: bool) -> Result<Vec<String>> {
     check_path(folder)?;
     let mut result = Vec::new();
     if folder.exists() {
-        for entry in WalkDir::new(folder)
+        for (index, entry) in WalkDir::new(folder)
             .min_depth(1)
             .follow_links(false)
             .into_iter()
-            .take(513)
+            .enumerate()
         {
+            ensure!(
+                index < 512,
+                "Choose a skill with 512 files and folders or fewer."
+            );
             let entry = entry.context("An item in this skill could not be read.")?;
             if entry.file_type().is_dir() {
                 continue;
@@ -220,6 +225,7 @@ impl Workspace {
                 files,
                 apps: self.link_targets(&id),
                 edited,
+                rename_origin: self.rename_original(&id).map(str::to_string),
                 removed,
                 copies: local,
                 shared,
@@ -303,7 +309,20 @@ impl Workspace {
         Ok(id)
     }
 
+    fn rename_original(&self, id: &str) -> Option<&str> {
+        self.state
+            .ledger
+            .renames
+            .iter()
+            .find(|(new, old)| new.as_str() == id || old.original == id)
+            .map(|(_, rename)| rename.original.as_str())
+    }
+
     pub fn change_skill(&mut self, id: &str, rename: Option<&str>) -> Result<()> {
+        ensure!(
+            self.rename_original(id).is_none(),
+            "Apply or undo this rename before making another change to the skill name."
+        );
         let files = self.skill_files(id, true)?;
         ensure!(
             files.iter().any(|v| v == &skill_path(id)),
@@ -323,6 +342,18 @@ impl Workspace {
                         .exists(),
                 "Choose an unused skill name."
             );
+            let ledger = &mut self.state.ledger;
+            let saved = Rename {
+                original: id.to_owned(),
+                edits: ledger
+                    .drafts
+                    .iter()
+                    .filter(|(path, _)| skill_id(path) == Some(id))
+                    .map(|(path, edit)| (path.clone(), edit.clone()))
+                    .collect(),
+                links: ledger.link_drafts.get(id).cloned(),
+            };
+            ledger.renames.insert(next.clone(), saved);
             let links = self.link_targets(id);
             if !links.is_empty() {
                 self.state.ledger.link_drafts.insert(next.clone(), links);
@@ -367,15 +398,37 @@ impl Workspace {
 
     pub fn discard_skill(&mut self, id: &str) -> Result<()> {
         validate_name(id)?;
-        self.state
-            .ledger
-            .drafts
-            .retain(|path, _| skill_id(path) != Some(id));
-        self.state.ledger.link_drafts.remove(id);
+        let ledger = &mut self.state.ledger;
+        if let Some(new_id) = ledger
+            .renames
+            .iter()
+            .find(|(new, old)| new.as_str() == id || old.original == id)
+            .map(|(new, _)| new.clone())
+        {
+            let saved = ledger
+                .renames
+                .remove(&new_id)
+                .context("This rename has already been undone.")?;
+            ledger.drafts.retain(|path, _| {
+                !skill_id(path).is_some_and(|v| v == new_id || v == saved.original)
+            });
+            ledger.drafts.extend(saved.edits);
+            ledger.link_drafts.remove(&new_id);
+            ledger.link_drafts.remove(&saved.original);
+            if let Some(apps) = saved.links {
+                ledger.link_drafts.insert(saved.original, apps);
+            }
+        } else {
+            ledger.drafts.retain(|path, _| skill_id(path) != Some(id));
+            ledger.link_drafts.remove(id);
+        }
         self.save()
     }
 
-    pub fn proposed_copies(&self) -> Result<BTreeMap<PathBuf, (String, String)>> {
+    pub fn proposed_copies(
+        &self,
+        targets: &BTreeSet<String>,
+    ) -> Result<BTreeMap<PathBuf, (String, String)>> {
         let mut desired = BTreeMap::new();
         let ledger = &self.state.ledger;
         let names = ledger
@@ -384,7 +437,8 @@ impl Workspace {
             .chain(ledger.link_drafts.keys())
             .collect::<BTreeSet<_>>();
         for id in names {
-            let apps = self.link_targets(id);
+            let mut apps = self.link_targets(id);
+            apps.retain(|app| targets.contains(app));
             if apps.is_empty() {
                 continue;
             }
@@ -401,6 +455,11 @@ impl Workspace {
                     .context("The skills folder is no longer connected.")?
                     .join(id);
                 check_path(&dir)?;
+                ensure!(
+                    agent.create_dirs || dir.parent().is_some_and(|p| p.is_dir()),
+                    "Choose whether SOPs may create the {} skills folder.",
+                    agent.name
+                );
                 let known = ledger.copies.keys().any(|path| path.starts_with(&dir));
                 ensure!(!dir.exists() || known || fs::read_dir(&dir)?.next().is_none(),
                     "{} already has a local copy of {id}. Keep it and unlink this skill, or choose another name.", agent.name);

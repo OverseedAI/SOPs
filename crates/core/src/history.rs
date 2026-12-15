@@ -151,6 +151,7 @@ impl Workspace {
         let ledger = &mut self.state.ledger;
         if !matches!(action, Action::Restore | Action::Update) {
             ledger.drafts.clear();
+            ledger.renames.clear();
             for (id, apps) in std::mem::take(&mut ledger.link_drafts) {
                 if apps.is_empty() {
                     ledger.links.remove(&id);

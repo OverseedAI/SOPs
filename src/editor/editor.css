@@ -109,8 +109,15 @@
 }
 
 .sops-markdown-editor .cm-editor.cm-focused {
-  outline: 2px solid var(--sops-editor-green);
-  outline-offset: -2px;
+  outline: 1px solid #99b5a4;
+  outline-offset: -1px;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .sops-markdown-editor .cm-editor.cm-focused {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
 }
 
 .sops-markdown-editor .cm-editor .cm-cursor {
