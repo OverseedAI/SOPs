@@ -20,11 +20,42 @@ async fn run(
         .map_err(|error| error.to_string())
 }
 
+#[cfg(target_os = "macos")]
+fn mac_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, MenuItemKind};
+
+    let menu = Menu::default(app)?;
+    if let Some(MenuItemKind::Submenu(application)) = menu.items()?.first() {
+        let items = application.items()?;
+        if let Some(MenuItemKind::Predefined(_)) = items.last() {
+            application.remove_at(items.len() - 1)?;
+            application.append(&MenuItem::with_id(
+                app,
+                "save-and-quit",
+                "Quit SOPs",
+                true,
+                Some("Cmd+Q"),
+            )?)?;
+        }
+    }
+    Ok(menu)
+}
+
 fn main() {
     let profile = Profile::discover().expect("No local data folder available");
     let desktop = Desktop::new(profile);
     let startup = desktop.clone();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
+        use tauri::Manager;
+        if event.id() == "save-and-quit" {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.close();
+            }
+        }
+    });
+    builder
         .manage(desktop)
         .plugin(tauri_plugin_dialog::init())
         .setup(move |_| {

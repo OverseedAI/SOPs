@@ -199,10 +199,23 @@ type Commands = {
   disconnect: [Id, void]
 }
 
+const pendingChanges = new Set<Promise<unknown>>()
+const writes = new Set<keyof Commands>([
+  'start', 'save', 'discard', 'apply', 'setAgent', 'removeAgent', 'setGit', 'retry',
+  'linkSkill', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
+])
+
+export async function finishChanges() {
+  while (pendingChanges.size) await Promise.all([...pendingChanges])
+}
+
 export function call<K extends keyof Commands>(
   op: K, ...args: Commands[K][0] extends void ? [] : [Commands[K][0]]
 ): Promise<Commands[K][1]> {
-  return invoke<Commands[K][1]>('run', { request: { op, ...args[0] } })
+  const request = invoke<Commands[K][1]>('run', { request: { op, ...args[0] } })
+  if (!writes.has(op)) return request
+  pendingChanges.add(request)
+  return request.finally(() => pendingChanges.delete(request))
 }
 
 export function toggle(items: string[], item: string) {

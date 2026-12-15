@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { call, type Source, problem } from './api'
+import { call, finishChanges, type Source, problem } from './api'
 
 export type Draft = Source & { dirty: boolean, external?: Source }
 
@@ -94,12 +94,20 @@ export function useDraft(onSave: (doc: Source) => void, report: (message: string
       if (document.hasFocus() && !document.querySelector('dialog[open]') && !active.current?.dirty) check()
     }, 5000)
     const windowHandle = getCurrentWindow()
+    let closing = false
     const unlisten = windowHandle.onCloseRequested(async event => {
       event.preventDefault()
+      if (closing) return
+      closing = true
       try {
         await save()
+        await finishChanges()
+        await save()
         await windowHandle.destroy()
-      } catch (err) { report(problem(err)) }
+      } catch (err) {
+        closing = false
+        report(problem(err))
+      }
     })
     window.addEventListener('focus', check)
     window.addEventListener('blur', blur)

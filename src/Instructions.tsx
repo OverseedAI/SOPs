@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, PanelRight } from 'lucide-react'
 import { call, policy, shared, type Setup, type Section } from './api'
 import { useDesk } from './desk'
@@ -67,15 +67,21 @@ function usePreview() {
   return {...state,sections}
 }
 
-function PreviewPanel({close}:{close:()=>void}) {
+function PreviewPanel({close,overlay}:{close:()=>void,overlay:boolean}) {
   const {source,draft,setup,info,pageTo,task,agent,host,show} = useDesk()
   const {sections,error,busy} = usePreview()
+  const dismiss = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (overlay) dismiss.current?.focus()
+  }, [overlay])
   const selected = setup.agents.find(a => a.id === agent)
   const accessible = sections?.some(s => s.source === draft.doc?.id)
-  return <aside className="preview-panel" aria-label="Instruction preview">
+  return <aside className="preview-panel" aria-label="Instruction preview" onKeyDown={event => {
+    if (event.key === 'Escape') close()
+  }}>
     <div className="row between">
       <h2>Preview for</h2>
-      <button className="button compact" onClick={close}>Hide preview</button>
+      <button ref={dismiss} className="button compact" onClick={close}>Hide preview</button>
     </div>
     <Targets/>
     <p className="hint">This won’t change who gets the document.</p>
@@ -90,7 +96,10 @@ function PreviewPanel({close}:{close:()=>void}) {
         const heading = isShared || isPolicy ? title : 'Added for ' + (section.source.endsWith('/host.md') && title.startsWith('This ') ? 'this ' + info.platform : title)
         return <button key={section.source} type="button" aria-current={current ? 'true' : undefined}
           className={'layer ' + (isShared ? 'first' : isPolicy ? 'policy' : '')}
-          onClick={() => task(() => source(section.source))}>
+          onClick={() => task(async () => {
+            await source(section.source)
+            if (overlay) close()
+          })}>
           <span>
             <strong>{heading}</strong>
             {!isPolicy && <small>{isShared ? 'This document always comes first' : excerpt || (section.text ? 'Open instructions' : 'Add instructions')}</small>}
@@ -143,11 +152,19 @@ export function SourceEditor({description}: {description?:ReactNode}) {
 export function Instructions() {
   const {draft,editor,source,task,show,info,setup,notify} = useDesk()
   const [visible,setVisible] = useState(() => window.innerWidth >= 1040)
+  const [compact,setCompact] = useState(() => window.innerWidth <= 970)
+  const closePreview = () => {
+    setVisible(false)
+    editor.current?.focus()
+  }
   const doc = draft.doc
   const headings = useHeadings(doc?.text ?? '')
   useEffect(() => {
     const media = window.matchMedia('(max-width: 970px)')
-    const hide = () => { if (media.matches) setVisible(false) }
+    const hide = () => {
+      setCompact(media.matches)
+      if (media.matches) setVisible(false)
+    }
     media.addEventListener('change',hide)
     return () => media.removeEventListener('change',hide)
   },[])
@@ -155,7 +172,7 @@ export function Instructions() {
   const title = sourceTitle(doc.id,setup,info.platform)
   const count = setup.agents.filter(a => a.enabled).length
   return <main className="workspace">
-    <section className="editor-pane" aria-label="Instructions">
+    <section className="editor-pane" aria-label="Instructions" inert={compact && visible}>
       <div className="doc-head">
         <div className="doc-title">
           {doc.id !== shared && <button className="back" onClick={() => task(() => source(shared))}>
@@ -183,7 +200,7 @@ export function Instructions() {
       </div>
       <SourceEditor/>
     </section>
-    {visible && <PreviewPanel close={() => setVisible(false)}/>}
+    {visible && <PreviewPanel overlay={compact} close={closePreview}/>}
   </main>
 }
 

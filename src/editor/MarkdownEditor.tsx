@@ -12,7 +12,6 @@ import {
   Decoration,
   EditorView,
   ViewPlugin,
-  drawSelection,
   keymap,
   placeholder as editorPlaceholder,
   type DecorationSet,
@@ -46,7 +45,8 @@ export type EditorHandle = {
   replaceSelection(text: string): void;
 };
 
-const CACHE_SIZE = 16;
+const CACHE_SIZE = 12;
+const MAX_CACHED_CHARACTERS = 3_000_000;
 const cache = new Map<string, {
   state: EditorState;
   scroll: ReturnType<EditorView["scrollSnapshot"]>;
@@ -229,7 +229,6 @@ export const MarkdownEditor = forwardRef<EditorHandle, MarkdownEditorProps>(func
         search({ top: true }),
         history(),
         keymap.of([{ key: "Escape", run: closeSearchPanel }, ...searchKeymap, ...historyKeymap, ...defaultKeymap]),
-        drawSelection(),
         EditorView.lineWrapping,
       ],
     });
@@ -263,9 +262,11 @@ export const MarkdownEditor = forwardRef<EditorHandle, MarkdownEditorProps>(func
       if (version === cacheVersion) {
         cache.delete(docId);
         cache.set(docId, { state: view.state, scroll: view.scrollSnapshot() });
-        if (cache.size > CACHE_SIZE) {
-          const oldest = cache.keys().next().value;
-          if (oldest !== undefined) cache.delete(oldest);
+        let characters = Array.from(cache.values()).reduce((total, entry) => total + entry.state.doc.length, 0);
+        for (const [id, entry] of cache) {
+          if (cache.size <= CACHE_SIZE && characters <= MAX_CACHED_CHARACTERS) break;
+          cache.delete(id);
+          characters -= entry.state.doc.length;
         }
       }
       view.destroy();

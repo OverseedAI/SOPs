@@ -172,6 +172,14 @@ function Diagnostics() {
       </div>
       <p className="hint">Credentials are omitted from every comparison. A missing setting means SOPs couldn’t verify it.</p>
       {setup.policy && <button className="link" onClick={()=>action.act(()=>source(policy))}>Open the coding memory policy</button>}
+      <details><summary>Keyboard shortcuts</summary>
+        <div className="stack">
+          <p>Use {info.system === 'macos' ? 'Command' : 'Ctrl'} with the keys below.</p>
+          <p><kbd>+</kbd> Zoom in · <kbd>−</kbd> Zoom out · <kbd>0</kbd> Reset zoom</p>
+          <p><kbd>F</kbd> Find in this file · <kbd>K</kbd> Search all files · <kbd>S</kbd> Save private draft</p>
+          <p><kbd>J</kbd> Quick note · <kbd>1</kbd> Instructions · <kbd>2</kbd> Skills</p>
+        </div>
+      </details>
       <details><summary>Files and security</summary><div className="stack">
         <div><h3>Setup folder</h3><code>{setup.root}</code></div>
         <div><h3>Private drafts, history and backups</h3><code>{data.data}</code></div>

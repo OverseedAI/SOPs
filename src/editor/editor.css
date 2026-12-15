@@ -120,13 +120,8 @@
   }
 }
 
-.sops-markdown-editor .cm-editor .cm-cursor {
-  border-left-color: var(--sops-editor-green);
-  border-left-width: 2px;
-}
-
-.sops-markdown-editor .cm-editor .cm-selectionBackground,
-.sops-markdown-editor .cm-editor.cm-focused .cm-selectionBackground {
+.sops-markdown-editor .cm-content ::selection,
+.sops-markdown-editor .cm-content::selection {
   background: var(--sops-editor-selection);
 }
 
@@ -202,11 +197,5 @@
 
   .sops-markdown-editor .cm-editor .cm-searchMatch.cm-searchMatch-selected {
     outline-width: 2px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sops-markdown-editor .cm-editor .cm-cursorLayer {
-    animation: none !important;
   }
 }

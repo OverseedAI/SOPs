@@ -3,6 +3,7 @@
   "description": "Allow only the local editor window to use native window controls.",
   "windows": ["main"],
   "permissions": [
+    "core:webview:allow-set-webview-zoom",
     "core:window:allow-start-dragging",
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
