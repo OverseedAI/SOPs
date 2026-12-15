@@ -47,7 +47,9 @@ function Workspace({reopen}: {reopen: () => void}) {
       const setup = previous.setup
       const drafts = setup.drafts.filter(id => id !== doc.id)
       if (doc.draft) drafts.push(doc.id)
-      return { ...previous, setup: { ...setup, drafts } }
+      const move = setup.lastMove
+      const lastMove = move && [move.from,move.to].includes(doc.id) ? null : move
+      return { ...previous, setup: { ...setup, drafts, lastMove } }
     })
   }, [])
   const draft = useDraft(saved,report)

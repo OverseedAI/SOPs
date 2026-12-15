@@ -66,9 +66,25 @@ pub struct Rename {
     pub links: Option<BTreeSet<String>>,
 }
 
+#[derive(Clone, Serialize, Deserialize, Debug)]
+pub struct DraftMove {
+    pub id: String,
+    pub from: String,
+    pub to: String,
+    pub before: BTreeMap<String, Draft>,
+    pub versions: [String; 2],
+}
+
+impl DraftMove {
+    pub fn touches(&self, id: &str) -> bool {
+        self.from == id || self.to == id
+    }
+}
+
 #[derive(Default, Clone, Serialize, Deserialize, Debug)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Ledger {
+    pub last_move: Option<DraftMove>,
     pub drafts: BTreeMap<String, Draft>,
     pub outputs: BTreeMap<String, Output>,
     pub pending: BTreeMap<String, Option<String>>,

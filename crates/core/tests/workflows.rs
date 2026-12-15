@@ -54,6 +54,21 @@ fn renderer_preserves_source_bytes_and_isolates_memory_and_target_additions() ->
     ] {
         draft(&mut ws, id, note)?;
     }
+    let from = "agents/codex/extra.md";
+    let to = "hosts/laptop/codex.md";
+    let before = ws.state.ledger.drafts.clone();
+    let original = ws.document(from)?;
+    assert!(ws
+        .move_passage(from, &original.version, to, 1, "Specific")
+        .is_err());
+    ws.move_passage(from, &original.version, to, 0, "Specific\n")?;
+    assert!(!ws.document(from)?.draft);
+    assert_eq!(ws.document(to)?.text, "Both\nSpecific\n");
+    let id = ws.undoable_move().unwrap().id.clone();
+    assert!(ws.discard(to, &ws.document(to)?.version).is_err());
+    assert!(ws.undo_move("expired").is_err());
+    ws.undo_move(&id)?;
+    assert_eq!(before, ws.state.ledger.drafts);
     let text = ws.preview("codex", "laptop", true)?.text;
     assert_eq!(
         text.split_once("\n\n").unwrap().1,

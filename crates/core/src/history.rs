@@ -154,6 +154,14 @@ impl Workspace {
             None
         };
         let ledger = &mut self.state.ledger;
+        if ledger.last_move.as_ref().is_some_and(|recent| {
+            plan.changes
+                .iter()
+                .any(|change| change.kind == Kind::Source && recent.touches(&change.id))
+                || incoming.is_some_and(|files| files.keys().any(|key| recent.touches(key)))
+        }) {
+            ledger.last_move = None;
+        }
         if let Some(files) = incoming {
             for (id, text) in files {
                 ledger.incoming_hashes.insert(id.clone(), hash(text));
@@ -169,6 +177,7 @@ impl Workspace {
             }
         } else if !matches!(action, Action::Restore | Action::Update) {
             ledger.drafts.clear();
+            ledger.last_move = None;
             ledger.renames.clear();
             ledger.link_drafts.clear();
         }

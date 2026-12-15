@@ -36,6 +36,7 @@ export type Setup = {
   policy: boolean
   drafts: string[]
   linkDrafts: string[]
+  lastMove: {id:string, from:string, to:string} | null
   pending: string[]
   pendingPush: string | null
   published: string | null
@@ -170,6 +171,8 @@ type Commands = {
   start: [{ name: string, host?: string, root?: string, confirmation?: string, switchFrom?: string }, Summary]
   document: [Id, Source]
   save: [{ edits: Edit[] }, Source[]]
+  movePassage: [{ from:string, version:string, to:string, start:number, passage:string }, void]
+  undoMove: [Id, void]
   discard: [Id & { version: string }, void]
   search: [{ query: string, filter: { agent?: string, host?: string, scope: string } }, Hit[]]
   preview: [{ agent: string, host: string }, Preview]
@@ -205,7 +208,7 @@ type Commands = {
 
 const pendingChanges = new Set<Promise<unknown>>()
 const writes = new Set<keyof Commands>([
-  'start', 'save', 'discard', 'apply', 'setAgent', 'removeAgent', 'setGit', 'retry',
+  'start', 'save', 'movePassage', 'undoMove', 'discard', 'apply', 'setAgent', 'removeAgent', 'setGit', 'retry',
   'linkSkill', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
 ])
 

@@ -1,5 +1,5 @@
 use crate::{
-    profile::{Agent, Draft, Workspace, POLICY, SHARED},
+    profile::{Agent, Draft, DraftMove, Workspace, POLICY, SHARED},
     storage::*,
 };
 use anyhow::{bail, ensure, Result};
@@ -197,6 +197,15 @@ impl Workspace {
                 "Copy just the instructions, without the generated header."
             );
         }
+        if self
+            .state
+            .ledger
+            .last_move
+            .as_ref()
+            .is_some_and(|change| change.touches(id))
+        {
+            self.state.ledger.last_move = None;
+        }
         if text == base {
             self.state.ledger.drafts.remove(id);
         } else {
@@ -228,7 +237,106 @@ impl Workspace {
         edits.iter().map(|edit| self.document(&edit.id)).collect()
     }
 
+    pub fn move_passage(
+        &mut self,
+        from: &str,
+        version: &str,
+        to: &str,
+        start: usize,
+        passage: &str,
+    ) -> Result<()> {
+        self.writable()?;
+        ensure!(
+            from != to
+                && !passage.trim().is_empty()
+                && skill_id(from).is_none()
+                && skill_id(to).is_none()
+                && to != POLICY,
+            "Select instructions and a different destination."
+        );
+        let mut origin = self.document(from)?;
+        let mut destination = self.document(to)?;
+        ensure!(
+            version == origin.version
+                && origin
+                    .text
+                    .get(start..)
+                    .is_some_and(|rest| rest.starts_with(passage)),
+            "The selected text changed. Select it again."
+        );
+        ensure!(
+            !origin.conflict && !destination.conflict,
+            "Compare the changed document before moving this text."
+        );
+        ensure!(
+            !destination.text.contains(passage.trim()),
+            "This passage is already in the destination."
+        );
+        let before = self
+            .state
+            .ledger
+            .drafts
+            .iter()
+            .filter(|(id, _)| *id == from || *id == to)
+            .map(|(id, draft)| (id.clone(), draft.clone()))
+            .collect();
+        origin.text.replace_range(start..start + passage.len(), "");
+        let newline = if destination.text.contains("\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        };
+        if !destination.text.is_empty() && !destination.text.ends_with('\n') {
+            destination.text.push_str(newline);
+        }
+        destination.text.push_str(passage);
+        if !destination.text.ends_with('\n') {
+            destination.text.push_str(newline);
+        }
+        self.revise(to, Some(destination.text), destination.disk)?;
+        let keep = from == SHARED || origin.disk.is_some() || !origin.text.is_empty();
+        self.revise(from, keep.then_some(origin.text), origin.disk)?;
+        self.state.ledger.last_move = Some(DraftMove {
+            id: uuid::Uuid::new_v4().to_string(),
+            from: from.to_owned(),
+            to: to.to_owned(),
+            before,
+            versions: [self.document(from)?.version, self.document(to)?.version],
+        });
+        self.save()
+    }
+
+    pub fn undoable_move(&self) -> Option<&DraftMove> {
+        let change = self.state.ledger.last_move.as_ref()?;
+        let versions = [
+            self.document(&change.from).ok()?.version,
+            self.document(&change.to).ok()?.version,
+        ];
+        (change.versions == versions).then_some(change)
+    }
+
+    pub fn undo_move(&mut self, id: &str) -> Result<()> {
+        self.writable()?;
+        ensure!(
+            self.undoable_move().is_some_and(|change| change.id == id),
+            "One of the files changed. Review the current drafts first."
+        );
+        let ledger = &mut self.state.ledger;
+        if let Some(change) = ledger.last_move.take() {
+            ledger.drafts.remove(&change.from);
+            ledger.drafts.remove(&change.to);
+            ledger.drafts.extend(change.before);
+        }
+        self.save()
+    }
+
     pub fn discard(&mut self, id: &str, version: &str) -> Result<()> {
+        ensure!(
+            !self
+                .undoable_move()
+                .is_some_and(|change| change.touches(id)),
+            "Undo the move to restore both documents together."
+        );
         ensure!(
             self.document(id)?.version == version,
             "The draft changed. Check the latest version first."

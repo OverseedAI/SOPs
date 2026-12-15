@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Search } from 'lucide-react'
-import { call, policy, shared, skillOf, type Edit } from './api'
+import { call, policy, shared, skillOf } from './api'
 import { useDesk } from './desk'
 import { sourceTitle, audience } from './Instructions'
 import { Alert, Dialog, Select, useAction, useLoad } from './components/Controls'
@@ -100,39 +100,42 @@ export function Capture({moving}: {moving: boolean}) {
   const [note,setNote] = useState(selection?.text ?? '')
   const choices = [shared, 'agents/'+agent+'/extra.md','hosts/'+host+'/host.md','hosts/'+host+'/'+agent+'.md']
     .filter(id => !moving || id !== current?.id)
-  const [id,setId] = useState(!moving && current && choices.includes(current.id) ? current.id : choices[0])
+  const [id,setId] = useState(moving ? '' : current && choices.includes(current.id) ? current.id : choices[0])
   const {act,busy,error} = useAction()
   const add = () => act(async () => {
     await draft.save()
-    const dest = await call('document',{id})
-    if (dest.text.split(/\r?\n/).some(line=>line === note || line === '- '+note)) throw new Error('This note is already in that file.')
-    const edits:Edit[] = [{id,version:dest.version,text:append(dest.text,note,!moving && id===shared)}]
-    if (moving && current && selection) {
+    if (moving) {
+      if (!current || !selection) throw new Error('Select a passage first.')
       const original = await call('document',{id:current.id})
       if (!selection.text || original.text !== current.text || original.text.slice(selection.from,selection.to) !== selection.text)
         throw new Error('The selection changed. Select the text again.')
-      edits.push({id:original.id,version:original.version,text:original.text.slice(0,selection.from)+original.text.slice(selection.to)})
+      const start = new TextEncoder().encode(original.text.slice(0,selection.from)).length
+      await call('movePassage',{from:original.id,version:original.version,to:id,start,passage:selection.text})
+    } else {
+      const dest = await call('document',{id})
+      if (dest.text.split(/\r?\n/).some(line=>line === note || line === '- '+note)) throw new Error('This note is already in that file.')
+      await call('save',{edits:[{id,version:dest.version,text:append(dest.text,note,id===shared)}]})
     }
-    await call('save',{edits})
     await reload()
     await source(id)
-    notify('Saved as a private draft. Review before applying.')
+    notify(moving ? 'Moved in draft. Undo the move in Private edits.' : 'Saved as a private draft. Review before applying.')
   })
   const ready = note.trim().length > 0
   return <Dialog title={moving ? 'Move selected instructions' : 'Add a quick note'} close={()=>show()} error={error}
     actions={<><button className="button" onClick={()=>show()}>Cancel</button>
-      <button className="button primary" disabled={!ready || busy} onClick={add}>{moving ? 'Move in draft' : 'Add to draft'}</button></>}>
+      <button className="button primary" disabled={!id || !ready || busy} onClick={add}>{moving ? 'Move in draft' : 'Add to draft'}</button></>}>
     {moving && !ready && <Alert>Select the passage in your instructions first.</Alert>}
     <label className="field">{moving ? 'Selected text' : 'Instruction'}
       <textarea data-focus rows={4} value={note} readOnly={moving} placeholder="Run tests before pushing." onChange={e=>setNote(e.target.value)}/>
     </label>
     <label className="field">Save to
-      <Select label="Save to" value={id} onChange={setId}>{choices.map(value=>
+      <Select label="Save to" value={id} onChange={setId}>
+        {moving && <option value="" disabled>Choose a destination</option>}{choices.map(value=>
         <option key={value} value={value}>{sourceTitle(value,setup,info.platform)}</option>)}</Select>
     </label>
-    <div className="note-box"><strong>{audience(id,setup,info.platform)}</strong>
+    {id && <div className="note-box"><strong>{audience(id,setup,info.platform)}</strong>
       <p><code>{id}</code>{id === shared && !moving && ' · Quick notes'}</p>
-      {moving && <p>Review both the removal and the addition together.</p>}</div>
+      {moving && <p>Review both the removal and the addition together.</p>}</div>}
   </Dialog>
 }
 
@@ -170,7 +173,8 @@ export function Conflict() {
 }
 
 export function Drafts() {
-  const {draft,setup,info,show,reload,source,review} = useDesk()
+  const {draft,setup,info,show,reload,source,review,notify} = useDesk()
+  const move = setup.lastMove
   const [discard,setDiscard] = useState('')
   const {data,error,busy,refresh} = useLoad(async () => Promise.all(setup.drafts.map(id=>call('document',{id}))), [setup.drafts.join('|')])
   const action = useAction()
@@ -179,11 +183,22 @@ export function Drafts() {
     actions={<><button className="button" onClick={()=>show()}>Done</button>
       <button className="button primary" onClick={()=>review()}>Review changes</button></>}>
     {!busy && !setup.drafts.length && !setup.linkDrafts.length && <p>No private edits.</p>}
+    {move && <div className="note-box row between wrap">
+      <span className="grow">Moved from {sourceTitle(move.from,setup,info.platform)} to {sourceTitle(move.to,setup,info.platform)}</span>
+      <button className="button" disabled={action.busy} onClick={()=>action.act(async () => {
+        await draft.save()
+        await call('undoMove',{id:move.id})
+        await reload()
+        await source(move.from)
+        notify('Restored both documents to how they were before the move.')
+      })}>Undo move</button>
+    </div>}
     {data?.map(doc=><div className="stack" key={doc.id}>
       <div className="row between wrap">
         <div className="grow"><h3>{sourceTitle(doc.id,setup,info.platform)}</h3><code>{doc.id}</code></div>
         {!doc.deleted && <button className="link" onClick={()=>action.act(()=>source(doc.id))}>Open</button>}
-        <button className="link danger" onClick={()=>setDiscard(discard === doc.id ? '' : doc.id)}>Discard…</button>
+        {move?.from !== doc.id && move?.to !== doc.id &&
+          <button className="link danger" onClick={()=>setDiscard(discard === doc.id ? '' : doc.id)}>Discard…</button>}
       </div>
       <Diff before={doc.base} after={doc.deleted ? null : doc.text}/>
       {doc.conflict && <Alert>The source changed on disk. Open it to compare.</Alert>}

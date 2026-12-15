@@ -123,6 +123,16 @@ pub enum Operation {
     Save {
         edits: Vec<Edit>,
     },
+    MovePassage {
+        from: String,
+        version: String,
+        to: String,
+        start: usize,
+        passage: String,
+    },
+    UndoMove {
+        id: String,
+    },
     Discard {
         id: String,
         version: String,
@@ -266,6 +276,7 @@ impl ActiveSetup {
             "hosts": hosts(&setup.root, &setup.host)?, "agents": agents,
             "readOnly": setup.read_only, "git": setup.git, "hasRepo": setup.external && setup.root.join(".git").exists(),
             "policy": ws.content(POLICY)?.is_some(), "drafts": drafts, "linkDrafts": ledger.link_drafts.keys().collect::<Vec<_>>(),
+            "lastMove": ws.undoable_move().map(|change| json!({"id":change.id, "from":change.from, "to":change.to})),
             "pendingPush": ledger.pending_push, "pending": ledger.pending.keys().collect::<Vec<_>>(),
             "published": ledger.published, "lastRevision": ledger.last_revision
         });
@@ -286,6 +297,14 @@ impl ActiveSetup {
             Start { .. } => anyhow::bail!("Review this setup first."),
             Document { id } => json!(read()?.document(&id)?),
             Save { edits } => json!(open()?.edit(&edits)?),
+            MovePassage {
+                from,
+                version,
+                to,
+                start,
+                passage,
+            } => json!(open()?.move_passage(&from, &version, &to, start, &passage)?),
+            UndoMove { id } => json!(open()?.undo_move(&id)?),
             Discard { id, version } => json!(open()?.discard(&id, &version)?),
             Search { query, filter } => json!(read()?.search(&query, &filter)?),
             Preview { agent, host } => {
