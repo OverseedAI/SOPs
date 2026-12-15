@@ -10,6 +10,9 @@ export function SearchPanel() {
   const {show,source,draft,info,setup} = useDesk()
   const [query,setQuery] = useState('')
   const [input, setInput] = useState('')
+  const [agent,setAgent] = useState('')
+  const [host,setHost] = useState('')
+  const [scope,setScope] = useState('all')
   const {act,error:actionError} = useAction()
   useEffect(() => {
     const timer = window.setTimeout(()=>setQuery(input.trim()),120)
@@ -18,19 +21,37 @@ export function SearchPanel() {
   const {data,error,busy} = useLoad(async () => {
     if (!query) return []
     await draft.save()
-    return call('search',{query})
-  },[query])
-  return <Dialog title="Search instructions" close={() => show()} error={error || actionError}>
+    return call('search',{query,filter:{agent:agent || undefined,host:host || undefined,scope}})
+  },[query,agent,host,scope])
+  const searching = busy || input.trim() !== query
+  return <Dialog title="Search all files" close={() => show()} error={error || actionError}>
     <label className="search-field">
       <Search size={17}/>
-      <input aria-label="Search all instruction files" data-focus value={input} placeholder="Search shared notes and additions"
+      <input aria-label="Search instructions and skills" data-focus maxLength={400} value={input} placeholder="Search instructions and skills"
         onChange={e=>setInput(e.target.value)}/>
     </label>
-    {query && !busy && data?.length === 0 && <p className="muted">No matches in your instructions.</p>}
+    <details>
+      <summary>Filter results{(agent || host || scope !== 'all') && ' · Filters on'}</summary>
+      <div className="row wrap">
+        <Select label="Filter by app" value={agent} onChange={setAgent}>
+          <option value="">All apps</option>{setup.agents.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+        </Select>
+        <Select label="Filter by computer" value={host} onChange={setHost}>
+          <option value="">All computers</option>{setup.hosts.map(h=><option key={h} value={h}>{h === setup.host ? 'This '+ info.platform : h}</option>)}
+        </Select>
+        <Select label="Filter by scope" value={scope} onChange={setScope}>
+          <option value="all">All sources</option><option value="shared">Shared instructions</option>
+          <option value="additions">Additions</option><option value="skills">Skills</option>
+        </Select>
+      </div>
+      <p className="hint">App and computer filters include the instructions they inherit. Skill links are known only on this computer.</p>
+    </details>
+    {query && !searching && data?.length === 0 && <p role="status" className="muted">No matches. Try another phrase or change the filters.</p>}
     {!query && <p className="muted">Find a sentence and open the file it comes from.</p>}
-    {!!data?.length && <div className="boxed">{data.map(hit=>
-      <button key={hit.id+hit.line} className="item" onClick={() => act(() => source(hit.id,hit.line))}>
-        <span><strong>{sourceTitle(hit.id,setup,info.platform)}</strong>
+    {query && !searching && !!data?.length && <p className="hint" role="status">{data.length === 80 ? 'Showing the first 80 matches' : data.length + (data.length === 1 ? ' match' : ' matches')}</p>}
+    {!searching && !!data?.length && <div className="boxed">{data.map(hit=>
+      <button key={hit.id+'-'+hit.line} className="item" onClick={() => act(() => source(hit.id,hit.line))}>
+        <span><strong>{sourceTitle(hit.id,setup,info.platform)}</strong> · Line {hit.line}
           <small>{hit.text}</small></span><ArrowRight size={16}/>
       </button>)}</div>}
   </Dialog>

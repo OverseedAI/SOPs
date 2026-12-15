@@ -4,6 +4,7 @@ use sops_core::{
     pairing,
     profile::{Profile, Workspace, POLICY, SHARED},
     review::{Action, Options},
+    search::{Scope, SearchFilter},
     skills::skill_path,
 };
 use std::{collections::BTreeSet, fs};
@@ -189,6 +190,13 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
     draft(&mut ws, SHARED, "Write simply.")?;
     let id = ws.new_skill("Review a change", "Before merging", None)?;
     ws.set_links(&id, BTreeSet::from(["codex".into()]))?;
+    let mut filter = SearchFilter {
+        agent: Some("codex".into()),
+        host: Some("laptop".into()),
+        scope: Scope::Skills,
+    };
+    assert_eq!(ws.search("BEFORE MERGING", &filter)?[0].id, skill_path(&id));
+    assert!(ws.search("Write simply", &filter)?.is_empty());
     let copy = ws
         .agent("codex")?
         .skills
@@ -203,6 +211,9 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
         .all(|change| change.path.starts_with(&ws.state.setup.root)));
     ws.confirm(Options::default(), &sources.token)?;
     assert!(!copy.exists());
+    assert_eq!(ws.search("Before merging", &filter)?.len(), 1);
+    filter.agent = Some("claude".into());
+    assert!(ws.search("Before merging", &filter)?.is_empty());
     let review = ws.review(here())?;
     ws.confirm(here(), &review.token)?;
     assert_eq!(ws.preview("codex", "laptop", false)?.text, "Write simply.");
@@ -253,6 +264,35 @@ fn nearby_shares_only_explicit_applied_notes_and_rejects_unsafe_inputs() -> Resu
     let plan = ws.review(here())?;
     ws.confirm(here(), &plan.token)?;
     draft(&mut ws, SHARED, "Private draft")?;
+    draft(
+        &mut ws,
+        "hosts/laptop/claude.md",
+        "Private draft for another app",
+    )?;
+    draft(
+        &mut ws,
+        "shared/skills/plan/private/archive.md",
+        "Private draft in an archive",
+    )?;
+    let filter = SearchFilter {
+        agent: Some("codex".into()),
+        host: Some("laptop".into()),
+        ..Default::default()
+    };
+    assert_eq!(ws.search("private draft", &filter)?.len(), 1);
+    assert_eq!(
+        ws.search("private draft", &SearchFilter::default())?.len(),
+        2
+    );
+    assert_eq!(ws.search("Read me", &SearchFilter::default())?[0].id, notes);
+    draft(
+        &mut ws,
+        "hosts/laptop/codex.md",
+        "api_key = \"fictional-value-do-not-copy\"",
+    )?;
+    assert!(ws
+        .search("fictional-value", &SearchFilter::default())?
+        .is_empty());
     let content = pairing::available(&ws.profile, &BTreeSet::new())?;
     assert_eq!(content.files.len(), 1);
     assert_eq!(content.files[SHARED], "Public");

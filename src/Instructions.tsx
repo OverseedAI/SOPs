@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, PanelRight } from 'lucide-react'
 import { call, policy, shared, type Setup, type Section } from './api'
-import { useDesk } from './desk'
+import { useDesk, useEditorFocus } from './desk'
 import { Alert, Menu, Select, useLoad } from './components/Controls'
 import { MarkdownEditor } from './editor/MarkdownEditor'
 
@@ -10,6 +10,7 @@ export function sourceTitle(id:string, setup:Setup, platform:string) {
   if (id === policy) return 'Coding memory policy'
   const parts = id.split('/')
   const app = (name:string) => setup.agents.find(a => a.id === name)?.name ?? name
+  if (id.startsWith('shared/skills/')) return 'Skill · ' + parts[2].replaceAll('-', ' ') + (parts[3] === 'SKILL.md' ? '' : ' · ' + parts.slice(3).join('/'))
   if (parts[0] === 'agents') return app(parts[1])
   if (parts[0] === 'hosts') {
     const computer = parts[1] === setup.host ? 'this ' + platform : parts[1]
@@ -136,6 +137,7 @@ function useHeadings(text:string) {
 export function SourceEditor({description}: {description?:ReactNode}) {
   const {draft,editor,setup} = useDesk()
   const {doc} = draft
+  useEditorFocus(doc?.id)
   if (!doc) return null
   const label = doc.id === shared ? 'Shared instructions' : doc.id
   const placeholder = doc.id === shared

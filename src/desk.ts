@@ -1,4 +1,4 @@
-import { createContext, useContext, type RefObject } from 'react'
+import { createContext, useContext, useEffect, type RefObject } from 'react'
 import type { Action, Setup, Summary } from './api'
 import type { useDraft } from './useDraft'
 import type { EditorHandle } from './editor/MarkdownEditor'
@@ -29,6 +29,7 @@ export type Desk = ShellActions & {
   show: (panel?: Panel) => void
   source: (id: string, line?: number) => Promise<void>
   editor: RefObject<EditorHandle | null>
+  focusRequest: RefObject<{id:string, line?:number} | null>
   draft: ReturnType<typeof useDraft>
   agent: string
   host: string
@@ -44,4 +45,15 @@ export function useDesk() {
   const desk = useContext(DeskContext)
   if (!desk) throw new Error('Open this screen from the editor.')
   return desk
+}
+
+export function useEditorFocus(id?: string) {
+  const { editor, focusRequest } = useDesk()
+  useEffect(() => {
+    const request = focusRequest.current
+    if (!request || request.id !== id || !editor.current) return
+    focusRequest.current = null
+    if (request.line) editor.current.reveal(request.line)
+    else editor.current.focus()
+  })
 }

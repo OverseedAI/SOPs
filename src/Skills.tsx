@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { call, skillFile, skillOf, toggle, type Skill } from './api'
 import { Alert, Dialog, Menu, useAction, useLoad } from './components/Controls'
-import { useDesk } from './desk'
+import { useDesk, useEditorFocus } from './desk'
 import { MarkdownEditor, type EditorHandle } from './editor/MarkdownEditor'
 import { ReviewButton } from './Instructions'
 import type { Draft } from './useDraft'
@@ -176,6 +176,7 @@ export function Skills() {
 function SkillEditor({ doc }: { doc: Draft }) {
   const { draft, setup, editor } = useDesk()
   const bodyEditor = useRef<EditorHandle>(null)
+  const purpose = useRef<HTMLInputElement>(null)
   const text = useRef(doc.text)
   text.current = doc.text
   const main = doc.id === skillFile(skillOf(doc.id) ?? '')
@@ -191,13 +192,14 @@ function SkillEditor({ doc }: { doc: Draft }) {
   useImperativeHandle(editor, () => ({
     focus: () => bodyEditor.current?.focus(),
     find: () => bodyEditor.current?.find(),
-    reveal: line => bodyEditor.current?.reveal(line - prefixLines),
+    reveal: line => line <= prefixLines ? purpose.current?.focus() : bodyEditor.current?.reveal(line - prefixLines),
     selection: () => {
       const selected = bodyEditor.current?.selection() ?? { from: 0, to: 0, text: '' }
       return { ...selected, from: selected.from + prefix.length, to: selected.to + prefix.length }
     },
     replaceSelection: replacement => bodyEditor.current?.replaceSelection(replacement),
   }), [prefix.length, prefixLines])
+  useEditorFocus(doc.id)
 
   function update(next: string) {
     text.current = next
@@ -207,7 +209,7 @@ function SkillEditor({ doc }: { doc: Draft }) {
   return <div className="source-content skills-source">
     {field ? <label className="skills-purpose">
       <span>When to use this skill</span>
-      <input value={field.value} readOnly={readOnly} onChange={event => {
+      <input ref={purpose} value={field.value} readOnly={readOnly} onChange={event => {
         const current = purposeField(text.current)
         const description = event.target.value
         if (current && description !== current.value) {

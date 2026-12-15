@@ -7,6 +7,7 @@ use sops_core::{
     profile::{device_name, hosts, platform_name, Agent, Profile, POLICY},
     repository,
     review::Options,
+    search::SearchFilter,
 };
 use std::{
     collections::BTreeSet,
@@ -128,6 +129,8 @@ pub enum Operation {
     },
     Search {
         query: String,
+        #[serde(default)]
+        filter: SearchFilter,
     },
     Preview {
         agent: String,
@@ -284,7 +287,7 @@ impl ActiveSetup {
             Document { id } => json!(read()?.document(&id)?),
             Save { edits } => json!(open()?.edit(&edits)?),
             Discard { id, version } => json!(open()?.discard(&id, &version)?),
-            Search { query } => json!(read()?.search(&query)?),
+            Search { query, filter } => json!(read()?.search(&query, &filter)?),
             Preview { agent, host } => {
                 let preview = read()?.preview(&agent, &host, true)?;
                 json!(preview)

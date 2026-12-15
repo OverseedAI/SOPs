@@ -171,7 +171,7 @@ type Commands = {
   document: [Id, Source]
   save: [{ edits: Edit[] }, Source[]]
   discard: [Id & { version: string }, void]
-  search: [{ query: string }, Hit[]]
+  search: [{ query: string, filter: { agent?: string, host?: string, scope: string } }, Hit[]]
   preview: [{ agent: string, host: string }, Preview]
   review: [{ options: Options }, Review]
   apply: [{ options: Options, token: string }, Receipt]

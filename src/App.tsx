@@ -56,6 +56,7 @@ function Workspace({reopen}: {reopen: () => void}) {
   const [agent,setAgent] = useState('codex')
   const [host,setHost] = useState('')
   const editor = useRef<EditorHandle>(null)
+  const focusRequest = useRef<{id:string, line?:number} | null>(null)
   const lastInstruction = useRef(shared)
   const lastSkill = useRef<string | null>(null)
   const setup = info?.setup
@@ -76,10 +77,7 @@ function Workspace({reopen}: {reopen: () => void}) {
     else lastInstruction.current = id
     setPage(skill ? 'skills' : 'instructions')
     show(undefined)
-    requestAnimationFrame(() => {
-      if (line) editor.current?.reveal(line)
-      else editor.current?.focus()
-    })
+    focusRequest.current = {id,line}
   }, [draft.load])
 
   const pageTo = useCallback((next: Page) => {
@@ -174,7 +172,7 @@ function Workspace({reopen}: {reopen: () => void}) {
   const changes = new Set([...setup.drafts, ...setup.linkDrafts.map(id => 'shared/skills/' + id + '/SKILL.md'),
     ...(draft.doc?.dirty ? [draft.doc.id] : [])]).size
   const context:Desk = {
-    ...actions, setup, page, pageTo, panel, show, source, editor, draft,
+    ...actions, setup, page, pageTo, panel, show, source, editor, focusRequest, draft,
     agent, host: host || setup.host, target: (a,h) => {setAgent(a);setHost(h)},
     changes,revision, review: (action = 'apply') => task(async () => { await draft.save(); show({type:'review', action}) }),task
   }

@@ -1,5 +1,5 @@
 use crate::{
-    profile::{hosts, Agent, Draft, Workspace, POLICY, SHARED},
+    profile::{Agent, Draft, Workspace, POLICY, SHARED},
     storage::*,
 };
 use anyhow::{bail, ensure, Result};
@@ -295,44 +295,6 @@ impl Workspace {
             revision: output.map(|o| o.revision.clone()),
             problem: current.err().map(|e| e.to_string()),
         }
-    }
-
-    pub fn list_sources(&self) -> Result<Vec<String>> {
-        let setup = &self.state.setup;
-        let mut sources = BTreeSet::from([SHARED.to_owned()]);
-        for host in hosts(&setup.root, &setup.host)? {
-            for agent in setup.agents.keys() {
-                sources.extend(source_ids(agent, &host, true));
-            }
-        }
-        sources.extend(self.state.ledger.drafts.keys().cloned());
-        Ok(sources.into_iter().collect())
-    }
-
-    pub fn search(&self, query: &str) -> Result<Vec<SearchHit>> {
-        let query = query.trim().to_lowercase();
-        if query.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut hits = Vec::new();
-        for id in self.list_sources()? {
-            let Some(text) = self.content(&id)? else {
-                continue;
-            };
-            for (index, line) in text.lines().enumerate() {
-                if line.to_lowercase().contains(&query) && !likely_sensitive(line) {
-                    hits.push(SearchHit {
-                        id: id.clone(),
-                        line: index + 1,
-                        text: line.trim().chars().take(200).collect(),
-                    });
-                    if hits.len() == 80 {
-                        return Ok(hits);
-                    }
-                }
-            }
-        }
-        Ok(hits)
     }
 
     pub fn ensure_shareable(&self, id: &str, text: &str) -> Result<()> {
