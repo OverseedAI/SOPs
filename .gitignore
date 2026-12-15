@@ -1,0 +1,11 @@
+.DS_Store
+
+# Keep local configuration and credentials out of the public project.
+.env
+.env.*
+!.env.example
+/secrets/
+/hosts/
+/snapshots/
+/shared/core.md
+/agents.toml

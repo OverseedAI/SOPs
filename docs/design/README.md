@@ -1,0 +1,31 @@
+# A tour of SOPs
+
+[Project overview](../../README.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
+
+These are Paraframe mockups with example data. Select an image to inspect it at full size.
+
+## Instructions
+
+Start typing in the shared file. In this example, “Run tests before pushing” is still a private edit. The line below the title shows who gets this document. The panel on the right shows how Codex on this Mac will use it.
+
+[![Shared instructions with a draft in the Testing section and a list of the source files used for Codex](instructions.jpg)](instructions.jpg)
+
+## Skills
+
+A pull request review is a repeatable task. Put the steps in a skill and choose which agents can use it. Its full text stays out of the shared instructions.
+
+[![Skills library with Pull request review selected, showing when to use it and the review steps](skills.jpg)](skills.jpg)
+
+## One agent on one computer
+
+Choose **Added for Codex on this Mac** in the preview panel to open a separate file. The title, path and audience all change. The browser preference belongs here. The shared draft stays where you left it.
+
+[![Codex on this Mac editing hosts/laptop/codex.md with three browser instructions and a link back to the shared file](mac-addition.jpg)](mac-addition.jpg)
+
+## Combined preview
+
+Choose **Preview the full result**. The shared testing note and the Mac browser preference now appear in one read-only document. Each **Edit source** link opens the file that owns that text. The memory policy in this example is optional and depends on the connected configuration.
+
+[![Read-only Codex preview showing the shared draft, managed policy, agent, computer and agent-on-computer additions in order](preview.jpg)](preview.jpg)
+
+[Review what happens when you publish](../specs/desktop.md#review-and-distribute)
