@@ -27,3 +27,7 @@ This project is independent of [SOPS](https://getsops.io/), the secrets manageme
 ## Feedback
 
 [Open an issue](https://github.com/OverseedAI/SOPs/issues/new) with a task you want to do, the screen you’d start from and what you’d expect to happen. Please use fictional examples. Keep real instructions, credentials, machine names and logs private.
+
+## License
+
+SOPs is licensed under the [MIT License](LICENSE).
