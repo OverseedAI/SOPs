@@ -67,6 +67,14 @@ impl Edition {
     }
 }
 
+#[derive(Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+enum CheckState {
+    #[default]
+    Waiting,
+    Verified,
+    Recheck,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 struct Contact {
     key: String,
@@ -78,6 +86,8 @@ struct Contact {
     accepted: Option<String>,
     checked: Option<u64>,
     verified: Option<String>,
+    #[serde(default)]
+    state: CheckState,
     last_contact: u64,
     local_name: String,
 }
@@ -156,10 +166,16 @@ pub fn computers(profile: &Profile) -> Result<Vec<Computer>> {
     Ok(book(profile)?
         .into_values()
         .map(|c| {
-            let incoming = !c.sending && c.accepted.as_ref() != Some(&c.edition.revision);
-            let status = if incoming {
+            let recheck = c.state == CheckState::Recheck;
+            let incoming =
+                !c.sending && (recheck || c.accepted.as_ref() != Some(&c.edition.revision));
+            let status = if recheck {
+                "Needs a local check"
+            } else if incoming {
                 "Ready to review"
-            } else if c.verified.as_ref() == Some(&c.edition.revision) {
+            } else if c.state == CheckState::Verified
+                && c.verified.as_ref() == Some(&c.edition.revision)
+            {
                 "Verified"
             } else if c.sending {
                 "Published, awaiting check-in"
@@ -253,6 +269,7 @@ pub fn publish(profile: &Profile, id: &str, revision: &str) -> Result<()> {
             contact.approved.iter().eq(edition.files.keys()),
             "The approved file list changed."
         );
+        contact.state = CheckState::Waiting;
         contact.edition = edition;
         Ok(())
     })
@@ -297,6 +314,7 @@ fn store_incoming(profile: &Profile, key: String, edition: Edition, name: &str) 
                 edition,
                 accepted: old.and_then(|c| c.accepted.clone()),
                 verified: old.and_then(|c| c.verified.clone()),
+                state: CheckState::Waiting,
                 checked: old.and_then(|c| c.checked),
                 last_contact: now(),
                 local_name: name.to_string(),
@@ -412,6 +430,11 @@ pub fn receive(
         edit_book(profile, |peers| {
             let contact = peers.get_mut(id).context(NOT_ALLOWED)?;
             contact.accepted = Some(peer.edition.revision.clone());
+            contact.state = if verified {
+                CheckState::Verified
+            } else {
+                CheckState::Waiting
+            };
             if verified {
                 contact.verified = Some(peer.edition.revision.clone());
                 contact.checked = Some(now());
@@ -664,27 +687,29 @@ impl Hub {
         self.profile.ensure_active()?;
         let key = channel.peer_id();
         match wire_recv(channel, 5)? {
-            Message::Check { verified } => edit_book(&self.profile, |peers| {
-                let contact = peers
-                    .values_mut()
-                    .find(|c| c.sending && c.key == key)
-                    .context(NOT_ALLOWED)?;
-                if verified.as_ref() == Some(&contact.edition.revision) {
-                    contact.verified = verified.clone();
-                    contact.checked = Some(now());
-                }
-                contact.last_contact = now();
-                if verified.as_ref() == Some(&contact.edition.revision) {
-                    wire_send(channel, &Message::Current)
-                } else {
-                    wire_send(
-                        channel,
-                        &Message::Share {
+            Message::Check { verified } => {
+                let reply = edit_book(&self.profile, |peers| {
+                    let contact = peers
+                        .values_mut()
+                        .find(|c| c.sending && c.key == key)
+                        .context(NOT_ALLOWED)?;
+                    contact.last_contact = now();
+                    if verified.as_ref() == Some(&contact.edition.revision) {
+                        contact.verified = verified;
+                        contact.checked = Some(now());
+                        contact.state = CheckState::Verified;
+                        Ok(Message::Current)
+                    } else {
+                        if contact.state == CheckState::Verified {
+                            contact.state = CheckState::Recheck;
+                        }
+                        Ok(Message::Share {
                             edition: contact.edition.clone(),
-                        },
-                    )
-                }
-            }),
+                        })
+                    }
+                })?;
+                wire_send(channel, &reply)
+            }
             Message::Leave => {
                 edit_book(&self.profile, |peers| {
                     peers.retain(|_, c| c.key != key);
@@ -762,6 +787,7 @@ impl Hub {
                     edition,
                     accepted: None,
                     verified: None,
+                    state: CheckState::Waiting,
                     checked: None,
                     last_contact: now(),
                 },
@@ -847,7 +873,8 @@ impl Hub {
                 .filter(|c| c.key == peer.key && !c.sending)
                 .context(NOT_ALLOWED)?;
             match reply {
-                Message::Current if verified.is_some() => {
+                Message::Current if verified.as_ref() == Some(&contact.edition.revision) => {
+                    contact.state = CheckState::Verified;
                     contact.checked = Some(now());
                 }
                 Message::Share { edition } => {
@@ -856,6 +883,13 @@ impl Hub {
                         edition.files.keys().eq(contact.approved.iter()),
                         "The file list changed. Ask for a new invitation."
                     );
+                    contact.state = if contact.verified.as_ref() == Some(&edition.revision)
+                        && contact.accepted == contact.verified
+                    {
+                        CheckState::Recheck
+                    } else {
+                        CheckState::Waiting
+                    };
                     contact.edition = edition;
                 }
                 _ => bail!(NOT_ALLOWED),
