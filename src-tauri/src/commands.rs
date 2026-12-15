@@ -170,6 +170,11 @@ pub enum Operation {
         commit: String,
     },
     Skills,
+    CompareSkill {
+        id: String,
+        path: PathBuf,
+        file: String,
+    },
     LinkSkill {
         id: String,
         apps: BTreeSet<String>,
@@ -332,6 +337,7 @@ impl ActiveSetup {
             }
             Retry { commit } => json!(open()?.retry(&commit)?),
             Skills => json!(read()?.skills()?),
+            CompareSkill { id, path, file } => json!(read()?.compare_skill(&id, &path, &file)?),
             LinkSkill { id, apps } => json!(open()?.set_links(&id, apps)?),
             CreateSkill {
                 name,

@@ -181,6 +181,9 @@ impl Workspace {
             ledger.renames.clear();
             ledger.link_drafts.clear();
         }
+        ledger
+            .copies
+            .retain(|path, _| !plan.retained.iter().any(|folder| within(path, folder)));
         for link in &plan.links {
             if link.after.is_empty() {
                 ledger.links.remove(&link.skill);
@@ -269,6 +272,7 @@ impl Workspace {
                 || !plan.publication.is_empty()
                 || !plan.outputs.is_empty()
                 || !plan.links.is_empty()
+                || !plan.retained.is_empty()
                 || incoming.is_some(),
             "Everything is already up to date."
         );

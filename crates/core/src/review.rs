@@ -64,6 +64,7 @@ pub struct Review {
     pub options: Options,
     pub changes: Vec<Change>,
     pub links: Vec<LinkChange>,
+    pub retained: BTreeSet<PathBuf>,
     pub hints: BTreeMap<String, Vec<RuleHint>>,
     pub blocked: Vec<String>,
     pub publication: Vec<Change>,
@@ -161,19 +162,43 @@ impl Review {
         }
         let desired = ws.proposed_copies(&self.options.targets)?;
         let current = &ws.state.ledger.copies;
+        for (path, recorded) in current {
+            let Some((dir, app)) = folders.iter().find(|(dir, _)| path.starts_with(dir)) else {
+                continue;
+            };
+            let Some(skill) = path
+                .strip_prefix(dir)?
+                .iter()
+                .next()
+                .and_then(|v| v.to_str())
+            else {
+                continue;
+            };
+            if !ws.link_targets(skill).contains(*app)
+                && read(path)?.is_none_or(|text| hash(text) != *recorded)
+            {
+                self.retained.insert(dir.join(skill));
+            }
+        }
         let paths = current
             .keys()
             .filter(|path| folders.keys().any(|dir| within(path, dir)))
             .chain(desired.keys())
             .collect::<BTreeSet<_>>();
         for path in paths {
-            let before = read(path)?;
-            let after = desired.get(path).map(|(_, text)| text.clone());
-            if before == after {
+            if self.retained.iter().any(|dir| within(path, dir)) {
                 continue;
             }
-            ensure!(before.as_ref().is_none_or(|value| current.get(path) == Some(&hash(value))),
-                "A linked skill was edited outside SOPs. Keep its local copy and compare it before applying.");
+            let before = read(path)?;
+            let after = desired.get(path).map(|(_, text)| text.clone());
+            let modified = before
+                .as_ref()
+                .is_some_and(|v| current.get(path) != Some(&hash(v)));
+            if before == after && (!modified || !current.contains_key(path)) {
+                continue;
+            }
+            ensure!(before == after || !modified,
+                "A skill was edited outside SOPs. Compare its files in Skills or unlink the app to keep the local folder.");
             let id = folders
                 .iter()
                 .find(|(dir, _)| within(path, dir))
@@ -387,6 +412,7 @@ impl Workspace {
             options,
             changes: vec![],
             links: vec![],
+            retained: BTreeSet::new(),
             hints: BTreeMap::new(),
             publication: vec![],
             branch: None,

@@ -325,6 +325,7 @@ function Receive({id,name,info,reload,notify,flow}:Props & {id:string,name:strin
         Back up this local source and use the incoming version
       </label>}
     </div>)}
+    {plan?.retained.map(folder=><p className="note-box" key={folder}>SOPs will stop managing this changed skill and keep its local folder intact. <code>{folder}</code></p>)}
     {plan?.blocked.map(v=><Alert key={v}>{v}</Alert>)}
     {action.error && <Alert>{action.error}</Alert>}
     <hr/>

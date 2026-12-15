@@ -304,6 +304,7 @@ fn reviewed(
             "reviewId": plan.token,
             "canConfirm": can_confirm,
             "links": plan.links,
+            "retainedFolders": plan.retained,
             "ruleHintCount": plan.hints.values().map(Vec::len).sum::<usize>(),
             "blockedCount": plan.blocked.len(),
             "changes": plan.changes.iter().map(|change| change_info(change, output.show_text)).collect::<Vec<_>>(),
@@ -321,6 +322,9 @@ fn reviewed(
             }
             for link in &plan.links {
                 println!("Skill {} available to {:?} (previously {:?})", terminal_text(&link.skill), link.after, link.before);
+            }
+            for folder in &plan.retained {
+                println!("Keep the local folder unmanaged: {}",terminal_text(&folder.to_string_lossy()));
             }
             for (agent, hints) in &plan.hints {
                 println!("{} possible overlaps for {}. Open the desktop preview to compare.", hints.len(), terminal_text(agent));

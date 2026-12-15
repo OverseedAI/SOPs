@@ -268,11 +268,22 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
     ws.confirm(restore, &undo.token)?;
     assert!(ws.link_targets(&id).contains("codex"));
     fs::write(&copy, "Local changes")?;
-    ws.change_skill(&id, None)?;
+    let folder = copy.parent().unwrap();
+    let compared = ws.compare_skill(&id, folder, "SKILL.md")?;
+    assert_eq!(compared.local.as_deref(), Some("Local changes"));
+    assert_eq!(compared.shared, ws.content(&skill_path(&id))?);
+    assert!(ws
+        .compare_skill(&id, &ws.state.setup.root, "SKILL.md")
+        .is_err());
+    assert!(ws.compare_skill(&id, folder, "../other.md").is_err());
     assert!(!ws.review(here())?.can_confirm());
-    let sources = ws.review(Options::default())?;
+    ws.change_skill(&id, None)?;
+    let sources = ws.review(here())?;
     assert!(sources.can_confirm());
-    ws.confirm(Options::default(), &sources.token)?;
+    assert!(sources.retained.contains(folder));
+    ws.confirm(here(), &sources.token)?;
+    assert!(!ws.state.ledger.copies.contains_key(&copy));
+    assert!(ws.review(here())?.can_confirm());
     assert_eq!(fs::read_to_string(copy)?, "Local changes");
     Ok(())
 }

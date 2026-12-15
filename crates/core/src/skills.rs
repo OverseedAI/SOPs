@@ -1,5 +1,5 @@
 use crate::{
-    documents::{skill_id, supported_asset, valid_source, SourceMap},
+    documents::{likely_sensitive, skill_id, supported_asset, valid_source, SourceMap},
     profile::{slug, Rename, Workspace},
     storage::*,
 };
@@ -33,6 +33,13 @@ pub struct CopyInfo {
     pub location: String,
     pub path: PathBuf,
     pub status: String,
+}
+
+#[derive(Serialize)]
+pub struct SkillComparison {
+    pub files: BTreeSet<String>,
+    pub local: Option<String>,
+    pub shared: Option<String>,
 }
 
 pub fn skill_path(id: &str) -> String {
@@ -185,6 +192,55 @@ impl Workspace {
         Ok(files.into_iter().collect())
     }
 
+    fn skill_locations(&self) -> Vec<(String, PathBuf)> {
+        let setup = &self.state.setup;
+        let mut locations = vec![(
+            "This computer".to_owned(),
+            setup.root.join("hosts").join(&setup.host).join("skills"),
+        )];
+        for agent in setup.agents.values() {
+            if let Some(folder) = &agent.skills {
+                locations.push((agent.name.clone(), folder.clone()));
+                locations.push((format!("{} built-in", agent.name), folder.join(".system")));
+            }
+        }
+        locations
+    }
+
+    pub fn compare_skill(&self, id: &str, path: &Path, file: &str) -> Result<SkillComparison> {
+        validate_name(id)?;
+        let local_root = self
+            .skill_locations()
+            .into_iter()
+            .map(|(_, folder)| folder.join(id))
+            .find(|folder| folder == path)
+            .context("Choose a known local skill.")?;
+        let mut files = assets(&local_root, false)?
+            .into_iter()
+            .collect::<BTreeSet<_>>();
+        let prefix = format!("shared/skills/{id}/");
+        files.extend(
+            self.skill_files(id, false)?
+                .into_iter()
+                .filter_map(|path| path.strip_prefix(&prefix).map(str::to_string)),
+        );
+        ensure!(files.contains(file), "Choose a text file from this skill.");
+        let local = read(&checked(&local_root, file)?)?;
+        let shared = self.content(&format!("{prefix}{file}"))?;
+        ensure!(
+            ![&local, &shared]
+                .into_iter()
+                .filter_map(|v| v.as_deref())
+                .any(likely_sensitive),
+            "This file may contain a credential. Inspect it outside SOPs."
+        );
+        Ok(SkillComparison {
+            files,
+            local,
+            shared,
+        })
+    }
+
     pub fn skills(&self) -> Result<Vec<Skill>> {
         let setup = &self.state.setup;
         let ledger = &self.state.ledger;
@@ -197,18 +253,8 @@ impl Workspace {
                 .filter_map(|v| skill_id(v).map(str::to_string)),
         );
         names.extend(ledger.links.keys().cloned());
-        let mut locations = vec![(
-            "This computer".to_owned(),
-            setup.root.join("hosts").join(&setup.host).join("skills"),
-        )];
-        for agent in setup.agents.values() {
-            if let Some(folder) = &agent.skills {
-                locations.push((agent.name.clone(), folder.clone()));
-                locations.push((format!("{} built-in", agent.name), folder.join(".system")));
-            }
-        }
         let mut copies = BTreeMap::<String, Vec<CopyInfo>>::new();
-        for (location, folder) in locations {
+        for (location, folder) in self.skill_locations() {
             for id in folders(&folder).unwrap_or_default() {
                 let path = folder.join(&id);
                 let file = path.join("SKILL.md");
@@ -216,8 +262,16 @@ impl Workspace {
                     "Linked or unavailable"
                 } else if !file.is_file() {
                     "Missing SKILL.md"
-                } else if ledger.copies.contains_key(&file) {
-                    "Managed copy"
+                } else if let Some(recorded) = ledger.copies.get(&file) {
+                    if read(&file)
+                        .ok()
+                        .flatten()
+                        .is_some_and(|text| hash(text) == *recorded)
+                    {
+                        "Managed copy"
+                    } else {
+                        "Changed outside SOPs"
+                    }
                 } else if names.contains(&id) {
                     "Local copy"
                 } else {

@@ -108,6 +108,7 @@ export type Review = {
   changes: Change[]
   links: LinkChange[]
   hints: Record<string, RuleHint[]>
+  retained: string[]
   blocked: string[]
   publication: Change[]
   branch: { head: string, upstream: string, branch: string } | null
@@ -187,6 +188,7 @@ type Commands = {
   setGit: [{ enabled: boolean }, void]
   retry: [{ commit: string }, void]
   skills: [void, Skill[]]
+  compareSkill: [Id & { path:string, file:string }, { files:string[], local:string|null, shared:string|null }]
   linkSkill: [Id & { apps: string[] }, void]
   createSkill: [{ name: string, description: string, folder?: string }, string]
   changeSkill: [Id & { rename?: string }, void]

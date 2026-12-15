@@ -1,7 +1,8 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { call, skillFile, skillOf, toggle, type Skill } from './api'
-import { Alert, Dialog, Menu, useAction, useLoad } from './components/Controls'
+import { Alert, Dialog, Menu, Select, useAction, useLoad } from './components/Controls'
+import { Diff } from './components/Diff'
 import { useDesk, useEditorFocus } from './desk'
 import { MarkdownEditor, type EditorHandle } from './editor/MarkdownEditor'
 import { ReviewButton } from './Instructions'
@@ -226,12 +227,34 @@ function SkillEditor({ doc }: { doc: Draft }) {
   </div>
 }
 
+function CompareCopy({skill, path}: {skill: Skill, path:string}) {
+  const [file,setFile] = useState('SKILL.md')
+  const {data,error,busy} = useLoad(()=>call('compareSkill',{id:skill.id,path,file}),[skill.id,path,file])
+  return <div className="mini-stack">
+    {error && <Alert>{error}</Alert>}
+    {data && data.files.length > 1 && <Select label="Inspect a skill file" value={file} onChange={setFile}>
+      {data.files.map(name=><option value={name} key={name}>{name}</option>)}
+    </Select>}
+    {busy ? <small role="status">Opening file…</small> : data && !error && (skill.shared ? <>
+      <small>Comparing the local file (−) with the shared version (+). Neither file will change.</small>
+      <Diff before={data.local} after={data.shared}/>
+    </> : <pre className="file-view">{data.local}</pre>)}
+  </div>
+}
+
 function Locations({ skill }: { skill: Skill }) {
+  const [open,setOpen] = useState('')
   return <div className="stack skills-locations">
     {localConflict(skill) && <Alert>A local copy may block this link. Keep the existing copy by leaving its app unlinked, or choose another skill name.</Alert>}
     {skill.shared && <div className="mini-stack"><strong>Shared skill folder</strong><code>{skill.path}</code></div>}
     {skill.copies.map(copy => <div className="mini-stack" key={copy.location + copy.path}>
       <strong>{copy.location}</strong><code>{copy.path}</code><small>{copy.status}</small>
+      {['Managed copy','Local copy','Local only','Changed outside SOPs'].includes(copy.status) && <>
+        <div><button className="link" aria-expanded={open === copy.path} onClick={()=>setOpen(open===copy.path ? '' : copy.path)}>
+          {open===copy.path ? 'Close files' : skill.shared ? 'Compare files' : 'Read files'}
+        </button></div>
+        {open===copy.path && <CompareCopy skill={skill} path={copy.path}/>}
+      </>}
     </div>)}
   </div>
 }

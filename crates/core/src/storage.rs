@@ -246,6 +246,9 @@ pub fn replace(path: &Path, before: &Option<String>, after: &Option<String>) -> 
         read(path)? == *before,
         "A file changed after review. Review the new version first."
     );
+    if before == after {
+        return Ok(());
+    }
     if let Some(content) = after {
         ensure!(
             content.len() as u64 <= FILE_LIMIT,

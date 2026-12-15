@@ -40,7 +40,7 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
     notify(result.result)
   })
   const blocked = !!plan?.blocked.length || plan?.changes.some(c=>c.needsApproval)
-  const hasChanges = !!plan && (plan.changes.length > 0 || plan.publication.length > 0 || plan.links.length > 0)
+  const hasChanges = !!plan && (plan.changes.length > 0 || plan.publication.length > 0 || plan.links.length > 0 || plan.retained.length > 0)
   const sharing = info.computers.filter(c=>c.sending)
   const showApps = mode !== 'restore'
   const choice = () => {setMode(mode === 'apply' ? 'publish' : 'apply');setChecked(false)}
@@ -70,6 +70,11 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
     {busy ? <p role="status">Checking files…</p> : plan && !error && <>
       {Object.entries(plan.hints).map(([app,hints])=>
         <RuleChecks key={app} hints={hints} label={setup.agents.find(a=>a.id===app)?.name ?? app} incoming={mode === 'update'}/>)}
+      {plan.retained.map(folder=><div className="note-box" key={folder}>
+        <strong>Keep this local skill</strong>
+        <p>Files have changed outside SOPs. Unlinking will leave this entire folder as it is and stop managing it.</p>
+        <code>{folder}</code>
+      </div>)}
       {plan.links.length > 0 && <div className="stack note-box">
         <h3>Skill availability</h3>
         {plan.links.map(link => <p key={link.skill}><strong>{link.skill}</strong> · {link.before.join(', ') || 'No apps'} → {link.after.join(', ') || 'No apps'}</p>)}
