@@ -1,0 +1,86 @@
+# Desktop platform and command line
+
+[Desktop spec](desktop.md) · [Setup walkthrough](../design/setup.md) · [Engineering rules](../../AGENTS.md)
+
+## Decision
+
+Use **Tauri 2 with Rust** for macOS, Windows and Linux. Build the editor with React and TypeScript. A single Rust library handles instructions, skills, previews, permissions, changes, backups, pairing and recovery. The desktop UI calls typed Rust operations directly. The optional CLI calls the same operations without loading a webview.
+
+[Tauri uses the operating system’s webview](https://v2.tauri.app/reference/webview-versions/). This fits our small-download goal. [Electron includes Chromium and Node.js](https://www.electronjs.org/docs/latest/). Its consistent browser engine would be worth reconsidering if webview differences prevented accessible editing on a supported platform. Tauri still needs real measurements for memory and startup.
+
+## Installation
+
+Offer a recommended download for the detected system with a visible link to all builds. Publish tested operating system versions, processor types, download sizes and any additional runtime needs. Check compatibility before touching personal files.
+
+| Desktop | Proposed distribution | What setup handles |
+| --- | --- | --- |
+| macOS | [Signed and notarized](https://v2.tauri.app/distribute/sign/macos/) [disk image](https://v2.tauri.app/distribute/dmg/) for Apple silicon and Intel | Drag SOPs to Applications. Use the system WebKit. |
+| Windows | Signed [per-user installer](https://v2.tauri.app/distribute/windows-installer/) | Detect WebView2 and offer installation if missing. Make an offline installer available for computers without internet access. |
+| Linux | [Debian](https://v2.tauri.app/distribute/debian/) and [RPM](https://v2.tauri.app/distribute/rpm/) packages for supported distributions | Let a graphical package manager resolve WebKitGTK and other dependencies. Offer [AppImage](https://v2.tauri.app/distribute/appimage/) as a portable option where tested. |
+
+Ship the engine with the app. Local writing, preview, backup and pairing work without a shell, Git, a separate CLI, a developer toolchain or a cloud account. Allow a local document before any AI app is installed. Use native file pickers, keyboard conventions and per-user data locations.
+
+Test signed updates and rollback with a saved draft and previously connected computers. Preserve user files and backups on uninstall. Expose data removal as a separate, explicit action. Package the CLI separately for computers without a desktop, using the same engine version and data format.
+
+## Local files
+
+Keep drafts, recovery copies and device records in the per-user [application data directory](https://docs.rs/tauri/latest/tauri/path/struct.PathResolver.html#method.app_local_data_dir). Both clients resolve the same app identifier under the operating system’s local data folder. Use the OS resolver so redirected folders work.
+
+| System | Local data folder before the app identifier |
+| --- | --- |
+| macOS | `~/Library/Application Support` |
+| Windows | The Local AppData known folder, normally `%LOCALAPPDATA%` |
+| Linux | `$XDG_DATA_HOME` or `~/.local/share` |
+
+Keep a user-selected setup folder separate from this private state. Resolve each agent’s instruction file using its local integration or an explicit user selection. Never copy the sender’s absolute path to another computer. Check for path collisions, permission failures and links that escape the chosen destination. If there is no verified path, offer a file picker or export and leave the filesystem untouched until confirmed.
+
+## Resource checks
+
+Build the smallest useful starting screen. Load skill indexes, comparisons and history on demand. Watch only managed files. Stop discovery when pairing ends. Keep local-only work offline. Quitting the app ends its processes and nearby transfers. Any scheduled background update requires separate opt-in and a visible off switch.
+
+Measure a release build on each supported system using the same example configuration. Record the hardware, OS, webview version and sample size alongside each result.
+
+- **Download and disk usage.** Record the installer and installed size separately. Include additional downloads required on a clean computer. Identify shared system components.
+- **Startup.** Time launch to the first editable character, both cold and warm.
+- **Idle.** After a minute with the editor open, record CPU and memory for the app and its webview processes. Use a platform-appropriate memory measure and avoid counting shared memory twice.
+- **Working set.** Open a long document, search skills and preview a change. Record peak memory and what remains after closing the preview. Confirm the app stops on quit.
+
+Use the first packaged build as the baseline. Compare subsequent builds on the same hardware. Investigate regressions before release. Keep these manual measurements out of the fast test suite.
+
+## Nearby computers
+
+[Setup](desktop.md#add-a-computer) is a direct connection between two computers. No hosted relay is required. An invitation permits a request only. Discovery must never publish the code or any instructions. Use a maintained, reviewed implementation of a password-authenticated key exchange such as [SPAKE2](https://www.rfc-editor.org/rfc/rfc9382.html), mutual key confirmation, an authenticated encrypted channel and a limit on failed attempts. Do not design a custom protocol.
+
+Bind approval to the requesting device’s key and the exact items shown. Store device keys in the OS credential store. Keep codes, keys and credentials out of logs, command arguments and configuration repositories. Explain missing local-network permission and provide a retry. If secure storage or verification fails, keep local editing available and stop pairing.
+
+The publishing computer controls which items are shared. Each recipient controls application to its own files. Nearby approval never grants permission to run commands, edit another computer or forward access to a third device. Review incoming changes locally. A local draft or conflicting edit must survive an update. Disconnecting revokes future transfers. A connected computer can continue using the last copy it accepted while offline.
+
+Share only reviewed instruction sources and explicitly selected skill files. Resolve paths locally for the receiving OS. Reject unsafe paths, escaping links and executable setup hooks. Transferring a skill never executes it. Report a computer as verified only after its own check confirms the revision and output.
+
+## Optional CLI
+
+The proposed executable is **`sopsctl`**. Keep [`sops`](https://getsops.io/) and [`agents`](https://github.com/OverseedAI/agents-config) untouched. Offer command-line setup in advanced settings. Detect name conflicts and never replace an existing command. The app must work when the CLI is absent.
+
+These examples describe the proposed interface. There is no executable to install yet.
+
+| Intent | Example |
+| --- | --- |
+| Inspect this computer without changing it | `sopsctl status` |
+| List connected computers | `sopsctl computers list` |
+| Join using a private interactive prompt | `sopsctl computers join` |
+| Edit shared instructions as a draft | `sopsctl edit --shared` |
+| Edit only the Codex addition on this computer | `sopsctl edit --agent codex --here` |
+| Preview the combined result and show each source | `sopsctl preview --agent codex --here --sources` |
+| Review changes without writing | `sopsctl apply --agent codex --here --dry-run` |
+| Confirm the reviewed change on this computer | `sopsctl apply --agent codex --here` |
+| Review and share approved changes | `sopsctl publish` |
+
+Make manual changes explicit about their destination. To replace a shared rule, edit its source or narrow its scope. Appending conflicting text cannot guarantee an override. Detect edits made in another editor or terminal and offer a comparison before overwriting them.
+
+Both clients use the same drafts, locks, validation, file backups and history. A changed source invalidates a pending review. Support `--help`, predictable exit codes and redacted `--json` output for status and automation. In noninteractive use, refuse writes without an explicit target and a matching reviewed change identifier. Never ask the user to paste a secret into a command.
+
+## Existing configurations
+
+Treat [agents-config](https://github.com/OverseedAI/agents-config) folders as data. Confirm the selected folder and computer. Read the manifest, validate paths and use supported capabilities only. Preserve the source order and compare generated output against known fixtures. Existing private Git sync remains optional and separate from nearby access.
+
+Some versions of the external tool [sync on editor exit](https://github.com/OverseedAI/agents-config/blob/9789aed85724205b6cd2941d63763d2c75bfbbb6/apply.sh#L734-L761) and [stage the whole checkout](https://github.com/OverseedAI/agents-config/blob/9789aed85724205b6cd2941d63763d2c75bfbbb6/apply.sh#L798-L823). Even a preview can [prompt to register an unknown computer](https://github.com/OverseedAI/agents-config/blob/9789aed85724205b6cd2941d63763d2c75bfbbb6/apply.sh#L163-L180). Never delegate Save or preview to a command with those side effects. If compatibility is uncertain, allow read-only inspection and export with a clear explanation.

@@ -1,6 +1,6 @@
 # A tour of SOPs
 
-[Project overview](../../README.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
+[Project overview](../../README.md) · [Setup and pairing](setup.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
 
 These are Paraframe mockups with example data. Select an image to inspect it at full size.
 
@@ -29,3 +29,7 @@ Choose **Preview the full result**. The shared testing note and the Mac browser 
 [![Read-only Codex preview showing the shared draft, managed policy, agent, computer and agent-on-computer additions in order](preview.jpg)](preview.jpg)
 
 [Review what happens when you publish](../specs/desktop.md#review-and-distribute)
+
+## Logo
+
+The folded S represents a strip of paper. Use the [scalable mark](../brand/sops.svg) in the desktop interface. The [original transparent concept](../brand/sops.png) is also available.
