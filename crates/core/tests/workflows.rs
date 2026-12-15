@@ -168,6 +168,18 @@ fn switching_setup_folders_keeps_drafts_history_and_approvals_separate() -> Resu
     assert!(original.agent("codex")?.enabled);
     assert_eq!(original.history()?.len(), 1);
     assert_eq!(fs::read_to_string(folder.join(SHARED))?, "Original");
+    fs::write(folder.join("agents.toml"), "invalid")?;
+    let current = original.profile.clone();
+    drop(original);
+    #[cfg(target_os = "macos")]
+    let folder = fs::canonicalize(&folder)?;
+    let again = current.inspect(Some(&folder), "Office", None)?;
+    let mut blocked = current.switch(Some(&folder), "Office", None, &again.fingerprint)?;
+    assert!(blocked.state.setup.read_only.is_some());
+    assert!(draft(&mut blocked, SHARED, "Should not save").is_err());
+    assert!(blocked.new_skill("Test", "", None).is_err());
+    assert!(blocked.set_agent(blocked.agent("codex")?.clone()).is_err());
+    assert_eq!(blocked.document(SHARED)?.text, "Other setup draft");
     Ok(())
 }
 

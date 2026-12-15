@@ -277,6 +277,7 @@ impl Workspace {
     }
 
     pub fn set_links(&mut self, id: &str, apps: BTreeSet<String>) -> Result<()> {
+        self.writable()?;
         ensure!(
             self.content(&skill_path(id))?.is_some(),
             "Create this skill before linking it."
@@ -314,6 +315,7 @@ impl Workspace {
         description: &str,
         import: Option<&Path>,
     ) -> Result<String> {
+        self.writable()?;
         let id = slug(title);
         ensure!(
             !title.trim().is_empty() && !title.contains(['\r', '\n']),
@@ -364,6 +366,7 @@ impl Workspace {
     }
 
     pub fn change_skill(&mut self, id: &str, rename: Option<&str>) -> Result<()> {
+        self.writable()?;
         ensure!(
             self.rename_original(id).is_none(),
             "Apply or undo this rename before making another change to the skill name."

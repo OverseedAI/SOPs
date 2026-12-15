@@ -209,6 +209,7 @@ impl Workspace {
     }
 
     pub fn edit(&mut self, edits: &[Edit]) -> Result<Vec<Document>> {
+        self.writable()?;
         let mut visited = BTreeSet::new();
         for edit in edits {
             let current = self.document(&edit.id)?;

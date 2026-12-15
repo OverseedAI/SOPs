@@ -27,9 +27,25 @@ pub fn fingerprint<T: Serialize>(value: &T) -> Result<String> {
     Ok(hash(serde_json::to_vec(value)?))
 }
 
+pub fn location_key(path: &Path) -> String {
+    let name = path.to_string_lossy();
+    if !cfg!(any(target_os = "macos", windows)) {
+        return name.into_owned();
+    }
+    let name = name.to_lowercase();
+    if cfg!(target_os = "macos")
+        && ["/var", "/tmp", "/etc"]
+            .iter()
+            .any(|prefix| Path::new(&name).starts_with(prefix))
+    {
+        return format!("/private{name}");
+    }
+    name
+}
+
 pub fn same_location(a: &Path, b: &Path) -> bool {
     if cfg!(any(target_os = "macos", windows)) {
-        a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+        location_key(a) == location_key(b)
     } else {
         a == b
     }

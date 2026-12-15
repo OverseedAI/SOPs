@@ -301,12 +301,7 @@ impl Profile {
     fn at(&self, root: Option<&Path>) -> Self {
         let mut next = self.clone();
         next.data = if let Some(path) = root {
-            let name = path.to_string_lossy();
-            let key = if cfg!(any(target_os = "macos", windows)) {
-                hash(name.to_lowercase())
-            } else {
-                hash(name.as_bytes())
-            };
+            let key = hash(location_key(path));
             self.base.join("setups").join(key)
         } else {
             self.base.clone()
@@ -559,6 +554,7 @@ impl Workspace {
     }
 
     pub fn set_agent(&mut self, mut agent: Agent) -> Result<()> {
+        self.writable()?;
         validate_name(&agent.id)?;
         ensure!(
             valid_display(&agent.name),
@@ -653,6 +649,7 @@ impl Workspace {
     }
 
     pub fn remove_agent(&mut self, id: &str) -> Result<()> {
+        self.writable()?;
         ensure!(
             !self.agent(id)?.builtin,
             "Turn off a built-in app to stop managing it."
