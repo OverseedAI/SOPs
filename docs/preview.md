@@ -14,6 +14,22 @@ Use a copy of the sample folder and fictional instructions for this preview. The
 
 Use Command on macOS or Ctrl elsewhere with **F** to find in a document, **K** to search all sources, **J** to add a quick note, **S** to save privately, **1** for Instructions and **2** for Skills.
 
+## Use an existing agents-config folder
+
+Choose **Manage → Setup folder… → Open an existing setup folder**. On first launch, choose **Open an existing setup folder** directly. Select the folder that contains `shared/core.md`. If you use the `agents` command, `agents repo` prints its location. Choose the entry for this computer and select **Open setup**.
+
+SOPs uses the files in that folder directly. **Instructions** opens the same document as `agents edit`. Opening the folder leaves the source files alone. Each setup keeps its own drafts, backups and computer connections. Switching setups leaves your previous drafts where they were.
+
+To keep using `agents sync` for distribution, leave **Connected apps** and SOPs’ Git connection off. Edit in SOPs, then choose **Review changes → Apply locally**. Check that the review lists only the source files you intend to change. Existing skill links point directly at the source, so an applied skill edit can be visible immediately.
+
+Run `agents sync` separately when you’re ready to distribute the change. Check the whole checkout first because that command can commit unrelated changes. SOPs never runs the folder’s setup scripts. If a file changes outside SOPs while you have a draft, compare the two versions before applying.
+
+### How the pieces fit together
+
+The [Tauri desktop app](../src-tauri/src/commands.rs) and [sopsctl](../crates/cli/src/main.rs) both call [one Rust library](../crates/core/src/lib.rs). The React editor sends requests directly to Rust. Local editing needs no server or account.
+
+The setup folder holds Markdown sources. The [local profile](../crates/core/src/profile.rs) holds private state outside that folder. The [renderer](../crates/core/src/documents.rs) combines sources for a selected app and computer. [Review](../crates/core/src/review.rs) checks for changes since the preview before writing approved files. Optional [Git publishing](#optional-private-git-repository) and [nearby sharing](#add-a-computer) each require a separate decision.
+
 ## How edits reach an app
 
 SOPs saves drafts automatically on this computer. Open **Manage → Private edits** to compare or discard them. When moving a selection between sources, Undo restores both drafts while the move is still the latest edit to those files.

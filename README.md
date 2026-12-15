@@ -19,6 +19,8 @@ The desktop app and optional CLI are available in source. There is no signed pub
 
 Saving keeps a private draft. No instructions are sent to another computer when you save or apply locally.
 
+Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-existing-agents-config-folder) and keep your current sync workflow.
+
 ## What goes where?
 
 | To change | Open |
