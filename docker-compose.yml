@@ -1,0 +1,12 @@
+services:
+  linux:
+    build:
+      context: .
+      dockerfile: packaging/linux.Dockerfile
+    volumes:
+      - .:/project:ro
+      - ${SOPS_BUILD_DIR:-./target/linux}:/build
+    environment:
+      CARGO_HOME: /build/cargo
+      CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-4}
+    command: ["bash", "/project/packaging/linux.sh"]

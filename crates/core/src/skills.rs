@@ -1,0 +1,425 @@
+use crate::{
+    documents::{skill_id, supported_asset, valid_source, SourceMap},
+    profile::{slug, Workspace},
+    storage::*,
+};
+use anyhow::{ensure, Context, Result};
+use serde::Serialize;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Path, PathBuf},
+};
+use walkdir::WalkDir;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Skill {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub path: PathBuf,
+    pub files: Vec<String>,
+    pub apps: BTreeSet<String>,
+    pub edited: bool,
+    pub removed: bool,
+    pub copies: Vec<CopyInfo>,
+    pub shared: bool,
+}
+
+#[derive(Serialize)]
+pub struct CopyInfo {
+    pub location: String,
+    pub path: PathBuf,
+    pub status: String,
+}
+
+pub fn skill_path(id: &str) -> String {
+    format!("shared/skills/{id}/SKILL.md")
+}
+
+fn folders(path: &Path) -> Result<Vec<String>> {
+    if !path.is_dir() || check_path(path).is_err() {
+        return Ok(vec![]);
+    }
+    let mut result = Vec::new();
+    for entry in fs::read_dir(path)?.take(1000).flatten() {
+        let id = entry.file_name().to_string_lossy().to_string();
+        if safe_name(&id) && (entry.file_type()?.is_dir() || entry.file_type()?.is_symlink()) {
+            result.push(id);
+        }
+    }
+    Ok(result)
+}
+
+fn assets(folder: &Path, strict: bool) -> Result<Vec<String>> {
+    check_path(folder)?;
+    let mut result = Vec::new();
+    if folder.exists() {
+        for entry in WalkDir::new(folder)
+            .min_depth(1)
+            .follow_links(false)
+            .into_iter()
+            .take(513)
+        {
+            let entry = entry.context("An item in this skill could not be read.")?;
+            if entry.file_type().is_dir() {
+                continue;
+            }
+            let id = entry
+                .path()
+                .strip_prefix(folder)?
+                .to_string_lossy()
+                .replace('\\', "/");
+            let safe = entry.file_type().is_file()
+                && validate_relative(&id).is_ok()
+                && supported_asset(&id);
+            if strict {
+                ensure!(safe, "The skill includes a link or unsupported file. Import only portable text files.");
+            }
+            if safe {
+                result.push(id);
+            }
+        }
+    }
+    ensure!(
+        result.len() <= 256,
+        "Choose a skill with 256 files or fewer."
+    );
+    result.sort();
+    Ok(result)
+}
+
+fn metadata(id: &str, body: &str) -> (String, String) {
+    let normalized = body.replace("\r\n", "\n");
+    let fields = normalized
+        .strip_prefix("---\n")
+        .and_then(|v| v.split_once("\n---"))
+        .and_then(|(v, _)| serde_yaml::from_str::<serde_yaml::Value>(v).ok());
+    let description = fields
+        .as_ref()
+        .and_then(|v| v.get("description"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let title = normalized
+        .lines()
+        .find_map(|line| line.strip_prefix("# "))
+        .map(str::to_string)
+        .unwrap_or_else(|| id.replace('-', " "));
+    (title, description.trim().to_string())
+}
+
+impl Workspace {
+    pub fn link_targets(&self, id: &str) -> BTreeSet<String> {
+        self.state
+            .ledger
+            .link_drafts
+            .get(id)
+            .or_else(|| self.state.ledger.links.get(id))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    pub fn skill_files(&self, id: &str, strict: bool) -> Result<Vec<String>> {
+        validate_name(id)?;
+        let prefix = format!("shared/skills/{id}/");
+        let dir = self.state.setup.root.join(prefix.trim_end_matches('/'));
+        let mut files: BTreeSet<String> = assets(&dir, strict)?
+            .into_iter()
+            .map(|v| format!("{prefix}{v}"))
+            .collect();
+        for (path, draft) in &self.state.ledger.drafts {
+            if path.starts_with(&prefix) {
+                if draft.text.is_some() {
+                    files.insert(path.clone());
+                } else {
+                    files.remove(path);
+                }
+            }
+        }
+        Ok(files.into_iter().collect())
+    }
+
+    pub fn skills(&self) -> Result<Vec<Skill>> {
+        let setup = &self.state.setup;
+        let ledger = &self.state.ledger;
+        let root = setup.root.join("shared/skills");
+        let mut names: BTreeSet<String> = folders(&root)?.into_iter().collect();
+        names.extend(
+            ledger
+                .drafts
+                .keys()
+                .filter_map(|v| skill_id(v).map(str::to_string)),
+        );
+        names.extend(ledger.links.keys().cloned());
+        let mut locations = vec![(
+            "This computer".to_owned(),
+            setup.root.join("hosts").join(&setup.host).join("skills"),
+        )];
+        for agent in setup.agents.values() {
+            if let Some(folder) = &agent.skills {
+                locations.push((agent.name.clone(), folder.clone()));
+                locations.push((format!("{} built-in", agent.name), folder.join(".system")));
+            }
+        }
+        let mut copies = BTreeMap::<String, Vec<CopyInfo>>::new();
+        for (location, folder) in locations {
+            for id in folders(&folder).unwrap_or_default() {
+                let path = folder.join(&id);
+                let file = path.join("SKILL.md");
+                let status = if path.is_symlink() || check_path(&file).is_err() {
+                    "Linked or unavailable"
+                } else if !file.is_file() {
+                    "Missing SKILL.md"
+                } else if ledger.copies.contains_key(&file) {
+                    "Managed copy"
+                } else if names.contains(&id) {
+                    "Local copy"
+                } else {
+                    "Local only"
+                };
+                copies.entry(id).or_default().push(CopyInfo {
+                    location: location.clone(),
+                    path,
+                    status: status.to_owned(),
+                });
+            }
+        }
+        names.extend(copies.keys().cloned());
+        let mut skills = Vec::new();
+        for id in names {
+            let key = skill_path(&id);
+            let text = self.content(&key).ok().flatten();
+            let (name, description) = metadata(&id, text.as_deref().unwrap_or(""));
+            let removed = ledger.drafts.get(&key).is_some_and(|d| d.text.is_none());
+            let shared = text.is_some() || removed;
+            let edited = ledger.drafts.keys().any(|p| skill_id(p) == Some(&id))
+                || ledger.link_drafts.contains_key(&id);
+            let mut local = copies.remove(&id).unwrap_or_default();
+            for app in self.link_targets(&id) {
+                if let Some(path) = self.agent(&app)?.skills.as_ref().map(|dir| dir.join(&id)) {
+                    if !local.iter().any(|c| c.path == path) {
+                        local.push(CopyInfo {
+                            location: self.agent(&app)?.name.clone(),
+                            path,
+                            status: if edited { "Planned" } else { "Missing" }.into(),
+                        });
+                    }
+                }
+            }
+            let path = root.join(&id);
+            let files = if shared {
+                self.skill_files(&id, false).unwrap_or_default()
+            } else {
+                vec![]
+            };
+            skills.push(Skill {
+                path,
+                name,
+                description,
+                files,
+                apps: self.link_targets(&id),
+                edited,
+                removed,
+                copies: local,
+                shared,
+                id,
+            });
+        }
+        skills.sort_by_key(|item| (!item.shared, item.name.to_lowercase()));
+        Ok(skills)
+    }
+
+    pub fn set_links(&mut self, id: &str, apps: BTreeSet<String>) -> Result<()> {
+        ensure!(
+            self.content(&skill_path(id))?.is_some(),
+            "Create this skill before linking it."
+        );
+        for app in &apps {
+            let agent = self.agent(app)?;
+            ensure!(
+                agent.skills.is_some() && agent.enabled,
+                "Connect this app and its skills folder first."
+            );
+        }
+        if self.state.ledger.links.get(id).cloned().unwrap_or_default() == apps {
+            self.state.ledger.link_drafts.remove(id);
+        } else {
+            self.state.ledger.link_drafts.insert(id.to_owned(), apps);
+        }
+        self.save()
+    }
+
+    pub fn new_skill(
+        &mut self,
+        title: &str,
+        description: &str,
+        import: Option<&Path>,
+    ) -> Result<String> {
+        let id = slug(title);
+        ensure!(
+            !title.trim().is_empty() && !title.contains(['\r', '\n']),
+            "Choose a short skill name."
+        );
+        ensure!(
+            self.skill_files(&id, false)?.is_empty()
+                && !self
+                    .state
+                    .setup
+                    .root
+                    .join("shared/skills")
+                    .join(&id)
+                    .exists(),
+            "That name is already in use. Choose a different name."
+        );
+        let mut sources = SourceMap::new();
+        if let Some(folder) = import {
+            check_path(folder)?;
+            ensure!(
+                folder.is_dir() && folder.join("SKILL.md").is_file(),
+                "Choose a folder with SKILL.md."
+            );
+            for file in assets(folder, true)? {
+                let path = checked(folder, &file)?;
+                sources.insert(format!("shared/skills/{id}/{file}"), read(&path)?);
+            }
+        } else {
+            let description = serde_json::to_string(description.trim())?;
+            sources.insert(
+                skill_path(&id),
+                Some(format!(
+                    "---\nname: {id}\ndescription: {description}\n---\n\n# {title}\n\n"
+                )),
+            );
+        }
+        ensure!(
+            sources.contains_key(&skill_path(&id)),
+            "SKILL.md is missing."
+        );
+        for (path, text) in sources {
+            self.revise(&path, text, None)?;
+        }
+        self.save()?;
+        Ok(id)
+    }
+
+    pub fn change_skill(&mut self, id: &str, rename: Option<&str>) -> Result<()> {
+        let files = self.skill_files(id, true)?;
+        ensure!(
+            files.iter().any(|v| v == &skill_path(id)),
+            "Choose a shared skill."
+        );
+        let new_id = rename.map(slug);
+        if let Some(next) = &new_id {
+            ensure!(
+                next != id
+                    && self.skill_files(next, false)?.is_empty()
+                    && !self
+                        .state
+                        .setup
+                        .root
+                        .join("shared/skills")
+                        .join(next)
+                        .exists(),
+                "Choose an unused skill name."
+            );
+            let links = self.link_targets(id);
+            if !links.is_empty() {
+                self.state.ledger.link_drafts.insert(next.clone(), links);
+            }
+        }
+        for path in files {
+            let doc = self.document(&path)?;
+            ensure!(!doc.conflict, "Resolve this skill’s external edits first.");
+            if let Some(next) = &new_id {
+                let destination = path.replacen(
+                    &format!("shared/skills/{id}/"),
+                    &format!("shared/skills/{next}/"),
+                    1,
+                );
+                let mut text = doc.text;
+                if path == skill_path(id) {
+                    text = text.replacen(&format!("name: {id}\n"), &format!("name: {next}\n"), 1);
+                    if let Some(title) = rename {
+                        if let Some(line) = text
+                            .lines()
+                            .find(|v| v.starts_with("# "))
+                            .map(str::to_owned)
+                        {
+                            text = text.replacen(&line, &format!("# {title}"), 1);
+                        }
+                    }
+                }
+                self.revise(&destination, Some(text), None)?;
+            }
+            self.revise(&path, None, doc.base)?;
+        }
+        if self.state.ledger.links.contains_key(id) {
+            self.state
+                .ledger
+                .link_drafts
+                .insert(id.into(), BTreeSet::new());
+        } else {
+            self.state.ledger.link_drafts.remove(id);
+        }
+        self.save()
+    }
+
+    pub fn discard_skill(&mut self, id: &str) -> Result<()> {
+        validate_name(id)?;
+        self.state
+            .ledger
+            .drafts
+            .retain(|path, _| skill_id(path) != Some(id));
+        self.state.ledger.link_drafts.remove(id);
+        self.save()
+    }
+
+    pub fn proposed_copies(&self) -> Result<BTreeMap<PathBuf, (String, String)>> {
+        let mut desired = BTreeMap::new();
+        let ledger = &self.state.ledger;
+        let names = ledger
+            .links
+            .keys()
+            .chain(ledger.link_drafts.keys())
+            .collect::<BTreeSet<_>>();
+        for id in names {
+            let apps = self.link_targets(id);
+            if apps.is_empty() {
+                continue;
+            }
+            let files = self.skill_files(id, true)?;
+            ensure!(
+                files.contains(&skill_path(id)),
+                "A linked skill needs SKILL.md. Remove its links first."
+            );
+            for app in apps {
+                let agent = self.agent(&app)?;
+                let dir = agent
+                    .skills
+                    .as_ref()
+                    .context("The skills folder is no longer connected.")?
+                    .join(id);
+                check_path(&dir)?;
+                let known = ledger.copies.keys().any(|path| path.starts_with(&dir));
+                ensure!(!dir.exists() || known || fs::read_dir(&dir)?.next().is_none(),
+                    "{} already has a local copy of {id}. Keep it and unlink this skill, or choose another name.", agent.name);
+                for file in &files {
+                    ensure!(valid_source(file), "Choose a supported skill file.");
+                    let relative = file
+                        .strip_prefix(&format!("shared/skills/{id}/"))
+                        .context("Invalid skill path.")?;
+                    let path = checked(&dir, relative)?;
+                    let content = self
+                        .content(file)?
+                        .context("A skill file disappeared. Check the skill again.")?;
+                    ensure!(
+                        desired.insert(path, (app.clone(), content)).is_none(),
+                        "Two skills use the same destination."
+                    );
+                }
+            }
+        }
+        Ok(desired)
+    }
+}

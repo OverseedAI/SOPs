@@ -1,0 +1,22 @@
+[package]
+name = "sops-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Write and manage instructions for your AI agents"
+authors = ["Overseed AI"]
+default-run = "SOPs"
+
+[[bin]]
+name = "SOPs"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+sops-core.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde.workspace = true
+serde_json.workspace = true
