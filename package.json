@@ -10,6 +10,9 @@
     "web": "vite",
     "build": "tsc --noEmit && vite build",
     "desktop": "tauri build",
+    "signing:check": "node packaging/apple.mjs check",
+    "signing:setup": "node packaging/apple.mjs setup",
+    "release:mac": "node packaging/apple.mjs build",
     "cli": "cargo build --release -p sopsctl",
     "check": "tsc --noEmit && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
     "test": "cargo test --locked"
