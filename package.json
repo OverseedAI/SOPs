@@ -1,0 +1,49 @@
+{
+  "name": "sops-desktop",
+  "private": true,
+  "version": "0.2.0-preview.1",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "dev": "tauri dev",
+    "web": "vite",
+    "build": "tsc --noEmit && vite build",
+    "desktop": "tauri build",
+    "signing:check": "node packaging/apple.mjs check",
+    "signing:setup": "node packaging/apple.mjs setup",
+    "release:mac": "node packaging/apple.mjs build",
+    "release:rehearse": "node packaging/releases.mjs rehearse",
+    "release:stage": "node packaging/releases.mjs stage",
+    "release:publish": "node packaging/releases.mjs publish",
+    "release:retry-feed": "node packaging/releases.mjs retry-feed",
+    "cli": "cargo build --release -p sopsctl",
+    "check": "tsc --noEmit && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
+    "test": "cargo test --locked"
+  },
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@fontsource-variable/hanken-grotesk": "5.3.0",
+    "@fontsource-variable/spline-sans-mono": "5.3.0",
+    "@lezer/highlight": "1.2.5",
+    "@tauri-apps/api": "2.13.0",
+    "diff": "9.0.0",
+    "lucide-react": "1.88.0",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
+    "@types/node": "24.19.4",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.7",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.1"
+  }
+}

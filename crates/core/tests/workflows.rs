@@ -1,0 +1,368 @@
+use anyhow::Result;
+use sops_core::{
+    documents::{likely_sensitive, valid_source, Edit},
+    pairing,
+    profile::{Profile, Workspace, POLICY, SHARED},
+    review::{Action, Options},
+    search::{Scope, SearchFilter},
+    skills::skill_path,
+};
+use std::{collections::BTreeSet, fs};
+use tempfile::{tempdir, TempDir};
+
+fn local() -> Result<(TempDir, Workspace)> {
+    let dir = tempdir()?;
+    let profile = Profile::isolated(dir.path().to_path_buf())?;
+    let mut ws = profile.start(None, "Laptop", None, None)?;
+    let mut codex = ws.agent("codex")?.clone();
+    codex.enabled = true;
+    codex.create_dirs = true;
+    ws.set_agent(codex)?;
+    Ok((dir, ws))
+}
+
+fn draft(ws: &mut Workspace, id: &str, text: &str) -> Result<()> {
+    ws.edit(&[Edit {
+        id: id.into(),
+        text: Some(text.into()),
+        version: ws.document(id)?.version,
+        resolve: false,
+    }])?;
+    Ok(())
+}
+
+fn here() -> Options {
+    Options {
+        targets: BTreeSet::from(["codex".into()]),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn renderer_preserves_source_bytes_and_isolates_memory_and_target_additions() -> Result<()> {
+    let dir = tempdir()?;
+    let profile = Profile::isolated(dir.path().to_owned())?;
+    let folder = dir.path().join("setup");
+    fs::create_dir_all(folder.join("shared"))?;
+    fs::write(folder.join(SHARED), "# Title\r\n\r\n<!-- keep -->\r\n")?;
+    let inspect = profile.inspect(Some(&folder), "Laptop", None)?;
+    let mut ws = profile.start(Some(&folder), "Laptop", None, Some(&inspect.fingerprint))?;
+    for (id, note) in [
+        ("agents/codex/extra.md", "Specific\n"),
+        ("hosts/laptop/host.md", "Local\n"),
+        ("hosts/laptop/codex.md", "Both"),
+    ] {
+        draft(&mut ws, id, note)?;
+    }
+    let from = "agents/codex/extra.md";
+    let to = "hosts/laptop/codex.md";
+    let before = ws.state.ledger.drafts.clone();
+    let original = ws.document(from)?;
+    assert!(ws
+        .move_passage(from, &original.version, to, 1, "Specific")
+        .is_err());
+    ws.move_passage(from, &original.version, to, 0, "Specific\n")?;
+    assert!(!ws.document(from)?.draft);
+    assert_eq!(ws.document(to)?.text, "Both\nSpecific\n");
+    let id = ws.undoable_move().unwrap().id.clone();
+    assert!(ws.discard(to, &ws.document(to)?.version).is_err());
+    assert!(ws.undo_move("expired").is_err());
+    ws.undo_move(&id)?;
+    assert_eq!(before, ws.state.ledger.drafts);
+    let text = ws.preview("codex", "laptop", true)?.text;
+    assert_eq!(
+        text.split_once("\n\n").unwrap().1,
+        "# Title\r\n\r\n<!-- keep -->\r\n\nSpecific\n\nLocal\n\nBoth"
+    );
+    assert!(!ws.preview("codex", "office", true)?.text.contains("Both"));
+    assert!(!ws
+        .preview("claude", "laptop", true)?
+        .text
+        .contains("Specific"));
+    draft(&mut ws, POLICY, "No memory\n")?;
+    assert_eq!(ws.preview("opencode", "laptop", true)?.sections.len(), 1);
+    assert_eq!(
+        ws.preview("codex", "laptop", true)?.sections[1].source,
+        POLICY
+    );
+    assert!(!ws
+        .preview("hermes", "laptop", true)?
+        .text
+        .contains("No memory"));
+    assert!(!folder.join("hosts").exists());
+    assert_eq!(
+        ws.document(SHARED)?.text,
+        "# Title\r\n\r\n<!-- keep -->\r\n"
+    );
+    draft(
+        &mut ws,
+        SHARED,
+        "Use Safari for previews.\nRun tests before pushing.\nAlways verify results.\n",
+    )?;
+    draft(&mut ws, to, "Use Chrome for previews.\n- Run tests before pushing.\nNever verify results.\n~~~\nNever verify results.\n~~~\n")?;
+    let hints = ws.preview("codex", "laptop", true)?.hints;
+    assert_eq!(hints.len(), 3);
+    assert!(hints[1].repeated && !hints[0].repeated && !hints[2].repeated);
+    assert_eq!(hints[0].first.id, SHARED);
+    assert_eq!(hints[0].second.id, to);
+    assert!(ws.preview("codex", "office", true)?.hints.is_empty());
+    Ok(())
+}
+
+#[test]
+fn changed_files_expire_review_and_repair_keeps_the_personal_copy_recoverable() -> Result<()> {
+    let (_dir, mut ws) = local()?;
+    let output = ws.agent("codex")?.output.clone();
+    draft(&mut ws, SHARED, "Test before shipping.\n")?;
+    let first = ws.review(here())?;
+    assert!(!ws.state.setup.root.exists() && !output.exists());
+    fs::create_dir_all(output.parent().unwrap())?;
+    fs::write(&output, "My own notes")?;
+    assert!(ws.confirm(here(), &first.token).is_err());
+    assert!(!ws.review(here())?.can_confirm());
+    let repair = Options {
+        overwrite: BTreeSet::from(["codex".into()]),
+        ..here()
+    };
+    let review = ws.review(repair.clone())?;
+    let receipt = ws.confirm(repair, &review.token)?;
+    assert_eq!(fs::read_to_string(&output)?, "Test before shipping.\n");
+    let restore = Options {
+        action: Action::Restore,
+        receipt: Some(receipt.id),
+        ..Default::default()
+    };
+    let review = ws.review(restore.clone())?;
+    ws.confirm(restore, &review.token)?;
+    assert_eq!(fs::read_to_string(output)?, "My own notes");
+    assert_eq!(ws.history()?.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn external_source_edit_and_stale_client_do_not_replace_a_saved_draft() -> Result<()> {
+    let (_dir, mut ws) = local()?;
+    let edit = Edit {
+        id: SHARED.into(),
+        text: Some("Other editor".into()),
+        version: ws.document(SHARED)?.version,
+        resolve: false,
+    };
+    draft(&mut ws, SHARED, "My draft")?;
+    assert!(ws.edit(&[edit]).is_err());
+    fs::create_dir_all(ws.state.setup.root.join("shared"))?;
+    fs::write(ws.state.setup.root.join(SHARED), "New original")?;
+    let profile = ws.profile.clone();
+    drop(ws);
+    let mut reopened = profile.open()?;
+    let doc = reopened.document(SHARED)?;
+    assert!(doc.conflict);
+    assert_eq!(doc.text, "My draft");
+    assert_eq!(doc.disk.as_deref(), Some("New original"));
+    assert!(!reopened.review(here())?.can_confirm());
+    Ok(())
+}
+
+#[test]
+fn switching_setup_folders_keeps_drafts_history_and_approvals_separate() -> Result<()> {
+    let (dir, mut ws) = local()?;
+    draft(&mut ws, SHARED, "Original")?;
+    let review = ws.review(here())?;
+    let receipt = ws.confirm(here(), &review.token)?;
+    draft(&mut ws, SHARED, "Private local draft")?;
+    let profile = ws.profile.clone();
+    drop(ws);
+
+    let folder = dir.path().join("project");
+    fs::create_dir_all(folder.join("shared"))?;
+    fs::write(folder.join(SHARED), "Original")?;
+    let setup = profile.inspect(Some(&folder), "Office", None)?;
+    assert!(profile
+        .switch(Some(&folder), "Office", None, "expired")
+        .is_err());
+    let mut other = profile.switch(Some(&folder), "Office", None, &setup.fingerprint)?;
+    assert_eq!(other.document(SHARED)?.text, "Original");
+    assert!(!other.agent("codex")?.enabled);
+    assert!(other.backup(&receipt.id).is_err());
+    draft(&mut other, SHARED, "Other setup draft")?;
+    drop(other);
+
+    assert!(profile.open().is_err());
+    let current = Profile::isolated(dir.path().to_path_buf())?;
+    let local = current.inspect(None, "Laptop", None)?;
+    assert!(local.returning);
+    let original = current.switch(None, "Laptop", None, &local.fingerprint)?;
+    assert_eq!(original.document(SHARED)?.text, "Private local draft");
+    assert!(original.agent("codex")?.enabled);
+    assert_eq!(original.history()?.len(), 1);
+    assert_eq!(fs::read_to_string(folder.join(SHARED))?, "Original");
+    fs::write(folder.join("agents.toml"), "invalid")?;
+    let current = original.profile.clone();
+    drop(original);
+    #[cfg(target_os = "macos")]
+    let folder = fs::canonicalize(&folder)?;
+    let again = current.inspect(Some(&folder), "Office", None)?;
+    let mut blocked = current.switch(Some(&folder), "Office", None, &again.fingerprint)?;
+    assert!(blocked.state.setup.read_only.is_some());
+    assert!(draft(&mut blocked, SHARED, "Should not save").is_err());
+    assert!(blocked.new_skill("Test", "", None).is_err());
+    assert!(blocked.set_agent(blocked.agent("codex")?.clone()).is_err());
+    assert_eq!(blocked.document(SHARED)?.text, "Other setup draft");
+    Ok(())
+}
+
+#[test]
+fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result<()> {
+    let (_dir, mut ws) = local()?;
+    draft(&mut ws, SHARED, "Write simply.")?;
+    let id = ws.new_skill("Review a change", "Before merging", None)?;
+    ws.set_links(&id, BTreeSet::from(["codex".into()]))?;
+    let mut filter = SearchFilter {
+        agent: Some("codex".into()),
+        host: Some("laptop".into()),
+        scope: Scope::Skills,
+    };
+    assert_eq!(ws.search("BEFORE MERGING", &filter)?[0].id, skill_path(&id));
+    assert!(ws.search("Write simply", &filter)?.is_empty());
+    let copy = ws
+        .agent("codex")?
+        .skills
+        .as_ref()
+        .unwrap()
+        .join(&id)
+        .join("SKILL.md");
+    let sources = ws.review(Options::default())?;
+    assert!(sources
+        .changes
+        .iter()
+        .all(|change| change.path.starts_with(&ws.state.setup.root)));
+    ws.confirm(Options::default(), &sources.token)?;
+    assert!(!copy.exists());
+    assert_eq!(ws.search("Before merging", &filter)?.len(), 1);
+    filter.agent = Some("claude".into());
+    assert!(ws.search("Before merging", &filter)?.is_empty());
+    let review = ws.review(here())?;
+    ws.confirm(here(), &review.token)?;
+    assert_eq!(ws.preview("codex", "laptop", false)?.text, "Write simply.");
+    assert_eq!(
+        fs::read_to_string(&copy)?,
+        ws.document(&skill_path(&id))?.text
+    );
+    ws.change_skill(&id, Some("Inspect a change"))?;
+    assert!(ws.document(&skill_path(&id))?.deleted);
+    ws.discard_skill("inspect-a-change")?;
+    assert!(!ws.document(&skill_path(&id))?.deleted);
+    assert!(ws.state.ledger.drafts.is_empty() && ws.state.ledger.link_drafts.is_empty());
+    ws.set_links(&id, BTreeSet::new())?;
+    let unlink = ws.review(Options::default())?;
+    assert_eq!(unlink.links.len(), 1);
+    let unlinked = ws.confirm(Options::default(), &unlink.token)?;
+    assert!(ws.link_targets(&id).is_empty() && copy.exists());
+    let restore = Options {
+        action: Action::Restore,
+        receipt: Some(unlinked.id),
+        ..Options::default()
+    };
+    let undo = ws.review(restore.clone())?;
+    assert!(undo.changes.is_empty());
+    ws.confirm(restore, &undo.token)?;
+    assert!(ws.link_targets(&id).contains("codex"));
+    fs::write(&copy, "Local changes")?;
+    let folder = copy.parent().unwrap();
+    let compared = ws.compare_skill(&id, folder, "SKILL.md")?;
+    assert_eq!(compared.local.as_deref(), Some("Local changes"));
+    assert_eq!(compared.shared, ws.content(&skill_path(&id))?);
+    assert!(ws
+        .compare_skill(&id, &ws.state.setup.root, "SKILL.md")
+        .is_err());
+    assert!(ws.compare_skill(&id, folder, "../other.md").is_err());
+    assert!(!ws.review(here())?.can_confirm());
+    ws.change_skill(&id, None)?;
+    let sources = ws.review(here())?;
+    assert!(sources.can_confirm());
+    assert!(sources.retained.contains(folder));
+    ws.confirm(here(), &sources.token)?;
+    assert!(!ws.state.ledger.copies.contains_key(&copy));
+    assert!(ws.review(here())?.can_confirm());
+    assert_eq!(fs::read_to_string(copy)?, "Local changes");
+    Ok(())
+}
+
+#[test]
+fn nearby_shares_only_explicit_applied_notes_and_rejects_unsafe_inputs() -> Result<()> {
+    let (_dir, mut ws) = local()?;
+    draft(&mut ws, SHARED, "Public")?;
+    draft(&mut ws, "hosts/laptop/host.md", "Local")?;
+    let extra = "agents/codex/extra.md";
+    draft(&mut ws, extra, "App addition")?;
+    let skill = skill_path(&ws.new_skill("Plan", "Choose tasks", None)?);
+    let notes = "shared/skills/plan/notes.txt";
+    draft(&mut ws, notes, "Read me")?;
+    draft(&mut ws, "shared/skills/plan/sample.sh", "echo example")?;
+    let plan = ws.review(here())?;
+    ws.confirm(here(), &plan.token)?;
+    draft(&mut ws, SHARED, "Private draft")?;
+    draft(
+        &mut ws,
+        "hosts/laptop/claude.md",
+        "Private draft for another app",
+    )?;
+    draft(
+        &mut ws,
+        "shared/skills/plan/private/archive.md",
+        "Private draft in an archive",
+    )?;
+    let filter = SearchFilter {
+        agent: Some("codex".into()),
+        host: Some("laptop".into()),
+        ..Default::default()
+    };
+    assert_eq!(ws.search("private draft", &filter)?.len(), 1);
+    assert_eq!(
+        ws.search("private draft", &SearchFilter::default())?.len(),
+        2
+    );
+    assert_eq!(ws.search("Read me", &SearchFilter::default())?[0].id, notes);
+    draft(
+        &mut ws,
+        "hosts/laptop/codex.md",
+        "api_key = \"fictional-value-do-not-copy\"",
+    )?;
+    assert!(ws
+        .search("fictional-value", &SearchFilter::default())?
+        .is_empty());
+    let content = pairing::available(&ws.profile, &BTreeSet::new())?;
+    assert_eq!(content.files.len(), 1);
+    assert_eq!(content.files[SHARED], "Public");
+    let permitted = BTreeSet::from([extra.to_owned(), skill, notes.to_owned()]);
+    assert_eq!(
+        pairing::choices(&ws.profile)?
+            .into_iter()
+            .collect::<BTreeSet<_>>(),
+        permitted
+    );
+    let selected = pairing::available(&ws.profile, &permitted)?;
+    assert_eq!(selected.files.len(), 4);
+    assert_eq!(selected.files[notes], "Read me");
+    for path in [
+        "hosts/laptop/host.md",
+        "shared/skills/plan/sample.sh",
+        notes,
+        POLICY,
+    ] {
+        assert!(pairing::available(&ws.profile, &BTreeSet::from([path.into()])).is_err());
+    }
+    assert!(likely_sensitive(
+        "api_key = \"fictional-value-do-not-copy\""
+    ));
+    for id in [
+        "shared/skills/a/../../../test.md",
+        "shared/skills/b/.git/hooks/setup.sh",
+        "hosts/CON/codex.md",
+        "hosts/desk/../bad.md",
+        "shared/skills/a/auth.json",
+    ] {
+        assert!(!valid_source(id));
+    }
+    Ok(())
+}

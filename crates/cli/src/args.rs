@@ -1,0 +1,181 @@
+use clap::{Args, Parser, Subcommand};
+use std::path::PathBuf;
+
+#[derive(Parser)]
+#[command(version, about = "Manage SOPs instructions on this computer")]
+pub struct Cli {
+    #[arg(long, global = true, help = "Return redacted JSON")]
+    pub json: bool,
+    #[arg(long, global = true, help = "Include instruction and review text")]
+    pub show_text: bool,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand)]
+pub enum Command {
+    #[command(about = "Inspect local setup and managed apps")]
+    Status,
+    #[command(about = "Review and set up this computer")]
+    Init {
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        folder: Option<PathBuf>,
+        #[arg(long, requires = "folder")]
+        host: Option<String>,
+        #[command(flatten)]
+        approval: Approval,
+    },
+    #[command(about = "Review and change management for an app")]
+    Configure {
+        #[arg(long)]
+        agent: String,
+        #[arg(long, conflicts_with = "disable", required_unless_present = "disable")]
+        enable: bool,
+        #[arg(long)]
+        disable: bool,
+        #[arg(long, requires = "enable")]
+        create_dirs: bool,
+        #[command(flatten)]
+        approval: Approval,
+    },
+    #[command(about = "Edit a private draft")]
+    Edit {
+        #[command(flatten)]
+        scope: Scope,
+        #[arg(long, help = "Read the new draft from standard input")]
+        stdin: bool,
+        #[command(flatten)]
+        approval: Approval,
+    },
+    #[command(about = "Append a note to a private draft")]
+    Append {
+        #[command(flatten)]
+        scope: Scope,
+        #[arg(long, help = "Read the note from standard input")]
+        stdin: bool,
+        #[command(flatten)]
+        approval: Approval,
+    },
+    #[command(about = "Preview combined instructions including drafts")]
+    Preview {
+        #[arg(long)]
+        agent: String,
+        #[arg(long, required = true)]
+        here: bool,
+        #[arg(long, help = "Include the contributing sources")]
+        sources: bool,
+    },
+    #[command(about = "Review proposed local changes")]
+    Review(Targets),
+    #[command(about = "Apply reviewed changes on this computer")]
+    Apply {
+        #[command(flatten)]
+        targets: Targets,
+        #[command(flatten)]
+        approval: Approval,
+    },
+    #[command(about = "Review and publish through the trusted Git connection")]
+    Publish {
+        #[command(flatten)]
+        targets: Targets,
+        #[command(flatten)]
+        approval: Approval,
+    },
+    #[command(about = "Review and update from the trusted Git connection")]
+    Update {
+        #[command(flatten)]
+        targets: Targets,
+        #[command(flatten)]
+        approval: Approval,
+    },
+    #[command(about = "List local change receipts")]
+    History,
+    #[command(about = "Review and restore files from a receipt")]
+    Restore {
+        #[arg(value_name = "RECEIPT")]
+        receipt: String,
+        #[command(flatten)]
+        approval: Approval,
+    },
+    #[command(about = "Inspect the skill library")]
+    Skills {
+        #[command(subcommand)]
+        command: List,
+    },
+    #[command(about = "List or join nearby computers")]
+    Computers {
+        #[command(subcommand)]
+        command: Computers,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum List {
+    List,
+}
+
+#[derive(Subcommand)]
+pub enum Computers {
+    List,
+    Join {
+        #[arg(long)]
+        name: Option<String>,
+    },
+}
+
+#[derive(Args)]
+pub struct Approval {
+    #[arg(
+        long,
+        conflicts_with = "confirm",
+        help = "Show the review without applying it"
+    )]
+    pub dry_run: bool,
+    #[arg(
+        long,
+        value_name = "ID",
+        help = "Confirm the exact ID from a fresh review"
+    )]
+    pub confirm: Option<String>,
+}
+
+#[derive(Args)]
+#[group(multiple = true, required = true)]
+pub struct Scope {
+    #[arg(long, conflicts_with_all = ["agent", "here"])]
+    pub shared: bool,
+    #[arg(long)]
+    pub agent: Option<String>,
+    #[arg(long, help = "Limit the draft to this computer")]
+    pub here: bool,
+}
+
+#[derive(Args)]
+pub struct Targets {
+    #[arg(long, group = "target", requires = "here", conflicts_with_all = ["all", "sources_only"])]
+    pub agent: Option<String>,
+    #[arg(
+        long,
+        group = "target",
+        requires = "here",
+        conflicts_with = "sources_only"
+    )]
+    pub all: bool,
+    #[arg(long, requires = "target")]
+    pub here: bool,
+    #[arg(
+        long,
+        conflicts_with = "here",
+        help = "Apply or publish sources without writing generated files"
+    )]
+    pub sources_only: bool,
+    #[arg(
+        long,
+        value_name = "AGENT",
+        requires = "here",
+        help = "Include replacement of an existing file in the review"
+    )]
+    pub overwrite: Vec<String>,
+}

@@ -2,6 +2,8 @@
 
 [Desktop spec](desktop.md) · [Setup walkthrough](../design/setup.md) · [Engineering rules](../../AGENTS.md)
 
+The tables describe release targets. The [developer preview](../preview.md) lists the packages built and the checks completed so far.
+
 ## Decision
 
 Use **Tauri 2 with Rust** for macOS, Windows and Linux. Build the editor with React and TypeScript. A single Rust library handles instructions, skills, previews, permissions, changes, backups, pairing and recovery. The desktop UI calls typed Rust operations directly. The optional CLI calls the same operations without loading a webview.
@@ -20,6 +22,14 @@ Offer a recommended download for the detected system with a visible link to all 
 
 Ship the engine with the app. Local writing, preview, backup and pairing work without a shell, Git, a separate CLI, a developer toolchain or a cloud account. Allow a local document before any AI app is installed. Use native file pickers, keyboard conventions and per-user data locations.
 
+### App updates
+
+The macOS app, per-user Windows installer and Linux AppImage use signed Tauri updates. Offer one installer per platform and processor, with a universal disk image for Mac. When a Mac copy opens from a download or disk image, offer to install it in Applications, replace a verified older version or open a matching installed copy. Never silently replace a different app. Launching a second installed copy focuses the first window.
+
+**Manage → Check for app updates** shows the current version. Check on launch and daily while open. Download quietly, show **Restart to update** only once the package and version have been verified, and allow **Later**. Show plain-text release notes. Keep a manual check, an off switch and Stable or Preview in **Update settings**. A preview installation starts on Preview. Preview also receives newer stable releases. Changing channels never downgrades the app. For DEB and RPM installations, explain how to update through the package manager.
+
+Save the draft and wait for writes to finish before restarting. A failed save keeps the document open. Reopen the same source and preview target within the same setup. Updating the app never applies a draft, runs a Git operation or sends a file to a paired computer. Keep offline errors out of the editor. Show a retry when the user requests a check.
+
 Test signed updates and rollback with a saved draft and previously connected computers. Preserve user files and backups on uninstall. Expose data removal as a separate, explicit action. Package the CLI separately for computers without a desktop, using the same engine version and data format.
 
 ## Local files
@@ -36,7 +46,7 @@ Keep a user-selected setup folder separate from this private state. Resolve each
 
 ## Resource checks
 
-Build the smallest useful starting screen. Load skill indexes, comparisons and history on demand. Watch only managed files. Stop discovery when pairing ends. Keep local-only work offline. Quitting the app ends its processes and nearby transfers. Any scheduled background update requires separate opt-in and a visible off switch.
+Build the smallest useful starting screen. Load skill indexes, comparisons and history on demand. Watch only managed files. Stop discovery when pairing ends. Keep local-only work offline. Quitting the app ends its processes and nearby transfers. Any service scheduled to run while SOPs is closed requires separate opt-in and a visible off switch.
 
 Measure a release build on each supported system using the same example configuration. Record the hardware, OS, webview version and sample size alongside each result.
 
@@ -59,9 +69,9 @@ Share only reviewed instruction sources and explicitly selected skill files. Res
 
 ## Optional CLI
 
-The proposed executable is **`sopsctl`**. Keep [`sops`](https://getsops.io/) and [`agents`](https://github.com/OverseedAI/agents-config) untouched. Offer command-line setup in advanced settings. Detect name conflicts and never replace an existing command. The app must work when the CLI is absent.
+The optional executable is **`sopsctl`**. Keep [`sops`](https://getsops.io/) and [`agents`](https://github.com/OverseedAI/agents-config) untouched. Offer command-line setup in advanced settings. Detect name conflicts and never replace an existing command. The app must work when the CLI is absent.
 
-These examples describe the proposed interface. There is no executable to install yet.
+These examples use the preview CLI in an interactive terminal. For automation, see [how to confirm a reviewed change](../preview.md#optional-cli).
 
 | Intent | Example |
 | --- | --- |
@@ -73,7 +83,9 @@ These examples describe the proposed interface. There is no executable to instal
 | Preview the combined result and show each source | `sopsctl preview --agent codex --here --sources` |
 | Review changes without writing | `sopsctl apply --agent codex --here --dry-run` |
 | Confirm the reviewed change on this computer | `sopsctl apply --agent codex --here` |
-| Review and share approved changes | `sopsctl publish` |
+| Review a private Git publication | `sopsctl publish --sources-only --dry-run` |
+| Review a private Git update on this computer | `sopsctl update --all --here --dry-run` |
+| List local recovery records | `sopsctl history` |
 
 Make manual changes explicit about their destination. To replace a shared rule, edit its source or narrow its scope. Appending conflicting text cannot guarantee an override. Detect edits made in another editor or terminal and offer a comparison before overwriting them.
 

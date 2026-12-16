@@ -1,0 +1,154 @@
+# SOPs developer preview
+
+[Project overview](../README.md) · [Designs](design/README.md) · [Verification](#verification) · [Build the packages](#build-the-packages) · [Optional CLI](#optional-cli)
+
+Use a copy of the sample folder and fictional instructions for this preview. The local builds have no publisher signature. Public distribution is pending publisher signing. A 0.1.0 installation needs one manual upgrade to get the updater.
+
+## Update SOPs
+
+Open **Manage → Check for app updates** to see the version, channel and automatic download setting. Mac, Windows and Linux AppImage editions check GitHub at launch and daily while open. A small **Restart to update** button appears after verification. Check the release notes, choose **Later** to keep writing, or let SOPs save your private edits and reopen the same document. The updater sends no notes, setup paths or computer names to GitHub. It never publishes drafts or changes files managed by an agent.
+
+A preview build starts on Preview. Choose Stable to wait for the next newer stable release. Switch off automatic downloads for manual checks only. Both channels start empty. Before the first release, a successful check reports that you’re up to date. You can keep editing offline. Development builds and disposable profiles skip checks. Linux DEB and RPM editions use the package manager.
+
+On a Mac, install in Applications. If you launch the downloaded copy again, SOPs offers to open the installed one, install the new copy or show where another app is blocking the install. Quit versions from before the updater before opening the new copy.
+
+## Try the example
+
+1. Copy [the starter folder](../examples/starter) somewhere you can edit. Open SOPs and choose **Open an existing setup folder**. If you already started, go to **Manage → Setup folder…** first.
+2. Choose the copy. Check that **Use these computer-specific instructions** shows **laptop** and choose **Open setup**. Leave every app disconnected.
+3. **Instructions** opens the whole shared document. In the preview, choose **Codex** on this computer and **Preview the full result**. The Safari preference comes from [the laptop’s Codex addition](../examples/starter/hosts/laptop/codex.md). Switch to **Claude Code**. The laptop instructions remain and the Safari preference disappears.
+4. Search for **Safari** with ⌘K or Ctrl+K. Open the match, change the browser and return to the shared document. The shared text stays the same. Open **Review changes** to see exactly which source would change. Close the review to keep the draft private.
+5. Open **Skills** and read **meeting-recap** and its `outline.md`. A skill stays in its own folder. Its contents never become part of the shared document.
+
+Use Command on macOS or Ctrl elsewhere with **F** to find in a document, **K** to search all sources, **J** to add a quick note, **S** to save privately, **1** for Instructions and **2** for Skills.
+
+## Use an existing agents-config folder
+
+Choose **Manage → Setup folder… → Open an existing setup folder**. On first launch, choose **Open an existing setup folder** directly. Select the folder that contains `shared/core.md`. If you use the `agents` command, `agents repo` prints its location. Choose the entry for this computer and select **Open setup**.
+
+SOPs uses the files in that folder directly. **Instructions** opens the same document as `agents edit`. Opening the folder leaves the source files alone. Each setup keeps its own drafts, backups and computer connections. Switching setups leaves your previous drafts where they were.
+
+To keep using `agents sync` for distribution, leave **Connected apps** and SOPs’ Git connection off. Edit in SOPs, then choose **Review changes → Apply locally**. Check that the review lists only the source files you intend to change. Existing skill links point directly at the source, so an applied skill edit can be visible immediately.
+
+Run `agents sync` separately when you’re ready to distribute the change. Check the whole checkout first because that command can commit unrelated changes. SOPs never runs the folder’s setup scripts. If a file changes outside SOPs while you have a draft, compare the two versions before applying.
+
+### How the pieces fit together
+
+The [Tauri desktop app](../src-tauri/src/commands.rs) and [sopsctl](../crates/cli/src/main.rs) both call [one Rust library](../crates/core/src/lib.rs). The React editor sends requests directly to Rust. Local editing needs no server or account.
+
+The setup folder holds Markdown sources. The [local profile](../crates/core/src/profile.rs) holds private state outside that folder. The [renderer](../crates/core/src/documents.rs) combines sources for a selected app and computer. [Review](../crates/core/src/review.rs) checks for changes since the preview before writing approved files. Optional [Git publishing](#optional-private-git-repository) and [nearby sharing](#add-a-computer) each require a separate decision.
+
+## How edits reach an app
+
+SOPs saves drafts automatically on this computer. Open **Manage → Private edits** to compare or discard them. When moving a selection between sources, Undo restores both drafts while the move is still the latest edit to those files.
+
+A preview combines shared instructions, app additions, computer additions and finally the app’s additions for that computer. Changing the preview never changes where you type. Open a passage’s source to edit it. A narrower instruction leaves the wider one in place. Warnings can catch repeated rules, competing tool choices and some opposite instructions. Read both passages before deciding what to change.
+
+- **Manage → Connected apps** starts with all apps off in a new setup. Check each destination before connecting it. The built-in choices are Claude Code, Codex, Pi, OpenCode, Antigravity and Hermes. **Add another app** works for apps that read a Markdown file at a known location. For other apps, use **Export a copy**.
+- **Review changes → Apply locally** writes the reviewed sources and selected outputs. Unselected apps retain their files. If someone edited an output, compare the changes and bring individual lines into a draft. Recheck the destination before applying. **Manage → History and recovery** lets you review a restore.
+- **Skills** supports editing, importing a folder and choosing which apps receive copies. Review the files before enabling a skill. The preview manages text files and leaves modified local copies in place when unlinking. Renaming a previously applied skill can leave separate removal and creation drafts. Check both entries when discarding the rename.
+
+Compatible [agents-config](https://github.com/OverseedAI/agents-config) setups retain their [source order](specs/desktop.md#where-a-rule-lives). A recognized `shared/coding-memory/instructions.md` policy adds a separate layer for coding apps. In that mode OpenCode gets only the policy and Hermes skips it. **Manage → Memory and settings** shows supported diagnostics. It does not edit memory settings or display saved memories. Some older setups open read-only and can export a new setup containing the shared document.
+
+## Add a computer
+
+Keep both apps open on the same local network. Pairing needs local discovery and the operating system’s credential store.
+
+1. On the first computer, apply the shared instructions locally. Choose **Manage → Computers → Add a computer**. The six-digit code expires in ten minutes.
+2. On the second computer, choose **Join another computer**. Check its name, enter the code and choose **Ask to join**.
+3. On the first computer, check the requester’s name and read the proposed files. The applied shared document is included. Choose any app additions and individual skill notes to share. Skills can include `SKILL.md` and selected Markdown or plain-text companions. Private drafts, host files and scripts are excluded.
+4. On the second computer, inspect the incoming changes. Choose which local apps to update. Leave an app unchecked to keep its existing instructions.
+
+For subsequent changes, apply locally on the first computer and open the recipient under **Manage → Computers → Review and publish**. The receiving app checks while active. Use **Check for updates** to request a check immediately. Review and apply there. The sender shows **Verified** only after the receiver reports matching files.
+
+**Disconnect** removes the local connection immediately. A receiver also tries to notify the publisher in the background. If either app closes or goes offline, the other computer may still show its record. Remove the record on the publisher to revoke access there. Each computer keeps files already applied.
+
+### Optional private Git repository
+
+For an existing checkout you trust, open **Manage → Computers → Private repository**. Confirm its Git configuration and remote before connecting. **Update from remote** and **Review and publish** have separate reviews. Git review contacts the remote and can refresh tracking information, even in a dry run. Publishing applies the reviewed changes locally and pushes the reviewed sources. A failed push can be retried using the saved commit. A push gives no evidence that another computer applied the change.
+
+The preview runs Git without interactive prompts, hooks or configured credential helpers. Use a remote that works with those restrictions. A repository that relies on an interactive login may still work for local editing.
+
+## Verification
+
+### 0.2.0-preview.1
+
+These are local builds. The updater was exercised with a temporary signing key and disposable profiles. The private installers contain the project's public update key.
+
+| Platform | Installer size | Checks completed |
+| --- | --- | --- |
+| macOS | Universal DMG 10.01 MiB | Mounted the image, checked the ad hoc signature and verified Intel and Apple silicon slices. On Apple silicon, two test builds completed an in-app update and restart. SOPs reopened the same Codex addition with the latest draft saved and unapplied. |
+| Windows x64 | Per-user NSIS installer 3.77 MiB | Extracted and checked the packaged executable. Installation and restart on Windows still need a device check. |
+| Linux x64 | AppImage 97.14 MiB, DEB 4.35 MiB, RPM 6.15 MiB | Checked the packages and launched the extracted AppImage on a virtual display in a container. |
+| Linux ARM64 | AppImage 92.81 MiB, DEB 3.90 MiB, RPM 5.92 MiB | Checked the packages and the AppImage header. |
+
+The native updater selected the right package for all five OS and processor combinations. Tests rejected a modified package, an incorrect signing key and a mismatched version. Both live channels returned no update. A separate Git rehearsal checked release ordering and kept both channels unchanged on a failed upload check.
+
+In WebKit, the green markers showed a comparison on hover and keyboard focus. Checks covered pinning, dismissal, changed words, deletion-only edits and the focus outline on the editor.
+
+Company signing, notarization, a Windows runtime check and a public end-to-end update remain open. Use the [maintainer guide](maintainers.md) for the release procedure.
+
+### Earlier 0.1.0 preview
+
+The following results cover the [preview application source](https://github.com/OverseedAI/SOPs/commit/59a41a242d61cf75bb1d77ac81cb21962c2d94a3). Package sizes exclude the optional CLI and any system webview installation.
+
+| Platform | Preview package | Checks completed |
+| --- | --- | --- |
+| macOS | Universal DMG 7.57 MiB | Verified the disk image, both processor types and the ad hoc signature. Exercised the native app on Apple silicon. The universal app occupied about 19.6 MiB and the Apple silicon app about 9.8 MiB. |
+| Linux x64 | DEB 4.57 MiB, RPM 4.58 MiB | Checked both package payloads, architecture and CLI. |
+| Linux ARM64 | DEB 4.41 MiB, RPM 4.42 MiB | Checked both payloads and CLI. Installed the DEB, validated the launcher and started the GUI on a virtual display in a container. The accessibility bus was unavailable there. |
+| Windows x64 | Per-user NSIS installer 2.94 MiB | Cross-built, extracted and checked the packaged executable against the release binary. No Windows runtime test yet. |
+
+- **Automated checks** passed for TypeScript, formatting, Clippy and the frontend build. The 12 fast Rust tests took about one second with a warm build. Six cover local workflows and six cover the in-memory transport.
+- **Mac desktop** checks covered keyboard navigation, 200% zoom, reopening after quit, switching setups, search, moving and undoing a passage, conflict warnings, skill edits, review and recovery. A generated instruction file matched the CLI preview byte for byte.
+- **Nearby** checks on one Mac covered approval, stale reviews, retained personal files, cancelled requests, verification after drift and disconnect. Two early low-level handshake failures did not recur in the full workflow. Two Linux containers completed pairing twice using separate session keyrings. Both processes restarted, reconnected with the saved identities, reviewed an update and disconnected while still running.
+- **Private Git** checks used disposable local repositories. They covered publishing, retrying a rejected push, updating another checkout, keeping unrelated drafts and stopping on overlapping edits.
+
+On one M3 Max Mac running macOS 27.2.1 with WebKit 22625.2.8.11.9, two idle samples of release-mode development builds measured **366–368 MiB** after a minute idle. Both used a short document in a 1280 × 820 window at 2× scale. The larger sample included about 250 MiB in the WebKit graphics process, 81 MiB in web content, 33 MiB in SOPs and 5 MiB in networking. This is a starting measurement on one display configuration. Startup, long-document use and Windows and Linux memory still need measurement.
+
+Before a public release, complete the [manual release checks](specs/desktop.md#release-checks), especially physical cross-platform pairing, macOS Keychain and Windows credential storage, accessibility with assistive technology and clean installation, update and uninstall. Nearby sharing has had no independent security review. An offline Windows installer remains open.
+
+## Build the packages
+
+Start with the [development prerequisites and checks](../README.md#build-locally). The preview was built with Node.js 24, pnpm 10.33.0 and Rust 1.97. The app needs no database. `pnpm build` builds only the frontend.
+
+To isolate local editing during development, set `SOPS_PROFILE` to a new absolute directory in both clients. Use only sample data and disposable destinations. The isolated profile keeps pairing away from real device credentials.
+
+On macOS, build the universal app and disk image with both Rust targets installed.
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+pnpm desktop --ci --target universal-apple-darwin --bundles app,dmg -- --locked
+```
+
+On a native Windows development machine use `pnpm desktop --ci --bundles nsis -- --locked`. On native Linux use `pnpm desktop --ci --bundles deb,rpm,appimage -- --locked`. For a preview, run `bash packaging/deb.sh /path/to/package.deb` to make Debian rank the preview below its stable release. The Docker recipe includes that step. Look under the Cargo target directory for `release/bundle` inside the selected target.
+
+The Docker recipes build a portable AppImage and DEB and RPM packages for the Linux container architecture and cross-build the Windows x64 installer. Each also builds a separate CLI.
+
+```sh
+docker compose run --rm --build linux
+docker compose run --rm --build windows
+```
+
+Outputs are in `target/linux/packages` and `target/windows/packages`. Set `SOPS_BUILD_DIR` to a separate absolute directory per platform to relocate the build. The containers default to root inside Docker. Set `SOPS_BUILD_USER` to your numeric user and group, for example `"$(id -u):$(id -g)"`, when mounting an existing writable directory on Linux.
+
+## Optional CLI
+
+Run `pnpm cli` to build `target/release/sopsctl` or `sopsctl.exe` for the current computer. Run it directly or put it in your personal tools directory. It shares the desktop app’s current setup, drafts and recovery records. It leaves existing `sops` and `agents` commands alone.
+
+For a setup with Codex enabled, try these commands in an interactive terminal.
+
+```sh
+sopsctl status --json
+sopsctl edit --shared
+sopsctl preview --agent codex --here --sources --show-text
+sopsctl apply --agent codex --here --dry-run --json
+```
+
+JSON omits instruction text unless you explicitly add `--show-text`. Treat paths, names and any displayed text as private. After reviewing the plan, repeat the same target with its returned `reviewId`.
+
+```sh
+sopsctl apply --agent codex --here --confirm "$review_id"
+```
+
+For scripted edits, read `version` from `sopsctl edit --shared --dry-run --json` and pass it to `sopsctl edit --shared --stdin --confirm "$version" < draft.md`. Changed inputs invalidate earlier confirmations. See [more commands](specs/platform.md#optional-cli) or use `sopsctl --help`.

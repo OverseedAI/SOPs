@@ -1,0 +1,245 @@
+import { invoke } from '@tauri-apps/api/core'
+
+export const shared = 'shared/core.md'
+export const policy = 'shared/coding-memory/instructions.md'
+
+export type Agent = {
+  id: string
+  name: string
+  output: string
+  skills: string | null
+  enabled: boolean
+  createDirs: boolean
+  builtin: boolean
+}
+
+export type AppStatus = Agent & {
+  installed: boolean
+  exists: boolean
+  managed: boolean
+  verified: boolean
+  at: number | null
+  revision: string | null
+  problem: string | null
+}
+
+export type Setup = {
+  name: string
+  host: string
+  root: string
+  hosts: string[]
+  external: boolean
+  agents: AppStatus[]
+  readOnly: string | null
+  git: boolean
+  hasRepo: boolean
+  policy: boolean
+  drafts: string[]
+  linkDrafts: string[]
+  lastMove: {id:string, from:string, to:string} | null
+  pending: string[]
+  pendingPush: string | null
+  published: string | null
+  lastRevision: string | null
+}
+
+export type Computer = {
+  id: string
+  name: string
+  status: string
+  sending: boolean
+  files: string[]
+  expected: string
+  verified: string | null
+  checked: number | null
+  lastContact: number
+  incoming: boolean
+}
+
+export type Summary = {
+  platform: string
+  system: string
+  suggestion: string
+  setup: Setup | null
+  computers: Computer[]
+}
+
+export type Inspection = {
+  returning: boolean
+  setup: Pick<Setup, 'host' | 'root' | 'name' | 'readOnly' | 'external'> & { agents: Record<string, Agent> }
+  hosts: string[]
+  existing: string[]
+  shared: string
+  fingerprint: string
+}
+
+export type Source = {
+  id: string
+  text: string
+  base: string | null
+  disk: string | null
+  version: string
+  draft: boolean
+  conflict: boolean
+  deleted: boolean
+}
+
+export type Edit = { id: string, version: string, text: string | null, resolve?: boolean }
+export type Section = { source: string, text: string }
+export type RuleHint = { repeated:boolean, first:Hit, second:Hit }
+export type Preview = { sections: Section[], text: string, hints: RuleHint[] }
+export type Hit = { id: string, text: string, line: number }
+export type Action = 'apply' | 'restore' | 'publish' | 'update'
+export type Options = { action: Action, targets: string[], overwrite: string[], receipt?: string }
+export type Change = {
+  kind: 'source' | 'output' | 'skill'
+  id: string
+  path: string
+  before: string | null
+  after: string | null
+  previous: string | null
+  needsApproval: boolean
+}
+export type LinkChange = { skill: string, before: string[], after: string[] }
+
+export type Review = {
+  token: string
+  options: Options
+  changes: Change[]
+  links: LinkChange[]
+  hints: Record<string, RuleHint[]>
+  retained: string[]
+  blocked: string[]
+  publication: Change[]
+  branch: { head: string, upstream: string, branch: string } | null
+  outputs: Record<string, string>
+  revision: string
+}
+export type Receipt = {
+  id: string
+  at: number
+  action: Action
+  revision: string
+  paths: string[]
+  links: LinkChange[]
+  result: string
+  commit: string | null
+  complete: boolean
+  pushed: boolean
+}
+export type Skill = {
+  id: string
+  name: string
+  description: string
+  path: string
+  files: string[]
+  apps: string[]
+  edited: boolean
+  renameOrigin: string | null
+  removed: boolean
+  copies: { location: string, path: string, status: string }[]
+  shared: boolean
+}
+export type Activity = {
+  code: string | null
+  seconds: number
+  requestId: string | null
+  requester: string | null
+  error: string | null
+  computers: Computer[]
+}
+export type Edition = { name: string, revision: string, files: Record<string, string> }
+export type Incoming = {
+  review: { name: string, files: Record<string, string>, apps: AppStatus[], plan: Review, conflicts: string[], drafts: Record<string, string | null> }
+  receipt: Receipt | null
+}
+export type Snapshot = { at: number, name: string, apps: Record<string, Record<string, string>> }
+export type Diagnostics = {
+  current: Snapshot
+  snapshots: Snapshot[]
+  encryption: boolean
+  hasKeyFile: boolean
+  hasSops: boolean
+  hasCli: boolean
+  hasGit: boolean
+  data: string
+  version: string
+}
+
+type Id = { id: string }
+type Commands = {
+  summary: [void, Summary]
+  pick: [{ kind: 'file' | 'folder' | 'destination' }, string | null]
+  inspect: [{ root?: string, name: string, host?: string }, Inspection]
+  start: [{ name: string, host?: string, root?: string, confirmation?: string, switchFrom?: string }, Summary]
+  document: [Id, Source]
+  save: [{ edits: Edit[] }, Source[]]
+  movePassage: [{ from:string, version:string, to:string, start:number, passage:string }, void]
+  undoMove: [Id, void]
+  discard: [Id & { version: string }, void]
+  search: [{ query: string, filter: { agent?: string, host?: string, scope: string } }, Hit[]]
+  preview: [{ agent: string, host: string }, Preview]
+  review: [{ options: Options }, Review]
+  apply: [{ options: Options, token: string }, Receipt]
+  history: [void, Receipt[]]
+  backup: [Id, Change[]]
+  setAgent: [{ agent: Agent }, void]
+  removeAgent: [Id, void]
+  setGit: [{ enabled: boolean }, void]
+  retry: [{ commit: string }, void]
+  skills: [void, Skill[]]
+  compareSkill: [Id & { path:string, file:string }, { files:string[], local:string|null, shared:string|null }]
+  linkSkill: [Id & { apps: string[] }, void]
+  createSkill: [{ name: string, description: string, folder?: string }, string]
+  changeSkill: [Id & { rename?: string }, void]
+  undoSkill: [Id, void]
+  diagnostics: [{ capture: boolean }, Diagnostics]
+  export: [{ text: string }, string | null]
+  exportTemplate: [void, string | null]
+  nearby: [void, Activity]
+  invite: [void, Activity]
+  cancel: [void, void]
+  join: [{ code: string, name: string }, string]
+  shareChoices: [void, string[]]
+  offer: [{ selected: string[] }, Edition]
+  approve: [{ requestId: string, selected: string[], revision: string }, void]
+  incoming: [Id & { targets: string[], overwrite: string[], token?: string }, Incoming]
+  refresh: [Id, void]
+  nextEdition: [Id, Edition]
+  publish: [Id & { revision: string }, void]
+  disconnect: [Id, void]
+}
+
+const pendingChanges = new Set<Promise<unknown>>()
+const writes = new Set<keyof Commands>([
+  'start', 'save', 'movePassage', 'undoMove', 'discard', 'apply', 'setAgent', 'removeAgent', 'setGit', 'retry',
+  'linkSkill', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
+])
+
+export async function finishChanges() {
+  while (pendingChanges.size) await Promise.all([...pendingChanges])
+}
+
+export function call<K extends keyof Commands>(
+  op: K, ...args: Commands[K][0] extends void ? [] : [Commands[K][0]]
+): Promise<Commands[K][1]> {
+  const request = invoke<Commands[K][1]>('run', { request: { op, ...args[0] } })
+  if (!writes.has(op)) return request
+  pendingChanges.add(request)
+  return request.finally(() => pendingChanges.delete(request))
+}
+
+export function toggle(items: string[], item: string) {
+  return items.includes(item) ? items.filter(v => v !== item) : [...items, item]
+}
+
+export function date(unix: number | null) {
+  return unix ? new Date(unix * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'No check yet'
+}
+
+export function problem(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export const skillFile = (id: string) => 'shared/skills/' + id + '/SKILL.md'
+export const skillOf = (id: string) => id.startsWith('shared/skills/') ? id.split('/')[2] : null

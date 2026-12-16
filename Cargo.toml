@@ -1,0 +1,34 @@
+[workspace]
+members = ["crates/core", "crates/cli", "crates/nearby", "src-tauri"]
+default-members = ["crates/core", "crates/cli", "crates/nearby"]
+resolver = "2"
+
+[workspace.package]
+version = "0.2.0-preview.1"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/OverseedAI/SOPs"
+rust-version = "1.90"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+anyhow = "1"
+tempfile = "3"
+dirs = "6"
+uuid = { version = "1", features = ["v4"] }
+sops-core = { path = "crates/core" }
+sops-nearby = { path = "crates/nearby" }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+codegen-units = 4
+
+[profile.release.build-override]
+strip = "none"

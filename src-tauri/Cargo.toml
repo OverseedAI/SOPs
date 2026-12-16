@@ -1,0 +1,34 @@
+[package]
+name = "sops-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Write and manage instructions for your AI agents"
+authors = ["Overseed AI"]
+default-run = "SOPs"
+
+[[bin]]
+name = "SOPs"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+sops-core.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "=2.5.5"
+tauri-plugin-updater = "=2.14.1"
+semver = "1"
+tempfile.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"
+rustix = { version = "1", features = ["fs"] }
+
+[features]
+disposable-test = ["sops-core/disposable-test"]

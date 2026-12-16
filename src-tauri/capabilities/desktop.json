@@ -1,0 +1,14 @@
+{
+  "identifier": "desktop",
+  "description": "Allow only the local editor window to use native window controls.",
+  "windows": ["main"],
+  "permissions": [
+    "core:webview:allow-set-webview-zoom",
+    "core:window:allow-start-dragging",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-destroy",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}
