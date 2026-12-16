@@ -12,6 +12,10 @@ Start typing in the shared file. In this example, “Run tests before pushing”
 
 Hover over a green line beside the text to compare the original with your draft. Click to keep the comparison open. With the keyboard, use Tab to reach a change, Down Arrow to read longer changes and Escape to close. The same controls work in Skills.
 
+### App updates
+
+Use **Manage → Check for app updates** for the version, release channel and download preference. Once an update is ready, a small action beside **Manage** opens the release notes. **Later** leaves the editor open. **Restart to update** saves private edits before relaunch. A download or verification failure stays in this panel.
+
 ## Skills
 
 A pull request review is a repeatable task. Put the steps in a skill and choose which agents can use it. Its full text stays out of the shared instructions.

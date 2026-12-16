@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "SOPs",
   "mainBinaryName": "SOPs",
-  "version": "0.1.0",
+  "version": "0.2.0-preview.1",
   "identifier": "ai.overseed.sops",
   "build": {
     "beforeDevCommand": "pnpm web",
@@ -27,9 +27,16 @@
       "csp": "default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENDNEY5MDdBRThDNUMxRUQKUldUdHdjWG9lcEJQekM0UXZOSlhnSlpLdll4b3V6Q0lFZmFaMUNiSFNzZ0ZFZHlWZDF1VE1WSmQK",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "passive" }
+    }
+  },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg", "nsis", "deb", "rpm"],
+    "targets": ["app", "dmg", "nsis", "appimage", "deb", "rpm"],
     "category": "Productivity",
     "publisher": "Overseed AI",
     "license": "MIT",

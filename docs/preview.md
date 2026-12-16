@@ -1,8 +1,16 @@
-# SOPs 0.1.0 developer preview
+# SOPs developer preview
 
 [Project overview](../README.md) · [Designs](design/README.md) · [Verification](#verification) · [Build the packages](#build-the-packages) · [Optional CLI](#optional-cli)
 
-Use a copy of the sample folder and fictional instructions for this preview. The builds have no publisher signature. There is no public installer release or automatic updater yet.
+Use a copy of the sample folder and fictional instructions for this preview. The local builds have no publisher signature. Public distribution is pending publisher signing. A 0.1.0 installation needs one manual upgrade to get the updater.
+
+## Update SOPs
+
+Open **Manage → Check for app updates** to see the version, channel and automatic download setting. Mac, Windows and Linux AppImage editions check GitHub at launch and daily while open. A small **Restart to update** button appears after verification. Check the release notes, choose **Later** to keep writing, or let SOPs save your private edits and reopen the same document. The updater sends no notes, setup paths or computer names to GitHub. It never publishes drafts or changes files managed by an agent.
+
+A preview build starts on Preview. Choose Stable to wait for the next newer stable release. Switch off automatic downloads for manual checks only. A missing feed before the first public release leaves editing available. Development builds and disposable profiles skip checks. Linux DEB and RPM editions use the package manager.
+
+On a Mac, install in Applications. If you launch the downloaded copy again, SOPs offers to open the installed one, install the new copy or show where another app is blocking the install. Quit versions from before the updater before opening the new copy.
 
 ## Try the example
 

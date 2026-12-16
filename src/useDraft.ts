@@ -11,6 +11,7 @@ export function useDraft(onSave: (doc: Source) => void, report: (message: string
   const savingNow = useRef<Promise<void> | null>(null)
   const saveTimer = useRef<number | null>(null)
   const requestId = useRef(0)
+  const leaving = useRef(false)
 
   const present = useCallback((next: Draft) => {
     active.current = next
@@ -87,6 +88,20 @@ export function useDraft(onSave: (doc: Source) => void, report: (message: string
     }
   }, [present,onSave])
 
+  const leave = useCallback(async (action: () => Promise<void>) => {
+    if (leaving.current) return
+    leaving.current = true
+    try {
+      await save()
+      await finishChanges()
+      await save()
+      await action()
+    } catch (err) {
+      leaving.current = false
+      throw err
+    }
+  }, [save])
+
   useEffect(() => {
     const check = () => { refresh().catch(err => report(problem(err))) }
     const blur = () => { save().catch(err => report(problem(err))) }
@@ -94,20 +109,9 @@ export function useDraft(onSave: (doc: Source) => void, report: (message: string
       if (document.hasFocus() && !document.querySelector('dialog[open]') && !active.current?.dirty) check()
     }, 5000)
     const windowHandle = getCurrentWindow()
-    let closing = false
-    const unlisten = windowHandle.onCloseRequested(async event => {
+    const unlisten = windowHandle.onCloseRequested(event => {
       event.preventDefault()
-      if (closing) return
-      closing = true
-      try {
-        await save()
-        await finishChanges()
-        await save()
-        await windowHandle.destroy()
-      } catch (err) {
-        closing = false
-        report(problem(err))
-      }
+      void leave(() => windowHandle.destroy()).catch(err => report(problem(err)))
     })
     window.addEventListener('focus', check)
     window.addEventListener('blur', blur)
@@ -118,7 +122,7 @@ export function useDraft(onSave: (doc: Source) => void, report: (message: string
       window.removeEventListener('blur', blur)
       window.clearInterval(interval)
     }
-  }, [refresh,save,report])
+  }, [refresh,save,report,leave])
 
-  return {doc, change, load, save, saving, replace, refresh}
+  return {doc, change, load, save, saving, replace, refresh, leave}
 }

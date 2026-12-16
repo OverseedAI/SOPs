@@ -5,6 +5,7 @@ import { Alert, Mark, Menu } from './components/Controls'
 import { DeskContext, useDesk, type Desk, type Flow, type Page, type Panel } from './desk'
 import type { EditorHandle } from './editor/MarkdownEditor'
 import { useDraft } from './useDraft'
+import { AppUpdates, takePosition, UpdateButton, useAppUpdates } from './AppUpdates'
 import { SetupFlow } from './SetupFlow'
 
 const Instructions = lazy(() => import('./Instructions').then(module => ({default:module.Instructions})))
@@ -14,10 +15,11 @@ const Panels = lazy(() => import('./Panels').then(module => ({default:module.Pan
 
 export function App() {
   const [generation, setGeneration] = useState(0)
-  return <Workspace key={generation} reopen={() => setGeneration(value => value + 1)}/>
+  const updates = useAppUpdates()
+  return <Workspace updates={updates} key={generation} reopen={() => setGeneration(value => value + 1)}/>
 }
 
-function Workspace({reopen}: {reopen: () => void}) {
+function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<typeof useAppUpdates>}) {
   const [info, update] = useState<Summary>()
   const [flow,setFlow] = useState<Flow>()
   const [error,report] = useState('')
@@ -59,6 +61,7 @@ function Workspace({reopen}: {reopen: () => void}) {
   const [host,setHost] = useState('')
   const editor = useRef<EditorHandle>(null)
   const focusRequest = useRef<{id:string, line?:number} | null>(null)
+  const opening = useRef(false)
   const lastInstruction = useRef(shared)
   const lastSkill = useRef<string | null>(null)
   const setup = info?.setup
@@ -100,11 +103,27 @@ function Workspace({reopen}: {reopen: () => void}) {
     if (!setup) return
     if (!setup.agents.some(a => a.id === agent)) setAgent(setup.agents[0]?.id ?? '')
     if (!setup.hosts.includes(host)) setHost(setup.host)
-    if (!draft.doc) task(() => source(shared))
+    if (draft.doc || opening.current) return
+    opening.current = true
+    task(async () => {
+      try {
+        const position = takePosition(setup)
+        if (!position) return await source(shared)
+        if (setup.agents.some(a => a.id === position.agent)) setAgent(position.agent)
+        if (setup.hosts.includes(position.host)) setHost(position.host)
+        try {
+          await source(position.id)
+          if (position.page === 'skills' || position.page === 'preview') setPage(position.page)
+        } catch {
+          await source(shared)
+          notify('Your previous document couldn’t be reopened. Showing shared instructions.')
+        }
+      } finally { opening.current = false }
+    })
   }, [setup,agent,host,source,draft.doc,task])
 
   useEffect(() => {
-    if (!setup || flow || panel) return
+    if (!setup || flow || panel || updates.open) return
     const key = (e:KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return
       switch (e.key.toLowerCase()) {
@@ -133,7 +152,7 @@ function Workspace({reopen}: {reopen: () => void}) {
     }
     window.addEventListener('keydown',key)
     return () => window.removeEventListener('keydown',key)
-  },[setup,flow,panel,task,draft.save,pageTo])
+  },[setup,flow,panel,task,draft.save,pageTo,updates.open])
 
   const receivers = info?.computers.filter(c => !c.sending).map(c => c.id).join(',') ?? ''
   useEffect(() => {
@@ -163,11 +182,17 @@ function Workspace({reopen}: {reopen: () => void}) {
       <button aria-label="Dismiss message" onClick={() => notify('')}><X size={16}/></button></div>}
   </>
   const os = 'shell ' + info.system
+  const updatePanel = <AppUpdates updates={updates} install={() => {
+    const position = setup && draft.doc ? {root:setup.root, id:draft.doc.id, page, agent, host} : undefined
+    void updates.install(draft.leave, position)
+  }}/>
   if (!setup || flow) return <div className={os}>
     <div className="bar" data-tauri-drag-region="">
       <Brand />
       {setup && <span className="muted end">{setup.name}</span>}
+      {!setup && (!flow || flow.type === 'welcome') && <div className="end"><UpdateButton updates={updates} welcome/></div>}
     </div>
+    {updatePanel}
     <SetupFlow {...actions} current={flow ?? {type:'welcome'}} />
     {messages}
   </div>
@@ -180,7 +205,8 @@ function Workspace({reopen}: {reopen: () => void}) {
   }
   return <DeskContext.Provider value={context}>
     <div className={os}>
-      <Toolbar />
+      <Toolbar updates={updates}/>
+      {updatePanel}
       {setup.readOnly && <div className="global-alert"><Alert>{setup.readOnly} You can inspect and export your work.</Alert></div>}
       {draft.doc?.external || draft.doc?.conflict ? <div className="global-alert warning">
         This file changed in another editor. Your version is still here.
@@ -198,7 +224,7 @@ function Brand() {
   return <div className="brand" data-tauri-drag-region=""><Mark/><strong>SOPs</strong></div>
 }
 
-function Toolbar() {
+function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
   const {page,pageTo,show,setup,info,draft,task,review,flow} = useDesk()
   const shortcut = info.system === 'macos' ? '⌘' : 'Ctrl+'
   const active = info.computers.filter(c => c.incoming).length
@@ -211,7 +237,8 @@ function Toolbar() {
       <button aria-current={page !== 'skills' ? 'page' : undefined} onClick={() => pageTo('instructions')}>Instructions</button>
       <button aria-current={page === 'skills' ? 'page' : undefined} onClick={() => pageTo('skills')}>Skills</button>
     </nav>
-    <div className="end">
+    <div className="end update-controls">
+      <UpdateButton updates={updates}/>
       <Menu label={<>{active > 0 && <span className="badge">{active}</span>}Manage <ChevronDown size={14}/></>} chevron={false}>
         <button onClick={() => show({type:'search'})}>Search all files <kbd>{shortcut}K</kbd></button>
         <button onClick={() => panel({type:'capture'})}>Quick note <kbd>{shortcut}J</kbd></button>
@@ -225,6 +252,11 @@ function Toolbar() {
         <hr/>
         <button onClick={() => review()}>Review changes</button>
         {setup.git && <button onClick={() => review('publish')}>Publish to Git</button>}
+        <hr/>
+        <button onClick={updates.show}>
+          {updates.ready || updates.app?.installation !== 'automatic' ? 'App updates' : 'Check for app updates…'}
+          <small>{updates.app?.version}</small>
+        </button>
       </Menu>
     </div>
   </header>

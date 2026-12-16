@@ -1,11 +1,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod applications;
 mod commands;
+mod updates;
 
 use commands::{Desktop, Operation};
 use serde_json::Value;
 use sops_core::profile::Profile;
-use tauri::State;
+use tauri::{Manager, State};
+use updates::{app_version, install_update, prepare_update, Updates};
 
 #[tauri::command]
 async fn run(
@@ -43,12 +47,23 @@ fn mac_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wr
 
 fn main() {
     let profile = Profile::discover().expect("No local data folder available");
+    let disposable = profile.disposable;
     let desktop = Desktop::new(profile);
     let startup = desktop.clone();
     let builder = tauri::Builder::default();
+    let builder = if disposable || cfg!(debug_assertions) {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+    };
     #[cfg(target_os = "macos")]
     let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
-        use tauri::Manager;
         if event.id() == "save-and-quit" {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.close();
@@ -57,6 +72,8 @@ fn main() {
     });
     builder
         .manage(desktop)
+        .manage(Updates::new(disposable))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .setup(move |_| {
             tauri::async_runtime::spawn_blocking(move || {
@@ -64,7 +81,14 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![run])
+        .invoke_handler(tauri::generate_handler![
+            run,
+            app_version,
+            prepare_update,
+            install_update,
+            #[cfg(target_os = "macos")]
+            applications::install_in_applications
+        ])
         .run(tauri::generate_context!())
         .expect("Could not start SOPs");
 }

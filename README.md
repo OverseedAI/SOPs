@@ -4,7 +4,7 @@
 
 Write “Run tests before pushing” once. Give Codex a browser preference that applies only on your laptop. Preview the exact text Codex would receive and open the source of any passage.
 
-**0.1.0 developer preview** · [Try an example](docs/preview.md#try-the-example) · [Build locally](#build-locally) · [Read the verification notes](docs/preview.md#verification)
+**Developer preview** · [Try an example](docs/preview.md#try-the-example) · [Update SOPs](docs/preview.md#update-sops) · [Build locally](#build-locally) · [Read the verification notes](docs/preview.md#verification)
 
 The desktop app and optional CLI are available in source. There is no signed public release yet.
 

@@ -1,0 +1,16 @@
+.update-controls { display: flex; align-items: center; gap: .5rem; }
+.update-notice { color: var(--leaf); font-size: .8125rem; padding-inline: .75rem; min-height: 32px; }
+.update-status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; color: var(--leaf); }
+.update-status progress { width: 100%; height: .5rem; accent-color: var(--leaf); }
+.update-options summary { color: var(--leaf); }
+.update-options[open] > .stack { gap: .75rem; }
+.release-notes { padding: 1rem; background: var(--side); border-radius: 9px; }
+.release-notes p { margin-top: .4rem; white-space: pre-wrap; }
+@media (max-width: 852px) {
+  .update-notice span { display: none; }
+  .update-notice { padding-inline: .55rem; }
+  .update-controls { gap: .25rem; }
+}
+@media (max-width: 365px) {
+  .macos .bar:has(.tabs) .brand strong { display: none; }
+}
