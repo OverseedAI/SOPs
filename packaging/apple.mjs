@@ -45,7 +45,7 @@ function check() {
   try {
     execFileSync(xcrun, ['notarytool', 'history', '--keychain-profile', selected.profile, '--output-format', 'json'], {stdio:'ignore'})
   } catch {
-    throw Error('Couldn’t verify the company notarization profile. Check your connection or run pnpm signing:setup with the company Apple Account email.')
+    throw Error('Couldn’t verify the company notarization profile. Check your connection or run pnpm signing:setup with an Apple Account that can notarize for the company team.')
   }
   console.log('Verified', selected.name, 'and notarization profile', selected.profile)
   return selected
@@ -61,10 +61,15 @@ function staple(file) {
 }
 
 export function verifyApple(app, dmg) {
-  const {team} = identity()
-  const requirement = 'anchor apple generic and certificate leaf[subject.OU] = "' + team + '" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
-  run(codesign, ['--verify', '--strict', '--deep', '-R', requirement + ' and identifier "ai.overseed.sops"', app])
-  run(codesign, ['--verify', '--strict', '-R', requirement, dmg])
+  const {team, name} = identity()
+  const requirement = [
+    'anchor apple generic',
+    `certificate leaf[subject.OU] = "${team}"`,
+    `certificate leaf[subject.CN] = "${name}"`,
+    'certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
+  ].join(' and ')
+  run(codesign, ['--verify', '--strict', '--deep', '-R=' + requirement + ' and identifier "ai.overseed.sops"', app])
+  run(codesign, ['--verify', '--strict', '-R=' + requirement, dmg])
   for (const file of [app, dmg]) run(xcrun, ['stapler', 'validate', file])
   run('/usr/sbin/spctl', ['--assess', '--type', 'execute', app])
 }
@@ -113,14 +118,18 @@ function build(folder, local) {
 function main([task, arg, option]) {
   if (process.platform !== 'darwin') throw Error('Run Apple signing on the team’s Mac.')
   if (task === 'check') return check()
-  if (task === 'setup' && arg?.toLowerCase().endsWith('@overseed.ai')) {
+  if (task === 'setup') {
+    const account = arg?.trim()
+    if (!account || !/^[^@\s-][^@\s]*@[^@\s]+\.[^@\s]+$/.test(account)) {
+      throw Error('Enter the sign-in email for an Apple Account with access to the Overseed AI Inc. developer team.')
+    }
     if (option) importCertificate(resolve(option))
     const selected = identity()
-    run(xcrun, ['notarytool', 'store-credentials', selected.profile, '--apple-id', arg, '--team-id', selected.team])
+    run(xcrun, ['notarytool', 'store-credentials', selected.profile, '--apple-id', account, '--team-id', selected.team, '--validate'])
     return check()
   }
   if (task === 'build' && arg && (!option || option === '--local')) return build(arg, option === '--local')
-  throw Error('Use pnpm signing:check, pnpm signing:setup <work email> [certificate.cer] or pnpm release:mac <folder> [--local].')
+  throw Error('Use pnpm signing:check, pnpm signing:setup <Apple Account email> [certificate.cer] or pnpm release:mac <folder> [--local].')
 }
 
 if (import.meta.main) {

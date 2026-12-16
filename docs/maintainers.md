@@ -8,15 +8,17 @@ The official publisher is **Overseed AI Inc.** Keep all signing material outside
 
 Use the organization's Apple Developer team. The Account Holder creates a [Developer ID Application certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) with a [certificate signing request](https://developer.apple.com/help/account/certificates/create-a-certificate-signing-request/) from the signing Mac. Keep the matching key in its login Keychain.
 
-Use Xcode, both Apple Rust targets and the pinned pnpm toolchain. On the signing Mac run the setup command with the work Apple Account and downloaded certificate. If the identity is already installed, omit the certificate path.
+Use Xcode, both Apple Rust targets and the pinned pnpm toolchain. Set `APPLE_ACCOUNT_EMAIL` to the sign-in email of an Apple Account authorized to notarize for the organization. This can be an existing account after a [membership conversion](https://developer.apple.com/help/account/membership/updating-your-account-information/). Its email can differ from the company contact address. If the identity is already installed, omit the certificate path.
 
 ```sh
-pnpm signing:setup "$WORK_APPLE_ACCOUNT" "/path/to/developerID_application.cer"
+pnpm signing:setup "$APPLE_ACCOUNT_EMAIL" "/path/to/developerID_application.cer"
 pnpm signing:check
 pnpm release:mac "$OUTPUT"
 ```
 
-Apple’s notary tool prompts for an [app-specific password](https://support.apple.com/en-ca/102654). Enter it only at the secure prompt. The profile is named `OverseedAI-<team ID>`. The script discovers the team from a valid Developer ID Application identity for the company. It stops on a missing or ambiguous identity, checks the profile and ignores ambient Apple credentials during bundling.
+Apple’s notary tool prompts for an [app-specific password](https://support.apple.com/en-ca/102654) from the same Apple Account. Enter it only at the secure prompt. The script discovers the team from a valid company Developer ID Application identity and asks Apple to validate access before storing the `OverseedAI-<team ID>` profile. It stops on a missing or ambiguous identity and ignores ambient Apple credentials during bundling.
+
+After a membership conversion, confirm that Apple lists the organization and issue the company certificate before releasing. Verification checks both the team ID and the certificate’s exact publisher name on the app and disk image. An older individual certificate fails even if the team ID stayed the same.
 
 The command builds a universal app, submits it to Apple, attaches the notarization ticket, and packages it in a disk image with an Applications shortcut. It signs and notarizes the disk image too. Release files are under `$OUTPUT/macos`. Use an empty output location. For a local-only build run `pnpm release:mac "$OUTPUT" --local` to apply an ad hoc signature and skip Apple services.
 

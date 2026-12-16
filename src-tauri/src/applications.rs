@@ -97,9 +97,9 @@ fn assess(source: &Path, target: &Path, id: &str, current: &Version) -> Offer {
         && ours.len() == 10
         && ours.bytes().all(|b| b.is_ascii_alphanumeric())
         && Command::new("/usr/bin/codesign")
-            .args(["--verify", "--strict", "-R"])
+            .args(["--verify", "--strict"])
             .arg(format!(
-                r#"anchor apple generic and certificate leaf[subject.OU] = "{ours}""#
+                r#"-R=anchor apple generic and certificate leaf[subject.OU] = "{ours}""#
             ))
             .arg(target)
             .output()
