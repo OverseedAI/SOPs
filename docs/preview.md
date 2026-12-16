@@ -94,9 +94,9 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 pnpm desktop --ci --target universal-apple-darwin --bundles app,dmg -- --locked
 ```
 
-On a native Windows development machine use `pnpm desktop --ci --bundles nsis -- --locked`. On native Linux use `pnpm desktop --ci --bundles deb,rpm -- --locked`. Look under the Cargo target directory for `release/bundle` inside the selected target.
+On a native Windows development machine use `pnpm desktop --ci --bundles nsis -- --locked`. On native Linux use `pnpm desktop --ci --bundles deb,rpm,appimage -- --locked`. Look under the Cargo target directory for `release/bundle` inside the selected target.
 
-The Docker recipes build Linux packages for the container architecture and cross-build the Windows x64 installer. Each also builds a separate CLI.
+The Docker recipes build a portable AppImage and DEB and RPM packages for the Linux container architecture and cross-build the Windows x64 installer. Each also builds a separate CLI.
 
 ```sh
 docker compose run --rm --build linux

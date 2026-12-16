@@ -11,11 +11,15 @@ tar cf - Cargo.toml Cargo.lock crates src-tauri/{Cargo.toml,build.rs,capabilitie
 cd "$source_dir"
 pnpm install --frozen-lockfile --store-dir /build/pnpm-store
 touch .installer-build-started
-pnpm desktop --ci --bundles deb,rpm -- --locked
+pnpm desktop --ci --bundles deb,rpm,appimage --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
 cargo build --release --locked -p sopsctl
 mkdir -p "$packages_dir"
-for kind in deb rpm; do
-    mapfile -d '' packages < <(find "$release_dir/bundle/$kind" -maxdepth 1 -type f -name "*.$kind" -newer .installer-build-started -print0)
+for kind in deb rpm appimage; do
+    extension=$kind
+    if [[ $kind == appimage ]]; then
+        extension=AppImage
+    fi
+    mapfile -d '' packages < <(find "$release_dir/bundle/$kind" -maxdepth 1 -type f -name "*.$extension" -newer .installer-build-started -print0)
     if (( ${#packages[@]} != 1 )); then
         echo "Expected one new $kind package in $release_dir/bundle/$kind" >&2
         exit 1
