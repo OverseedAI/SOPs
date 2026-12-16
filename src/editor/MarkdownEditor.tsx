@@ -3,8 +3,6 @@ import {
   Annotation,
   Compartment,
   EditorState,
-  Facet,
-  StateField,
   Transaction,
   type ChangeSpec,
 } from "@codemirror/state";
@@ -22,7 +20,8 @@ import { markdown } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { closeSearchPanel, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { tags } from "@lezer/highlight";
-import { diffArrays, diffChars } from "diff";
+import { diffChars } from "diff";
+import { draftBase, draftMarkers } from "./draftMarkers";
 import { insertedBreaks, lineEndings, parseSource, sourceFormat, sourceSlice } from "./lineEndings";
 import "./editor.css";
 
@@ -60,45 +59,7 @@ export function clearEditorCache() {
 
 const settings = new Compartment();
 const externalValue = Annotation.define<boolean>();
-const draftBase = Facet.define<string, string | undefined>({ combine: (values) => values[0] });
-const draftLine = Decoration.line({ class: "sops-draft-line" });
 const listMarker = Decoration.mark({ class: "sops-list-marker" });
-
-function draftDecorations(state: EditorState): DecorationSet {
-  const base = state.facet(draftBase);
-  if (!base || base.length > 500_000 || state.doc.length > 500_000) return Decoration.none;
-  const current = state.doc.toJSON();
-  const changes = diffArrays(base.split(/\r\n?|\n/), current, { maxEditLength: 800 });
-  const changed = new Set<number>();
-  let line = 1;
-
-  if (!changes) return Decoration.none;
-  for (let index = 0; index < changes.length; index++) {
-    const part = changes[index];
-    if (part.removed) {
-      if (!changes[index + 1]?.added) changed.add(Math.min(line, current.length));
-      continue;
-    }
-    const end = line + part.value.length;
-    if (part.added) {
-      for (; line < end; line++) changed.add(line);
-    }
-    line = end;
-  }
-
-  return Decoration.set(Array.from(changed, (number) => draftLine.range(state.doc.line(number).from)), true);
-}
-
-const draftLines = StateField.define<DecorationSet>({
-  create: draftDecorations,
-  update(decorations, transaction) {
-    if (!transaction.docChanged && transaction.startState.facet(draftBase) === transaction.state.facet(draftBase)) {
-      return decorations;
-    }
-    return draftDecorations(transaction.state);
-  },
-  provide: (field) => EditorView.decorations.from(field),
-});
 
 const markdownStyle = syntaxHighlighting(HighlightStyle.define([
   { tag: tags.heading1, class: "sops-heading-one" },
@@ -224,7 +185,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, MarkdownEditorProps>(func
         markdown({ addKeymap: false }),
         markdownStyle,
         listLayout,
-        draftLines,
+        draftMarkers,
         lineEndings,
         search({ top: true }),
         history(),

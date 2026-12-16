@@ -71,6 +71,7 @@ The connected configuration determines the final result. The mockups illustrate 
 - Preserve private drafts across app restarts. Save keeps the draft local. A single-computer setup offers **Review changes** and **Apply locally**. When sharing is configured, **Review and publish** shows every source and destination in the proposed update. Confirmation is required before applying or publishing. Saving in SOPs must never invoke a CLI command that publishes changes.
 - Preview reports expected content. Computer status reports what was last verified. A publication confirmation distinguishes the two. Supply technical detail on demand, and surface a blocker only where the user can fix it.
 - Use ⌘F to find, ⌘K to search across sources and ⌘S to save a private draft. Use Ctrl on other platforms. Support keyboard navigation, visible focus and text labels for status. Escape dismisses a menu first. Enter in Markdown adds a new line.
+- In instructions and skills, hover over a green change marker or focus it with Tab to compare **Before** with **Current**. Group adjacent edits, identify removed text even at the end of a file, and highlight changed words in short replacements. Clicking or tapping pins the comparison. Down Arrow focuses it. Escape closes it. Keep the selection and undo history intact.
 - On narrow windows allow the preview to close without losing its selection. Keep **Show preview** and the audience beside the title. Wrap long paths. The text editor must remain usable at larger font sizes.
 
 ## A review from start to finish

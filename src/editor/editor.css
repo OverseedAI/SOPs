@@ -97,15 +97,107 @@
   text-underline-offset: 0.15em;
 }
 
-.sops-markdown-editor .sops-draft-line::before {
+.sops-markdown-editor .sops-draft-marker {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -1.3rem;
+  width: 1.3rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--sops-editor-green);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.sops-markdown-editor .sops-draft-marker::before {
   position: absolute;
   inset-block: 0.32em;
-  inset-inline-start: -0.8rem;
+  inset-inline-start: 0.5rem;
   width: 0.17rem;
   border-radius: 1rem;
-  background: var(--sops-editor-green);
+  background: currentColor;
   content: "";
-  pointer-events: none;
+}
+
+.sops-markdown-editor .sops-draft-marker[data-edge] {
+  height: min(100%, 1.25rem);
+}
+
+.sops-markdown-editor .sops-draft-marker[data-edge="start"] {
+  inset-block-end: auto;
+}
+
+.sops-markdown-editor .sops-draft-marker[data-edge="end"] {
+  inset-block-start: auto;
+}
+
+.sops-markdown-editor .sops-draft-marker:focus-visible,
+.sops-markdown-editor .sops-draft-preview:focus-visible {
+  outline: 2px solid var(--sops-editor-green);
+  outline-offset: -2px;
+}
+
+.sops-markdown-editor .sops-draft-preview {
+  position: fixed;
+  z-index: 5;
+  box-sizing: border-box;
+  width: 27rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #cdd8cf;
+  border-radius: 0.55rem;
+  background: #fff;
+  color: var(--sops-editor-ink);
+  box-shadow: 0 0.25rem 1rem #1c242018;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.sops-markdown-editor .sops-draft-excerpt {
+  padding: 0.65rem 0.85rem;
+}
+
+.sops-markdown-editor .sops-draft-excerpt-before {
+  background: #fcf5f4;
+  color: #764844;
+}
+
+.sops-markdown-editor .sops-draft-excerpt-current {
+  background: #f0f6f1;
+  color: #315b46;
+}
+
+.sops-markdown-editor .sops-draft-label {
+  margin-bottom: 0.2rem;
+  font-weight: 650;
+}
+
+.sops-markdown-editor .sops-draft-excerpt pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sops-markdown-editor .sops-draft-empty {
+  font-style: italic;
+}
+
+.sops-markdown-editor .sops-draft-excerpt del {
+  background: #efdbd7;
+}
+
+.sops-markdown-editor .sops-draft-excerpt ins {
+  background: #d6e8db;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
 }
 
 .sops-markdown-editor .cm-editor.cm-focused {
@@ -185,7 +277,7 @@
 }
 
 @media (forced-colors: active) {
-  .sops-markdown-editor .sops-draft-line::before {
+  .sops-markdown-editor .sops-draft-marker::before {
     background: Highlight;
     forced-color-adjust: none;
   }

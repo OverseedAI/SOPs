@@ -10,6 +10,8 @@ Start typing in the shared file. In this example, “Run tests before pushing”
 
 [![Shared instructions with a draft in the Testing section and a list of the source files used for Codex](instructions.jpg)](instructions.jpg)
 
+Hover over a green line beside the text to compare the original with your draft. Click to keep the comparison open. With the keyboard, use Tab to reach a change, Down Arrow to read longer changes and Escape to close. The same controls work in Skills.
+
 ## Skills
 
 A pull request review is a repeatable task. Put the steps in a skill and choose which agents can use it. Its full text stays out of the shared instructions.
