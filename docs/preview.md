@@ -8,7 +8,7 @@ Use a copy of the sample folder and fictional instructions for this preview. The
 
 Open **Manage → Check for app updates** to see the version, channel and automatic download setting. Mac, Windows and Linux AppImage editions check GitHub at launch and daily while open. A small **Restart to update** button appears after verification. Check the release notes, choose **Later** to keep writing, or let SOPs save your private edits and reopen the same document. The updater sends no notes, setup paths or computer names to GitHub. It never publishes drafts or changes files managed by an agent.
 
-A preview build starts on Preview. Choose Stable to wait for the next newer stable release. Switch off automatic downloads for manual checks only. A missing feed before the first public release leaves editing available. Development builds and disposable profiles skip checks. Linux DEB and RPM editions use the package manager.
+A preview build starts on Preview. Choose Stable to wait for the next newer stable release. Switch off automatic downloads for manual checks only. Both channels start empty. Before the first release, a successful check reports that you’re up to date. You can keep editing offline. Development builds and disposable profiles skip checks. Linux DEB and RPM editions use the package manager.
 
 On a Mac, install in Applications. If you launch the downloaded copy again, SOPs offers to open the installed one, install the new copy or show where another app is blocking the install. Quit versions from before the updater before opening the new copy.
 
@@ -71,6 +71,25 @@ The preview runs Git without interactive prompts, hooks or configured credential
 
 ## Verification
 
+### 0.2.0-preview.1
+
+These are local builds. The updater was exercised with a temporary signing key and disposable profiles. The private installers contain the project's public update key.
+
+| Platform | Installer size | Checks completed |
+| --- | --- | --- |
+| macOS | Universal DMG 10.01 MiB | Mounted the image, checked the ad hoc signature and verified Intel and Apple silicon slices. On Apple silicon, two test builds completed an in-app update and restart. SOPs reopened the same Codex addition with the latest draft saved and unapplied. |
+| Windows x64 | Per-user NSIS installer 3.77 MiB | Extracted and checked the packaged executable. Installation and restart on Windows still need a device check. |
+| Linux x64 | AppImage 97.14 MiB, DEB 4.35 MiB, RPM 6.15 MiB | Checked the packages and launched the extracted AppImage on a virtual display in a container. |
+| Linux ARM64 | AppImage 92.81 MiB, DEB 3.90 MiB, RPM 5.92 MiB | Checked the packages and the AppImage header. |
+
+The native updater selected the right package for all five OS and processor combinations. Tests rejected a modified package, an incorrect signing key and a mismatched version. Both live channels returned no update. A separate Git rehearsal checked release ordering and kept both channels unchanged on a failed upload check.
+
+In WebKit, the green markers showed a comparison on hover and keyboard focus. Checks covered pinning, dismissal, changed words, deletion-only edits and the focus outline on the editor.
+
+Company signing, notarization, a Windows runtime check and a public end-to-end update remain open. Use the [maintainer guide](maintainers.md) for the release procedure.
+
+### Earlier 0.1.0 preview
+
 The following results cover the [preview application source](https://github.com/OverseedAI/SOPs/commit/59a41a242d61cf75bb1d77ac81cb21962c2d94a3). Package sizes exclude the optional CLI and any system webview installation.
 
 | Platform | Preview package | Checks completed |
@@ -87,7 +106,7 @@ The following results cover the [preview application source](https://github.com/
 
 On one M3 Max Mac running macOS 27.2.1 with WebKit 22625.2.8.11.9, two idle samples of release-mode development builds measured **366–368 MiB** after a minute idle. Both used a short document in a 1280 × 820 window at 2× scale. The larger sample included about 250 MiB in the WebKit graphics process, 81 MiB in web content, 33 MiB in SOPs and 5 MiB in networking. This is a starting measurement on one display configuration. Startup, long-document use and Windows and Linux memory still need measurement.
 
-Before a public release, complete the [manual release checks](specs/desktop.md#release-checks), especially physical cross-platform pairing, macOS Keychain and Windows credential storage, accessibility with assistive technology and clean installation, update and uninstall. Nearby sharing has had no independent security review. Developer ID signing, notarization, Windows signing, an offline Windows package and AppImage distribution remain open.
+Before a public release, complete the [manual release checks](specs/desktop.md#release-checks), especially physical cross-platform pairing, macOS Keychain and Windows credential storage, accessibility with assistive technology and clean installation, update and uninstall. Nearby sharing has had no independent security review. An offline Windows installer remains open.
 
 ## Build the packages
 
@@ -102,7 +121,7 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 pnpm desktop --ci --target universal-apple-darwin --bundles app,dmg -- --locked
 ```
 
-On a native Windows development machine use `pnpm desktop --ci --bundles nsis -- --locked`. On native Linux use `pnpm desktop --ci --bundles deb,rpm,appimage -- --locked`. Look under the Cargo target directory for `release/bundle` inside the selected target.
+On a native Windows development machine use `pnpm desktop --ci --bundles nsis -- --locked`. On native Linux use `pnpm desktop --ci --bundles deb,rpm,appimage -- --locked`. For a preview, run `bash packaging/deb.sh /path/to/package.deb` to make Debian rank the preview below its stable release. The Docker recipe includes that step. Look under the Cargo target directory for `release/bundle` inside the selected target.
 
 The Docker recipes build a portable AppImage and DEB and RPM packages for the Linux container architecture and cross-build the Windows x64 installer. Each also builds a separate CLI.
 

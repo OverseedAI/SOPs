@@ -6,7 +6,7 @@ Write “Run tests before pushing” once. Give Codex a browser preference that 
 
 **Developer preview** · [Try an example](docs/preview.md#try-the-example) · [Update SOPs](docs/preview.md#update-sops) · [Build locally](#build-locally) · [Read the verification notes](docs/preview.md#verification)
 
-The desktop app and optional CLI are available in source. There is no signed public release yet.
+The desktop app and optional CLI are available in source. Signed installers will appear on [GitHub Releases](https://github.com/OverseedAI/SOPs/releases) after publisher verification.
 
 [![Paraframe design of the shared Markdown editor and the sources that contribute to Codex on this Mac](docs/design/instructions.jpg)](docs/design/README.md)
 
@@ -54,7 +54,7 @@ In PowerShell, set `$env:SOPS_PROFILE` to a new absolute directory before runnin
 
 SOPs can open compatible [agents-config](https://github.com/OverseedAI/agents-config) folders. Git is optional. Keep your setup folder and private data outside this public repository. The CLI name leaves `sops` available for the independent [SOPS secrets tool](https://getsops.io/).
 
-[Feature spec](docs/specs/desktop.md) · [Platform and CLI](docs/specs/platform.md) · [Engineering rules](AGENTS.md) · [Release checks](docs/specs/desktop.md#release-checks)
+[Feature spec](docs/specs/desktop.md) · [Platform and CLI](docs/specs/platform.md) · [Engineering rules](AGENTS.md) · [Release checks](docs/specs/desktop.md#release-checks) · [Signing and publishing](docs/maintainers.md)
 
 ## Feedback
 

@@ -2,3 +2,4 @@
 !packaging
 !packaging/linux.Dockerfile
 !packaging/windows.Dockerfile
+!packaging/verify.Dockerfile

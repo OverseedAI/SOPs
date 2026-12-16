@@ -13,6 +13,10 @@
     "signing:check": "node packaging/apple.mjs check",
     "signing:setup": "node packaging/apple.mjs setup",
     "release:mac": "node packaging/apple.mjs build",
+    "release:rehearse": "node packaging/releases.mjs rehearse",
+    "release:stage": "node packaging/releases.mjs stage",
+    "release:publish": "node packaging/releases.mjs publish",
+    "release:retry-feed": "node packaging/releases.mjs retry-feed",
     "cli": "cargo build --release -p sopsctl",
     "check": "tsc --noEmit && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
     "test": "cargo test --locked"
