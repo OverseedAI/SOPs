@@ -7,6 +7,7 @@ import type { EditorHandle } from './editor/MarkdownEditor'
 import { useDraft } from './useDraft'
 import { AppUpdates, takePosition, UpdateButton, useAppUpdates } from './AppUpdates'
 import { SetupFlow } from './SetupFlow'
+import wordmark from './wordmark.svg'
 
 const Instructions = lazy(() => import('./Instructions').then(module => ({default:module.Instructions})))
 const Combined = lazy(() => import('./Instructions').then(module => ({default:module.Combined})))
@@ -221,7 +222,10 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
 }
 
 function Brand() {
-  return <div className="brand" data-tauri-drag-region=""><Mark/><strong>SOPs</strong></div>
+  return <div className="brand" data-tauri-drag-region="" role="img" aria-label="SOPs">
+    <Mark/>
+    <img className="wordmark" src={wordmark} alt=""/>
+  </div>
 }
 
 function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {

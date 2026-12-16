@@ -1,4 +1,4 @@
-# <img src="docs/brand/sops.svg" width="48" height="48" align="center" alt=""> SOPs
+# <img src="docs/brand/sops-logo.svg" width="169" height="48" alt="SOPs">
 
 **Standard Operating Prompts** is a desktop editor for the instructions and skills you share across AI agents on macOS, Windows and Linux.
 

@@ -38,4 +38,8 @@ Choose **Preview the full result**. The shared testing note and the Mac browser 
 
 ## Logo
 
-The folded S represents a strip of paper. Use the [scalable mark](../brand/sops.svg) in the desktop interface. The [original transparent concept](../brand/sops.png) is also available.
+The [Equal Words logo](../brand/sops-logo.svg) pairs two lines of text with a speech bubble. The lines form an equals sign for the instructions shared across agents.
+
+Use the [green mark](../brand/sops.svg) (`#075534`) at 22 px in the toolbar and 48 px on the welcome screen. The [SOPs lettering](../../src/wordmark.svg) is outlined Figtree Bold. A [transparent PNG](../brand/sops.png) is available for raster use.
+
+The [desktop icon](../brand/icon.svg) places the white mark on green. Use the [16 px drawing](../brand/icon-16.svg) for the smallest size to keep both lines clear.

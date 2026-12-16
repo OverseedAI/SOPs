@@ -105,6 +105,7 @@ svg { flex: none; stroke-width: 1.75; }
 .macos .bar { padding-left: 90px; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-size: .9375rem; line-height: 1; }
 .brand > * { pointer-events: none; }
+.wordmark { height: 1em; width: auto; }
 .mark { display: block; width: 22px; height: 22px; }
 .mark.large { width: 48px; height: 48px; }
 .tabs { display: flex; background: #dfe7e1; padding: 2px; border-radius: 8px; position: absolute; left: 50%; transform: translateX(-50%); }
@@ -227,7 +228,7 @@ button.item:hover { background: var(--side); }
 .app-badge.active { background: var(--wash); }
 .onboarding { flex: 1; min-height: 0; overflow: auto; padding: clamp(2rem,9vh,5.5rem) 1.5rem 3rem; font-size: 1rem; line-height: 1.5; }
 .onboarding .intro { width: min(35rem,100%); margin: 0 auto; }
-.intro .mark.large { margin: 0 0 1.25rem -.38rem; }
+.intro .mark.large { margin-bottom: 1.25rem; }
 .onboarding h1 { font-size: 1.75rem; line-height: 1.29; letter-spacing: -.018em; margin-bottom: .5rem; }
 .onboarding h2 { font-size: 1rem; margin-bottom: .6rem; }
 .intro .main-action { font-size: 1rem; min-height: 56px; padding: .75rem 1.7rem; }
@@ -298,7 +299,7 @@ button.item:hover { background: var(--side); }
 @media (max-width: 760px) {
   .tabs { position: static; transform: none; margin-left: auto; }
   .tabs button { width: auto; padding-inline: .75rem; }
-  .brand strong { display: none; }
+  .wordmark { display: none; }
   .bar { gap: .6rem; }
   .doc-buttons { justify-content: flex-start; width: 100%; }
   .doc-buttons .menu .popover { left: 0; right: auto; }
@@ -315,7 +316,7 @@ button.item:hover { background: var(--side); }
   .bar { flex-wrap: wrap; }
   .tabs { order: 3; width: 100%; }
   .tabs button { flex: 1; }
-  .brand strong { display: inline; }
+  .wordmark { display: block; }
   .macos .bar:has(.tabs) { padding-left: .75rem; }
   .macos .bar:has(.tabs) .brand { margin-left: 78px; }
   .doc-buttons .jump { display: none; }

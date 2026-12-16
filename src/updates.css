@@ -12,5 +12,5 @@
   .update-controls { gap: .25rem; }
 }
 @media (max-width: 365px) {
-  .macos .bar:has(.tabs) .brand strong { display: none; }
+  .macos .bar:has(.tabs) .wordmark { display: none; }
 }
