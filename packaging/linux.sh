@@ -24,6 +24,9 @@ for kind in deb rpm appimage; do
         echo "Expected one new $kind package in $release_dir/bundle/$kind" >&2
         exit 1
     fi
+    if [[ $kind == deb ]]; then
+        bash /project/packaging/deb.sh "${packages[0]}"
+    fi
     cp "${packages[0]}" "$packages_dir/"
 done
 cp "$release_dir/sopsctl" "$packages_dir/"
