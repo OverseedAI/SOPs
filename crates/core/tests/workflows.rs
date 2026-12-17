@@ -1,6 +1,7 @@
 use anyhow::Result;
 use sops_core::{
     documents::{likely_sensitive, valid_source, Edit},
+    history::ReceiptAction,
     pairing,
     profile::{Profile, Workspace, POLICY, SHARED},
     review::{Action, Options},
@@ -140,6 +141,86 @@ fn changed_files_expire_review_and_repair_keeps_the_personal_copy_recoverable() 
 }
 
 #[test]
+fn retired_review_actions_are_rejected() {
+    for action in ["publish", "update"] {
+        assert!(serde_json::from_value::<Options>(serde_json::json!({
+            "action": action,
+            "targets": ["codex"]
+        }))
+        .is_err());
+    }
+}
+
+#[test]
+fn legacy_checkout_profile_can_restore_published_and_updated_sources() -> Result<()> {
+    let dir = tempdir()?;
+    let profile = Profile::isolated(dir.path().to_path_buf())?;
+    let folder = dir.path().join("setup");
+    fs::create_dir_all(folder.join("shared"))?;
+    fs::create_dir(folder.join(".git"))?;
+    let head = folder.join(".git/HEAD");
+    fs::write(&head, "ref: refs/heads/main\n")?;
+    let source = folder.join(SHARED);
+    fs::write(&source, "Original\n")?;
+    let inspection = profile.inspect(Some(&folder), "Office", None)?;
+    let ws = profile.start(Some(&folder), "Office", None, Some(&inspection.fingerprint))?;
+    let profile = ws.profile.clone();
+    let mut state: serde_json::Value = serde_json::from_slice(&fs::read(profile.path())?)?;
+    drop(ws);
+    let commit = "a".repeat(40);
+    state["setup"]["git"] = serde_json::json!(true);
+    state["ledger"]["published"] = serde_json::json!(&commit);
+    state["ledger"]["pending"] = serde_json::json!({ SHARED: "Older edit" });
+    state["ledger"]["pendingPush"] = serde_json::json!(&commit);
+    fs::write(profile.path(), serde_json::to_vec(&state)?)?;
+
+    let mut ws = profile.open()?;
+    for (label, action) in [
+        ("publish", ReceiptAction::Publish),
+        ("update", ReceiptAction::Update),
+    ] {
+        draft(&mut ws, SHARED, "Changed\n")?;
+        let plan = ws.review(Options::default())?;
+        let receipt = ws.confirm(Options::default(), &plan.token)?;
+        let path = profile
+            .data
+            .join("history")
+            .join(&receipt.id)
+            .join("receipt.json");
+        let mut legacy = serde_json::to_value(&receipt)?;
+        legacy["action"] = serde_json::json!(label);
+        legacy["commit"] = serde_json::json!(&commit);
+        legacy["pushed"] = serde_json::json!(label == "publish");
+        fs::write(path, serde_json::to_vec(&legacy)?)?;
+        let saved = ws
+            .history()?
+            .into_iter()
+            .find(|saved| saved.id == receipt.id)
+            .unwrap();
+        assert_eq!(saved.action, action);
+        assert_eq!(saved.commit.as_deref(), Some(commit.as_str()));
+
+        let options = Options {
+            action: Action::Restore,
+            receipt: Some(saved.id),
+            ..Default::default()
+        };
+        assert_eq!(fs::read_to_string(&source)?, "Changed\n");
+        let plan = ws.review(options.clone())?;
+        assert_eq!(
+            ws.confirm(options, &plan.token)?.action,
+            ReceiptAction::Restore
+        );
+        assert_eq!(fs::read_to_string(&source)?, "Original\n");
+    }
+    drop(ws);
+    let reopened = profile.open()?;
+    assert_eq!(reopened.state.ledger.pending_push, Some(commit));
+    assert_eq!(fs::read_to_string(head)?, "ref: refs/heads/main\n");
+    Ok(())
+}
+
+#[test]
 fn external_source_edit_and_stale_client_do_not_replace_a_saved_draft() -> Result<()> {
     let (_dir, mut ws) = local()?;
     let edit = Edit {
@@ -154,7 +235,7 @@ fn external_source_edit_and_stale_client_do_not_replace_a_saved_draft() -> Resul
     fs::write(ws.state.setup.root.join(SHARED), "New original")?;
     let profile = ws.profile.clone();
     drop(ws);
-    let mut reopened = profile.open()?;
+    let reopened = profile.open()?;
     let doc = reopened.document(SHARED)?;
     assert!(doc.conflict);
     assert_eq!(doc.text, "My draft");

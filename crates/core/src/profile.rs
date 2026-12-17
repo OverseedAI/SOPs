@@ -42,7 +42,6 @@ pub struct Setup {
     pub agents: BTreeMap<String, Agent>,
     pub read_only: Option<String>,
     pub manifest: Option<String>,
-    pub git: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -87,14 +86,12 @@ pub struct Ledger {
     pub last_move: Option<DraftMove>,
     pub drafts: BTreeMap<String, Draft>,
     pub outputs: BTreeMap<String, Output>,
-    pub pending: BTreeMap<String, Option<String>>,
     pub pending_push: Option<String>,
     pub links: BTreeMap<String, BTreeSet<String>>,
     pub renames: BTreeMap<String, Rename>,
     pub link_drafts: BTreeMap<String, BTreeSet<String>>,
     pub copies: BTreeMap<PathBuf, String>,
     pub last_revision: Option<String>,
-    pub published: Option<String>,
     pub received: BTreeSet<String>,
     pub incoming_hashes: BTreeMap<String, String>,
 }
@@ -390,7 +387,6 @@ impl Profile {
             agents,
             read_only,
             manifest: raw.map(hash),
-            git: false,
         };
         let returning = target.path().try_exists()?;
         if returning {

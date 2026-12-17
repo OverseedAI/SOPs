@@ -186,7 +186,7 @@ function Diagnostics() {
         <div><h3>Private drafts, history and backups</h3><code>{data.data}</code></div>
         <p>{data.encryption ? 'Encrypted setup detected. ' + (data.hasKeyFile ? 'Local key file present. Enrollment is unverified.' : 'No local age key file was found.') : 'No encrypted setup detected.'}
           {data.encryption && ' Use the existing secure workflow to make sensitive changes.'}</p>
-        <p>SOPs encryption tool · {data.hasSops ? 'Available' : 'Not detected'} · Git · {data.hasGit ? 'Available' : 'Not detected'}</p>
+        <p>SOPs encryption tool · {data.hasSops ? 'Available' : 'Not detected'}</p>
         <button className="button" onClick={()=>action.act(async () => {
           const dir = await call('exportTemplate')
           if (dir) notify('Exported applied shared instructions to '+dir)

@@ -76,20 +76,6 @@ pub enum Command {
         #[command(flatten)]
         approval: Approval,
     },
-    #[command(about = "Review and publish through the trusted Git connection")]
-    Publish {
-        #[command(flatten)]
-        targets: Targets,
-        #[command(flatten)]
-        approval: Approval,
-    },
-    #[command(about = "Review and update from the trusted Git connection")]
-    Update {
-        #[command(flatten)]
-        targets: Targets,
-        #[command(flatten)]
-        approval: Approval,
-    },
     #[command(about = "List local change receipts")]
     History,
     #[command(about = "Review and restore files from a receipt")]
@@ -168,7 +154,7 @@ pub struct Targets {
     #[arg(
         long,
         conflicts_with = "here",
-        help = "Apply or publish sources without writing generated files"
+        help = "Apply sources without writing generated files"
     )]
     pub sources_only: bool,
     #[arg(

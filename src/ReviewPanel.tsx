@@ -8,15 +8,11 @@ import { RuleChecks, sourceTitle } from './Instructions'
 
 const titles: Record<Action,string> = {
   apply: 'Review changes',
-  publish: 'Review and publish',
-  update: 'Update from remote',
   restore: 'Review a restore',
 }
 
 const verbs: Record<Action,string> = {
   apply: 'Apply locally',
-  publish: 'Publish change',
-  update: 'Apply update',
   restore: 'Restore these files',
 }
 
@@ -25,11 +21,9 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
   const enabled = setup.agents.filter(a => a.enabled)
   const [targets,setTargets] = useState<string[]>(action === 'restore' ? [] : enabled.map(a=>a.id))
   const [overwrite,setOverwrite] = useState<string[]>([])
-  const [mode, setMode] = useState(action)
-  const options:Options = {action:mode,receipt,targets,overwrite}
-  const {data:plan,busy,error,refresh} = useLoad(() => call('review',{options}),[mode,receipt,targets,overwrite])
+  const options:Options = {action,receipt,targets,overwrite}
+  const {data:plan,busy,error,refresh} = useLoad(() => call('review',{options}),[action,receipt,targets,overwrite])
   const operation = useAction()
-  const [checked,setChecked] = useState(false)
   const close = () => { if (!operation.busy) show() }
   const confirm = () => operation.act(async () => {
     if (!plan || busy || error) return
@@ -40,36 +34,32 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
     notify(result.result)
   })
   const blocked = !!plan?.blocked.length || plan?.changes.some(c=>c.needsApproval)
-  const hasChanges = !!plan && (plan.changes.length > 0 || plan.publication.length > 0 || plan.links.length > 0 || plan.retained.length > 0)
+  const hasChanges = !!plan && (plan.changes.length > 0 || plan.links.length > 0 || plan.retained.length > 0)
   const sharing = info.computers.filter(c=>c.sending)
-  const showApps = mode !== 'restore'
-  const choice = () => {setMode(mode === 'apply' ? 'publish' : 'apply');setChecked(false)}
-  return <Dialog title={titles[mode]} close={close} wide error={operation.error || error}
-    intro={mode === 'apply' ? 'Review your source edits and the files they’ll produce. SOPs keeps a local backup.' :
-      mode === 'publish' ? 'Apply here, commit the reviewed sources and push to your private repository.' :
-      mode === 'update' ? 'Preview the remote changes before updating this folder and your selected apps.' :
-      'SOPs keeps a new backup before restoring. Your shared Git history stays intact.'}
+  const showApps = action !== 'restore'
+  return <Dialog title={titles[action]} close={close} wide error={operation.error || error}
+    intro={action === 'apply' ? 'Review your source edits and the files they’ll produce. SOPs keeps a local backup.' :
+      'SOPs keeps a new backup before restoring.'}
     actions={<>
-      {setup.git && (mode === 'publish' || mode === 'apply') && <button className="link" onClick={choice} disabled={operation.busy}>{mode === 'publish' ? 'Apply here only' : 'Publish to Git…'}</button>}
       <span className="grow"/>
       <button className="button" onClick={close} disabled={operation.busy}>{!hasChanges && !busy ? 'Done' : 'Cancel'}</button>
       {error || operation.error ? <button className="button" onClick={() => {operation.setError('');refresh()}}>Refresh review</button> : null}
       {(hasChanges || busy) && <button className="button primary" onClick={confirm}
-        disabled={busy || operation.busy || !!error || !hasChanges || !!blocked || !!operation.error || (mode === 'publish' && !checked)}>
-        {operation.busy ? 'Checking and applying…' : verbs[mode]}</button>}
+        disabled={busy || operation.busy || !!error || !hasChanges || !!blocked || !!operation.error}>
+        {operation.busy ? 'Checking and applying…' : verbs[action]}</button>}
     </>}>
     {showApps && <div>
       <div className="row between wrap"><h3>Apps on this {info.platform}</h3>
         <button className="link" onClick={() => show({type:'agents'})}>Choose apps</button></div>
       <div className="row wrap app-options">
         {enabled.map(a=><label key={a.id} className="check">
-          <input type="checkbox" checked={targets.includes(a.id)} onChange={() => {setTargets(toggle(targets,a.id));setChecked(false)}}/>{a.name}</label>)}
+          <input type="checkbox" checked={targets.includes(a.id)} onChange={() => setTargets(toggle(targets,a.id))}/>{a.name}</label>)}
         {targets.length === 0 && <p className="muted">Only setup files will change. You can connect an app later.</p>}
       </div>
     </div>}
     {busy ? <p role="status">Checking files…</p> : plan && !error && <>
       {Object.entries(plan.hints).map(([app,hints])=>
-        <RuleChecks key={app} hints={hints} label={setup.agents.find(a=>a.id===app)?.name ?? app} incoming={mode === 'update'}/>)}
+        <RuleChecks key={app} hints={hints} label={setup.agents.find(a=>a.id===app)?.name ?? app}/>)}
       {plan.retained.map(folder=><div className="note-box" key={folder}>
         <strong>Keep this local skill</strong>
         <p>Files have changed outside SOPs. Unlinking will leave this entire folder as it is and stop managing it.</p>
@@ -80,30 +70,24 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
         {plan.links.map(link => <p key={link.skill}><strong>{link.skill}</strong> · {link.before.join(', ') || 'No apps'} → {link.after.join(', ') || 'No apps'}</p>)}
         {showApps && <small>Unchecked apps keep their current files.</small>}
       </div>}
-      {plan.branch && <p className="note-box">Branch <code>{plan.branch.branch}</code> · {plan.branch.head.slice(0,9)} · Remote {plan.branch.upstream.slice(0,9)}</p>}
       {plan.blocked.map((note,i)=><Alert key={i}>{note}</Alert>)}
       {!!plan.blocked.length && <button className="link" onClick={() => show({type:'manageDrafts'})}>Open private edits</button>}
       {!hasChanges && !blocked && <div className="note-box">
-        {mode === 'update' ? 'The local folder already matches the remote.' : 'Everything selected is up to date.'}
+        Everything selected is up to date.
       </div>}
       {!!plan.changes.length && <div className="divided">
         {plan.changes.map((change,index) => <div className="stack" key={change.path}>
           <h3>{change.kind === 'source' ? sourceTitle(change.id,setup,info.platform) :
             change.kind === 'output' ? 'Generated instructions for ' + (setup.agents.find(a=>a.id===change.id)?.name ?? change.id) : 'Linked skill file'}</h3>
           <FileChange change={change} expanded={index === 0 || change.needsApproval}/>
-          {mode !== 'restore' && change.kind==='output' && (change.needsApproval || overwrite.includes(change.id)) &&
+          {action !== 'restore' && change.kind==='output' && (change.needsApproval || overwrite.includes(change.id)) &&
             <Repair change={change} approve={() => setOverwrite(toggle(overwrite,change.id))} approved={overwrite.includes(change.id)}/>}
         </div>)}
       </div>}
-      {mode === 'publish' && <>
-        <h3>What will be pushed</h3>
-        {plan.publication.map(c=><FileChange key={c.id} change={c}/>)}
-        <label className="check"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>I reviewed every change above for the private repository.</label>
-      </>}
-      {mode === 'apply' && sharing.length > 0 && <p className="note-box">
+      {action === 'apply' && sharing.length > 0 && <p className="note-box">
         Nothing goes to another computer until you <button className="link" onClick={() => show({type:'computers'})}>publish from Computers</button>.
       </p>}
-      {mode === 'apply' && !hasChanges && !sharing.length && !!setup.lastRevision &&
+      {action === 'apply' && !hasChanges && !sharing.length && !!setup.lastRevision &&
         <button className="link" onClick={() => flow({type:'invite'})}>Add another computer</button>}
     </>}
   </Dialog>

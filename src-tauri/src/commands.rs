@@ -5,7 +5,6 @@ use sops_core::{
     documents::Edit,
     pairing::{self, Hub},
     profile::{device_name, hosts, platform_name, Agent, Profile, POLICY},
-    repository,
     review::Options,
     search::SearchFilter,
 };
@@ -163,12 +162,6 @@ pub enum Operation {
     RemoveAgent {
         id: String,
     },
-    SetGit {
-        enabled: bool,
-    },
-    Retry {
-        commit: String,
-    },
     Skills,
     CompareSkill {
         id: String,
@@ -279,11 +272,10 @@ impl ActiveSetup {
         info["setup"] = json!({
             "host": setup.host, "name":setup.name, "root":setup.root, "external": setup.external,
             "hosts": hosts(&setup.root, &setup.host)?, "agents": agents,
-            "readOnly": setup.read_only, "git": setup.git, "hasRepo": setup.external && setup.root.join(".git").exists(),
+            "readOnly": setup.read_only,
             "policy": ws.content(POLICY)?.is_some(), "drafts": drafts, "linkDrafts": ledger.link_drafts.keys().collect::<Vec<_>>(),
             "lastMove": ws.undoable_move().map(|change| json!({"id":change.id, "from":change.from, "to":change.to})),
-            "pendingPush": ledger.pending_push, "pending": ledger.pending.keys().collect::<Vec<_>>(),
-            "published": ledger.published, "lastRevision": ledger.last_revision
+            "pendingPush": ledger.pending_push, "lastRevision": ledger.last_revision
         });
         Ok(info)
     }
@@ -322,20 +314,6 @@ impl ActiveSetup {
             Backup { id } => json!(read()?.backup(&id)?.changes),
             SetAgent { agent } => json!(open()?.set_agent(agent)?),
             RemoveAgent { id } => json!(open()?.remove_agent(&id)?),
-            SetGit { enabled } => {
-                let mut ws = open()?;
-                if enabled {
-                    ws.writable()?;
-                    ensure!(
-                        ws.state.setup.external,
-                        "Open a trusted private repository first."
-                    );
-                    repository::inspect(&ws.state.setup.root, false)?;
-                }
-                ws.state.setup.git = enabled;
-                json!(ws.save()?)
-            }
-            Retry { commit } => json!(open()?.retry(&commit)?),
             Skills => json!(read()?.skills()?),
             CompareSkill { id, path, file } => json!(read()?.compare_skill(&id, &path, &file)?),
             LinkSkill { id, apps } => json!(open()?.set_links(&id, apps)?),

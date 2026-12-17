@@ -31,15 +31,11 @@ export type Setup = {
   external: boolean
   agents: AppStatus[]
   readOnly: string | null
-  git: boolean
-  hasRepo: boolean
   policy: boolean
   drafts: string[]
   linkDrafts: string[]
   lastMove: {id:string, from:string, to:string} | null
-  pending: string[]
   pendingPush: string | null
-  published: string | null
   lastRevision: string | null
 }
 
@@ -89,7 +85,7 @@ export type Section = { source: string, text: string }
 export type RuleHint = { repeated:boolean, first:Hit, second:Hit }
 export type Preview = { sections: Section[], text: string, hints: RuleHint[] }
 export type Hit = { id: string, text: string, line: number }
-export type Action = 'apply' | 'restore' | 'publish' | 'update'
+export type Action = 'apply' | 'restore'
 export type Options = { action: Action, targets: string[], overwrite: string[], receipt?: string }
 export type Change = {
   kind: 'source' | 'output' | 'skill'
@@ -110,22 +106,19 @@ export type Review = {
   hints: Record<string, RuleHint[]>
   retained: string[]
   blocked: string[]
-  publication: Change[]
-  branch: { head: string, upstream: string, branch: string } | null
   outputs: Record<string, string>
   revision: string
 }
 export type Receipt = {
   id: string
   at: number
-  action: Action
+  action: Action | 'publish' | 'update'
   revision: string
   paths: string[]
   links: LinkChange[]
   result: string
-  commit: string | null
+  commit?: string
   complete: boolean
-  pushed: boolean
 }
 export type Skill = {
   id: string
@@ -161,7 +154,6 @@ export type Diagnostics = {
   hasKeyFile: boolean
   hasSops: boolean
   hasCli: boolean
-  hasGit: boolean
   data: string
   version: string
 }
@@ -185,8 +177,6 @@ type Commands = {
   backup: [Id, Change[]]
   setAgent: [{ agent: Agent }, void]
   removeAgent: [Id, void]
-  setGit: [{ enabled: boolean }, void]
-  retry: [{ commit: string }, void]
   skills: [void, Skill[]]
   compareSkill: [Id & { path:string, file:string }, { files:string[], local:string|null, shared:string|null }]
   linkSkill: [Id & { apps: string[] }, void]
@@ -212,7 +202,7 @@ type Commands = {
 
 const pendingChanges = new Set<Promise<unknown>>()
 const writes = new Set<keyof Commands>([
-  'start', 'save', 'movePassage', 'undoMove', 'discard', 'apply', 'setAgent', 'removeAgent', 'setGit', 'retry',
+  'start', 'save', 'movePassage', 'undoMove', 'discard', 'apply', 'setAgent', 'removeAgent',
   'linkSkill', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
 ])
 

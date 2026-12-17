@@ -229,7 +229,7 @@ function Brand() {
 }
 
 function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
-  const {page,pageTo,show,setup,info,draft,task,review,flow} = useDesk()
+  const {page,pageTo,show,info,draft,task,review,flow} = useDesk()
   const shortcut = info.system === 'macos' ? '⌘' : 'Ctrl+'
   const active = info.computers.filter(c => c.incoming).length
   function panel(p:Panel) {
@@ -255,7 +255,6 @@ function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
         <button onClick={() => task(async () => { await draft.save(); flow({type:'folders'}) })}>Setup folder…</button>
         <hr/>
         <button onClick={() => review()}>Review changes</button>
-        {setup.git && <button onClick={() => review('publish')}>Publish to Git</button>}
         <hr/>
         <button onClick={updates.show}>
           {updates.ready || updates.app?.installation !== 'automatic' ? 'App updates' : 'Check for app updates…'}
