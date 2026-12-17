@@ -28,3 +28,42 @@ services:
       - .:/project:ro
       - ${SOPS_BUILD_DIR:-./target/windows}:/build
     command: ["bash", "/project/packaging/windows.sh"]
+  sync-db:
+    profiles: [cloud]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: sops
+      POSTGRES_PASSWORD: ${SOPS_DB_ADMIN_PASSWORD:-}
+      SOPS_DB_PASSWORD: ${SOPS_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${SOPS_DB_PORT:-15473}:5432"
+    volumes:
+      - sync-pg:/var/lib/postgresql/data
+      - ./cloud/local-role.sql:/docker-entrypoint-initdb.d/10-role.sql:ro
+      - ./cloud/schema.sql:/docker-entrypoint-initdb.d/20-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d sops"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  sync:
+    profiles: [cloud]
+    build: ./cloud
+    depends_on:
+      sync-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://sops_service:${SOPS_DB_PASSWORD:-}@sync-db:5432/sops?sslmode=disable
+      SOPS_BOOTSTRAPS: ${SOPS_BOOTSTRAPS:-}
+    ports:
+      - "127.0.0.1:${SOPS_SYNC_PORT:-17682}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  sync-pg:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SOPS_SYNC_SUBNET:-10.208.233.0/28}
