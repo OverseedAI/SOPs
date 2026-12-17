@@ -20,6 +20,8 @@ Use **Manage → Check for app updates** for the version, release channel and do
 
 A pull request review is a repeatable task. Put the steps in a skill and choose which agents can use it. Its full text stays out of the shared instructions.
 
+The sidebar shows one line of each description. Search includes the entire description, even the words past the ellipsis. Select a skill to read it in full.
+
 [![Skills library with Pull request review selected, showing when to use it and the review steps](skills.jpg)](skills.jpg)
 
 ## One agent on one computer
