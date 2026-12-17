@@ -296,7 +296,7 @@ pub fn status(profile: &Profile) -> Result<Status> {
     Session::start(profile)?.status()
 }
 
-pub fn invite(profile: &Profile, recovery: bool) -> Result<(Invite, String)> {
+fn invite(profile: &Profile, recovery: bool) -> Result<(Invite, String)> {
     let session = Session::start(profile)?;
     let (invitation, wrapped) = session.credentials.invitation(&session.record.connection)?;
     let id = Uuid::new_v4().to_string();
@@ -323,6 +323,19 @@ pub fn invite(profile: &Profile, recovery: bool) -> Result<(Invite, String)> {
 
 pub fn invite_file(profile: &Profile, recovery: bool, destination: &Path) -> Result<Invite> {
     check_path(destination)?;
+    let setup = profile.inspect_state()?.state.setup;
+    ensure!(
+        !within(destination, &profile.base)
+            && !within(destination, &setup.root)
+            && setup.agents.values().all(|agent| {
+                !same_location(destination, &agent.output)
+                    && !agent
+                        .skills
+                        .as_ref()
+                        .is_some_and(|root| within(destination, root))
+            }),
+        "Save this private file outside your SOPs setup and assistant files."
+    );
     ensure!(
         !destination.try_exists()?,
         "Choose a new file for this invitation."

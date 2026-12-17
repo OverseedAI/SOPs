@@ -1,4 +1,4 @@
-use super::{crypto::valid_id, local, Session, DISCONNECTED, INCONSISTENT};
+use super::{crypto::valid_id, local, Device, Session, DISCONNECTED, INCONSISTENT};
 use crate::{
     history::Receipt,
     pairing::{allowed_note, applied_notes, Delivery, Edition, Incoming},
@@ -25,6 +25,7 @@ pub struct Version {
 pub struct Publication {
     pub token: String,
     pub parent: u64,
+    pub recipients: Vec<Device>,
     pub before: Option<Edition>,
     pub after: Edition,
     pub published: Option<u64>,
@@ -195,6 +196,7 @@ pub fn publish(
         "cloud-publish",
         &key,
         &status.device,
+        &status.devices,
         parent,
         before.as_ref().map(|e| &e.revision),
         &after,
@@ -203,7 +205,7 @@ pub fn publish(
     let published = if let Some(approval) = confirm {
         ensure!(
             approval == token,
-            "Your files or the shared version changed. Review them again before publishing."
+            "Your files, shared version or connected computers changed. Review again before publishing."
         );
         ensure!(
             !before
@@ -219,6 +221,7 @@ pub fn publish(
     Ok(Publication {
         token,
         parent,
+        recipients: status.devices,
         before,
         after,
         published,

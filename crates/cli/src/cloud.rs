@@ -8,12 +8,11 @@ use serde_json::{json, Value};
 use sops_core::{cloud, pairing::Edition, profile::Profile};
 use std::{
     collections::BTreeSet,
-    fs::File,
     io::{self, IsTerminal, Read},
     path::PathBuf,
 };
 
-const CODE_LIMIT: u64 = 16 * 1024;
+const CODE_LIMIT: u64 = 2048;
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -23,7 +22,7 @@ pub enum Command {
     Status,
     #[command(
         about = "Join a cloud workspace after approving its server",
-        after_help = "Example: sopsctl cloud join --name Laptop --server https://sync.example.com --code-file ./invite.sops"
+        after_help = "Example: sopsctl cloud join --name Laptop --server https://sync.example.com --code-file ./invite.sops-invite"
     )]
     Join(Join),
     #[command(about = "Save an invitation code to a new file")]
@@ -167,7 +166,7 @@ fn join(profile: &Profile, args: Join, output: &Output) -> Result<()> {
         .inspect_state()
         .context("Set up this computer with sopsctl init before joining.")?;
     let code = if let Some(path) = args.code_file {
-        read_code(File::open(path).context("Could not open the invitation file.")?)?
+        cloud::read_code(&std::path::absolute(path)?)?
     } else if args.stdin {
         ensure!(
             !io::stdin().is_terminal(),
@@ -263,6 +262,7 @@ fn publish(
         json!({
             "destination": connection.origin, "workspace": connection.workspace,
             "parent": publication.parent, "restore": restore, "reviewId": publication.token,
+            "connectedComputers": publication.recipients.len(), "lastMatched": connection.applied,
             "published": publication.published, "removedPaths": removed,
             "before": before.map(|edition| edition_info(edition, output.show_text)),
             "after": edition_info(after, output.show_text),
@@ -278,6 +278,13 @@ fn publish(
                 terminal_text(&connection.origin),
                 publication.parent
             );
+            println!(
+                "{} connected computers and future invitees can read published history.",
+                publication.recipients.len()
+            );
+            if restore.is_none() && publication.parent > connection.applied.unwrap_or(0) {
+                println!("The latest version hasn't been applied here. Check whether these changes undo someone else's work.");
+            }
             for (path, text) in &after.files {
                 let previous = before.and_then(|edition| edition.files.get(path));
                 let action = match previous {

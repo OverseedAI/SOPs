@@ -1,5 +1,6 @@
 use anyhow::Result;
 use sops_core::{
+    cloud,
     documents::{likely_sensitive, valid_source, Edit},
     history::ReceiptAction,
     pairing,
@@ -436,6 +437,13 @@ fn nearby_shares_only_explicit_applied_notes_and_rejects_unsafe_inputs() -> Resu
     assert!(likely_sensitive(
         "api_key = \"fictional-value-do-not-copy\""
     ));
+    assert!(likely_sensitive(&format!("SOPS1-{}", "a".repeat(48))));
+    let invitation = ws.state.setup.root.join("shared/skills/plan/owner.md");
+    let err = cloud::invite_file(&ws.profile, true, &invitation)
+        .err()
+        .unwrap();
+    assert!(err.to_string().contains("outside your SOPs setup"));
+    assert!(!invitation.exists());
     for id in [
         "shared/skills/a/../../../test.md",
         "shared/skills/b/.git/hooks/setup.sh",
