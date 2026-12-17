@@ -464,7 +464,7 @@ impl Delivery<'_> {
             overwrite,
             ..Options::default()
         };
-        let mut plan = ws.review(options)?;
+        let mut plan = ws.plan(options, false)?;
         ws.state.ledger = local;
         plan.token = fingerprint(&(
             &plan.token,
@@ -473,34 +473,43 @@ impl Delivery<'_> {
             self.source,
             &self.edition.revision,
         ))?;
-        let mut receipt = None;
-        if let Some(token) = confirm {
-            ensure!(
-                plan.token == token && conflicts.is_empty(),
-                "Review your local changes before continuing."
-            );
-            verify()?;
-            for path in self.edition.files.keys() {
-                let origins = &mut ws.state.ledger.cloud_origins;
-                if let Some(origin) = self.source {
-                    origins.insert(path.clone(), origin.to_owned());
-                } else {
-                    origins.remove(path);
-                }
+        let incoming = Incoming {
+            plan,
+            name: self.edition.name,
+            files: self.edition.files,
+            apps,
+            conflicts,
+            drafts,
+        };
+        let receipt = confirm
+            .map(|token| incoming.commit(ws, self.source, token, verify))
+            .transpose()?;
+        Ok((incoming, receipt))
+    }
+}
+
+impl Incoming {
+    pub(crate) fn commit(
+        &self,
+        ws: &mut Workspace,
+        source: Option<&str>,
+        token: &str,
+        verify: impl FnOnce() -> Result<()>,
+    ) -> Result<Receipt> {
+        ensure!(
+            self.plan.token == token && self.conflicts.is_empty(),
+            "Review your local changes before continuing."
+        );
+        verify()?;
+        let origins = &mut ws.state.ledger.cloud_origins;
+        for path in self.files.keys() {
+            if let Some(origin) = source {
+                origins.insert(path.clone(), origin.to_owned());
+            } else {
+                origins.remove(path);
             }
-            receipt = Some(ws.commit_review(plan.clone(), token, Some(&self.edition.files))?);
         }
-        Ok((
-            Incoming {
-                plan,
-                name: self.edition.name,
-                files: self.edition.files,
-                apps,
-                conflicts,
-                drafts,
-            },
-            receipt,
-        ))
+        ws.commit_review(self.plan.clone(), token, Some(&self.files))
     }
 }
 

@@ -66,6 +66,7 @@ export function PublishFiles({status, back, done}: Props) {
 type ReviewProps = Props & { selected: string[], restore?: number }
 
 export function PublishReview({status, selected, restore, back, done}: ReviewProps) {
+  const {setup} = useDesk()
   const {data, busy, error, refresh} = useLoad(() => call('cloudPublish', {selected,restore}), [restore,selected])
   const operation = useAction()
   const [accepted,accept] = useState<string>()
@@ -85,7 +86,7 @@ export function PublishReview({status, selected, restore, back, done}: ReviewPro
   const close = () => { if (!operation.busy) back() }
   return <Dialog title={restore ? 'Restore version '+restore+'?' : 'Review version '+(status.head+1)}
     intro={restore ? 'This adds a new version to private sync. Existing history stays available. Review the new version separately to apply it here.' :
-      'Every connected computer can review this version. No app files will change when you publish.'}
+      'Computers with automatic sync may apply this version. Your local app files stay as they are.'}
     close={close} wide error={operation.error || error} actions={<>
       <button className="button" disabled={operation.busy} onClick={close}>Back</button>
       {(error || operation.error) && <button className="button" onClick={()=>{operation.setError('');refresh()}}>Refresh review</button>}
@@ -97,6 +98,9 @@ export function PublishReview({status, selected, restore, back, done}: ReviewPro
     {data && !busy && !stale && !error && <>
       {!changed.length ? <p className="note-box">These files already match version {data.parent}. There’s nothing new to publish.</p> : <>
         <p>Sharing with <strong>{data.recipients.map(d => d.name).join(', ')}</strong> and future invitees.</p>
+        {data.automatic && !restore && <p className="note-box">Future saves to these files sync automatically.
+          {data.targets.length ? ' Updates will also go to '+data.targets.map(id=>setup.agents.find(a=>a.id===id)?.name ?? id).join(', ')+' here.' :
+            ' Incoming changes update setup files only.'} You can turn this off in Private sync.</p>}
         {newer && <label className="check note-box">
           <input type="checkbox" checked={accepted === data.token} disabled={operation.busy}
             onChange={event => accept(event.target.checked ? data.token : undefined)}/>

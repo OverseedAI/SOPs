@@ -53,7 +53,8 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
     await reload()
     await draft.refresh()
     show()
-    notify(action === 'apply' && !targets.length ? 'Saved locally. SOPs left your app files unchanged.' : result.result)
+    notify(plan.autoShare.length ? 'Saved here. Changes are queued for private sync.' :
+      action === 'apply' && !targets.length ? 'Saved locally. SOPs left your app files unchanged.' : result.result)
   })
   const canPublish = setup.cloud && !setup.cloud.pending && action === 'apply'
   const hasChanges = !!plan && (plan.changes.length > 0 || plan.links.length > 0 || plan.retained.length > 0)
@@ -70,8 +71,17 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
       <button className="button" onClick={close} disabled={operation.busy}>{!hasChanges && !busy ? 'Done' : 'Cancel'}</button>
       {error || operation.error ? <button className="button primary" disabled={locked} onClick={retry}>Refresh review</button> :
         (hasChanges || busy) && <button className="button primary" onClick={confirm} disabled={locked || !hasChanges || blocked}>
-          {operation.busy ? 'Saving…' : action === 'apply' && !targets.length ? 'Save setup files' : verbs[action]}</button>}
+          {operation.busy ? 'Saving…' : plan?.autoShare.length ? targets.length ? 'Apply and sync' : 'Save and sync' :
+            action === 'apply' && !targets.length ? 'Save setup files' : verbs[action]}</button>}
     </>}>
+    {!!plan?.autoShare.length && !error && <div className="note-box mini-stack">
+      <strong>These edits will be shared with your workspace</strong>
+      {plan.autoShare.length === 1 ? <code>{plan.autoShare[0]}</code> :
+        <details><summary>Files to sync ({plan.autoShare.length})</summary>
+          {plan.autoShare.map(path=><div key={path}><code>{path}</code></div>)}</details>}
+      <small>To keep this save local, turn off automatic sync in <button className="link" disabled={locked}
+        onClick={()=>show({type:'cloud'})}>Private sync</button> before saving.</small>
+    </div>}
     {showApps && <div>
       <div className="row between wrap"><h3>Apps on this {info.platform}</h3>
         <div className="row wrap">
@@ -132,7 +142,8 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
         Nearby computers receive changes when you <button className="link" onClick={() => show({type:'computers'})}>publish from Computers</button>.
       </p>}
       {setup.external && files.some(change => change.kind === 'source') && <p className="note-box">This changes your existing setup folder. Other tools that sync it may share these changes.</p>}
-      {canPublish && hasChanges && <small>To share these changes, save them here first. Then choose Manage → Private sync.</small>}
+      {canPublish && hasChanges && !plan.autoShare.length && files.some(c=>c.kind==='source') &&
+        <small>These changes won’t sync automatically. To share eligible files, save them here first, then choose Manage → Private sync.</small>}
       {action === 'apply' && !setup.cloud && !hasChanges && !sharing.length && !!setup.lastRevision &&
         <button className="link" onClick={() => flow({type:'invite'})}>Add nearby computer</button>}
     </>}

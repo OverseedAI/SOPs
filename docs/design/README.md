@@ -2,7 +2,7 @@
 
 [Project overview](../../README.md) · [Setup and pairing](setup.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
 
-The editor designs come from Paraframe. The Private sync screens show the desktop preview with fictional data. Select an image to see it at full size.
+The editor designs come from Paraframe. The Private sync screenshots show an earlier desktop preview with fictional data. Select an image to see it at full size.
 
 ## Instructions
 
@@ -44,15 +44,17 @@ Use the footer link to jump to the first issue or file that needs a decision. Op
 
 ## Private sync
 
-Open **Manage → Private sync**. The top line tells you which version is available. The line below tells you which version last matched this computer. A sole owner can save a recovery file here.
+Open **Manage → Private sync** to see the available version and the version that last matched this computer. **Automatic sync** is on by default after enrollment. After the first version review, use **Sync now** to check immediately. Turn **Automatic sync** off to cancel queued uploads and keep publishing and receiving by hand. A sole owner can save a recovery file here.
+
+The screenshots in this section show an earlier preview, before the automatic sync control was added.
 
 [![Private sync on a local test workspace with version history, computer access, invitations and owner recovery](private-sync.png)](private-sync.png)
 
-If another computer published first, review its changes before replacing them. The review below warns that the next version would leave out a previously shared addition. The older copy remains available in history.
+Use **Publish first version** to establish the shared files and see which verified managed apps can receive updates on the first computer. When a save includes shared files, show their paths above the local app selection. Label the action **Apply and sync** if any apps are checked or **Save and sync** if none are checked. Once this computer is up to date, **Done** is the primary action. **Change shared files** opens a publication review. Expand the shared file count and choose **Review files and choose apps** to change which local apps receive updates. The review below warns that the next version would omit a previously shared addition. The older copy remains in history.
 
 [![Reviewing a new publication with an explicit acknowledgement for an unapplied version](review-version.png)](review-version.png)
 
-On another computer, compare the incoming version with any private edits. If the local draft overlaps, the app keeps it and asks before replacing a saved source.
+On another computer, open **Review update** the first time and choose the apps to update. You can save just the setup files. Later versions with the same shared files can apply automatically to clean local files and approved destinations. Changes to the file list or local files that need a decision bring you back to review. The app preserves overlapping drafts.
 
 [![Reviewing a shared update next to a preserved local draft before accepting it](review-update.png)](review-update.png)
 

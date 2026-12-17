@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, type RefObject } from 'react'
 import type { Action, Setup, Summary } from './api'
 import type { useDraft } from './useDraft'
+import type { usePrivateSync } from './usePrivateSync'
 import type { EditorHandle } from './editor/MarkdownEditor'
 
 export type Panel =
@@ -24,6 +25,7 @@ export type ShellActions = {
 }
 
 export type Desk = ShellActions & {
+  sync: ReturnType<typeof usePrivateSync>
   setup: Setup
   page: Page
   pageTo: (page:Page) => void

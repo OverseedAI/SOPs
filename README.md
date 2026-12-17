@@ -17,9 +17,9 @@ The desktop app and optional CLI are available in source. Signed installers will
 3. Choose **Preview the full result** to see what that app would read.
 4. Open **Review changes** and check the file differences. Uncheck any app you want to skip this time. Choose **Apply locally** to update the selected apps or **Save setup files** with every app unchecked. Recovery copies are in **Manage → History and recovery**.
 
-Edits start as private drafts. Sharing through SOPs always requires a separate review.
+Edits start as private drafts. Your setup stays local until you enroll in Private sync or choose to share with a nearby computer.
 
-Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-existing-agents-config-folder) and choose **Save setup files** to keep using `agents sync` for distribution.
+Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-existing-agents-config-folder) and choose **Save setup files** to keep using `agents sync` for distribution. If the setup uses Private sync too, turn off **Automatic sync** to keep these saves out of automatic publication.
 
 ## What goes where?
 
@@ -39,7 +39,9 @@ Only the generated instruction file combines the sources. A narrower rule leaves
 
 Use **Manage → Private sync → Open invitation…** with an owner file or an invitation from a workspace owner. A new computer can choose **Open a private invitation** at launch. An invitation grants access to all published history. Keep it private.
 
-Review what you save locally. When ready, publish your shared instructions and any selected app additions or skill notes. SOPs encrypts each version on your computer before sending it to the [version service](cloud/README.md). Other computers review changes on their own time, even when the sender is offline. Restoring an older version adds a new entry to history.
+Automatic sync is on by default for each enrolled computer. Start with **Publish first version** or **Review update** to confirm the shared files and see which local apps can receive updates. After that, **Review changes** lists the files that will sync. Choose **Apply and sync** to update selected apps too, or **Save and sync** to save only the setup files here. Other computers apply updates while SOPs is open if the shared file list matches and no local edits conflict. Private drafts stay on this computer. Changes that need a decision wait for review.
+
+SOPs encrypts each version on your computer before sending it to the [version service](cloud/README.md). Restoring an older version adds a new entry to history. Turn **Automatic sync** off in **Manage → Private sync** to publish and receive manually.
 
 This is an invite-only pilot. There is no public signup. You can keep working locally, share directly on your network, or [run your own server](cloud/README.md#local-walkthrough).
 

@@ -14,9 +14,11 @@ Choose **Start on this computer** to write shared instructions right away. You c
 
 ### With a private workspace
 
-Choose **Open a private invitation** on the welcome screen. If you already have a setup, choose **Manage → Private sync → Open invitation…**. Choose the invitation file, check the server and name this computer. Review the latest version and select the local apps, if any. Anyone with the unused file can join and read the published history.
+Choose **Open a private invitation** on the welcome screen. If you already have a setup, choose **Manage → Private sync → Open invitation…**. Choose the invitation file, check the server and name this computer. Anyone with the unused file can join and read the published history.
 
-An owner can generate a one-use file under **Manage → Private sync → Invite a computer**. It expires in 15 minutes. See [the live preview screens](README.md#private-sync) and [owner recovery](../preview.md#restore-or-disconnect).
+Joining leaves your files and published history alone. Automatic sync is on by default. You can turn it off before connecting or later under **Manage → Private sync**. Choose **Review update** to check the shared files and select the local apps, if any. Later versions can apply automatically when the file list stays the same and this computer's files are clean.
+
+An owner can generate a one-use file under **Manage → Private sync → Invite a computer**. It expires in 15 minutes. See [the screen guide](README.md#private-sync) and [owner recovery](../preview.md#restore-or-disconnect).
 
 ### On the same network
 

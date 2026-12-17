@@ -202,6 +202,13 @@ pub enum Operation {
         name: String,
     },
     CloudStatus,
+    CloudAutomatic {
+        device: String,
+        enabled: bool,
+    },
+    CloudSync {
+        device: String,
+    },
     CloudInvite {
         recovery: bool,
     },
@@ -328,7 +335,8 @@ impl ActiveSetup {
             "readOnly": setup.read_only,
             "policy": ws.content(POLICY)?.is_some(), "drafts": drafts, "linkDrafts": ledger.link_drafts.keys().collect::<Vec<_>>(),
             "lastMove": ws.undoable_move().map(|change| json!({"id":change.id, "from":change.from, "to":change.to})),
-            "cloud":cloud::local(profile).ok().flatten(), "pendingPush": ledger.pending_push, "lastRevision": ledger.last_revision
+            "cloud":cloud::local(profile).ok().flatten(), "sync":cloud::preferences(profile).ok(),
+            "pendingPush": ledger.pending_push, "lastRevision": ledger.last_revision
         });
         Ok(info)
     }
@@ -421,6 +429,10 @@ impl ActiveSetup {
                 json!(cloud::join(profile, &invitation, &name)?)
             }
             CloudStatus => json!(cloud::status(profile)?),
+            CloudAutomatic { device, enabled } => {
+                json!(cloud::set_automatic(profile, &device, enabled)?)
+            }
+            CloudSync { device } => json!(cloud::sync(profile, &device)?),
             CloudInvite { recovery } => {
                 let mode = if recovery {
                     Picker::SaveRecovery

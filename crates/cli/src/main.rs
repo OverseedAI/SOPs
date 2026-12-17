@@ -303,11 +303,15 @@ fn reviewed(
             "retainedFolders": plan.retained,
             "ruleHintCount": plan.hints.values().map(Vec::len).sum::<usize>(),
             "blockedCount": plan.blocked.len(),
+            "autoShare": plan.auto_share,
             "changes": plan.changes.iter().map(|change| change_info(change, output.show_text)).collect::<Vec<_>>(),
         }), || {
             println!("Review {:?} in {}", options.action, terminal_text(&workspace.state.setup.root.to_string_lossy()));
             for change in &plan.changes {
                 print_change(change, output.show_text);
+            }
+            for path in &plan.auto_share {
+                println!("Queue to share when confirmed: {}", terminal_text(path));
             }
             for link in &plan.links {
                 println!("Skill {} available to {:?} (previously {:?})", terminal_text(&link.skill), link.after, link.before);

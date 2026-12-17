@@ -10,18 +10,23 @@ type Screen = 'overview' | 'publish' | 'history' | 'access' | 'disconnect' | 'in
 type Props = {status: CloudStatus, back: () => void}
 
 export function CloudPanel({publish}: {publish?: boolean}) {
-  const {setup, reload, show, flow} = useDesk()
+  const {setup, reload, show, flow, sync} = useDesk()
   const connection = setup.cloud
+  const preferences = setup.sync
+  const operation = useAction()
   const [screen, go] = useState<Screen>(publish ? 'publish' : 'overview')
   const [result, setResult] = useState('')
-  const {data: status, busy, error, refresh} = useLoad(async () =>
-    connection && !connection.pending ? call('cloudStatus') : null, [connection?.device,connection?.pending])
-  const close = () => show()
+  const {data: status, busy, error, refresh} = useLoad(async () => {
+    if (!connection || connection.pending) return null
+    await reload()
+    return call('cloudStatus')
+  }, [connection?.device,connection?.pending,connection?.applied])
+  const close = () => { if (!operation.busy) show() }
   const back = () => {go('overview'); setResult(''); refresh()}
   const published = async (version: number) => {
     await reload()
     back()
-    setResult('Published version '+version+'. Each computer reviews it before applying.')
+    setResult('Published version '+version+'. Computers with automatic sync can pick it up now.')
   }
   if (!connection || connection.pending) return <CloudConnect initialName={setup.name} start={false} pending={!!connection}
     close={()=>{close(); void reload().catch(()=>undefined)}}
@@ -33,28 +38,68 @@ export function CloudPanel({publish}: {publish?: boolean}) {
     if (screen==='access') return <Access status={status} back={back} go={go}/>
     if (screen==='invite' || screen==='recovery') return <SaveInvite recovery={screen==='recovery'} back={back}/>
   }
-  const incoming = status && status.head > (status.applied ?? 0)
+  const incoming = !!status?.head && (status.head > (status.applied ?? 0) || (preferences?.enabled && !preferences.ready))
+  const automatic = !!preferences?.enabled
+  const waiting = busy || sync.running || operation.busy
+  const toggle = () => operation.act(async () => {
+    const next = await call('cloudAutomatic', {device:connection.device, enabled:!automatic})
+    await reload()
+    setResult(next.enabled ? 'Automatic sync is on.' : 'Automatic sync is off. Saved edits stay here until you publish them.')
+  })
+  const check = () => operation.act(async () => {
+    setResult('')
+    if (automatic && preferences.ready) {
+      const report = await sync.run()
+      if (report && report.state !== 'review') setResult(report.message)
+    }
+    refresh()
+  })
+  const apps = setup.agents.filter(app=>preferences?.targets.includes(app.id)).map(app=>app.name)
+  const review = status && sync.needsReview && sync.report?.head === status.head
+  const routine = automatic && preferences.ready && !incoming && !review
+  const synced = routine && !preferences.queued && !sync.error && !sync.running
   return <Dialog title="Private sync" close={close}
+    error={operation.error}
     actions={<>
-      <button className="button" onClick={close}>Done</button>
-      {status && !busy && !error && (incoming ?
+      {routine && status && !error && <button className="link" disabled={waiting} onClick={()=>go('publish')}>Change shared files</button>}
+      <span className="grow"/>
+      <button className={routine ? 'button primary' : 'button'} disabled={operation.busy} onClick={close}>Done</button>
+      {!routine && status && !waiting && !error && (incoming ?
         <button className="button primary" onClick={()=>flow({type:'cloudIncoming',version:status.head})}>Review update</button> :
         <button className="button primary" onClick={()=>go('publish')}>{status.head?'Review and publish':'Publish first version'}</button>)}
     </>}>
     {result && <Success>{result}</Success>}
+    {preferences && <div className="mini-stack">
+      <label className="check">
+        <input type="checkbox" checked={automatic} disabled={operation.busy || sync.running} onChange={toggle}/>
+        <span><strong>Automatic sync</strong><small>{!automatic ? 'Publish and review each version yourself on this computer.' :
+          !preferences.ready ? 'Review a version here first. Then SOPs syncs approved files while the app is open.' :
+          'While open, SOPs shares approved saves and applies updates. Private drafts stay here. Conflicts wait for review.'}</small></span>
+      </label>
+      {automatic && preferences.ready && <details>
+        <summary>{preferences.files.length} shared {preferences.files.length === 1 ? 'file' : 'files'} · {apps.length ? apps.join(', ') : 'Setup files only'}</summary>
+        {preferences.files.map(path=><div key={path}><code>{path}</code></div>)}
+        {status && !waiting && !error && <button className="link" onClick={()=>flow({type:'cloudIncoming',version:status.head})}>Review files and choose apps</button>}
+      </details>}
+      {preferences.queued && <small role="status">Saved changes are waiting to sync. Turning sync off cancels the upload and keeps your files.</small>}
+    </div>}
     {busy && <div role="status">Checking for new versions…</div>}
     {error && <>
       <Alert>{error}</Alert>
       <div className="row between wrap"><button className="link" onClick={()=>go('disconnect')}>Connection options</button>
-        <button className="button" onClick={back}>Try again</button></div>
+        <button className="button" disabled={waiting} onClick={check}>Try again</button></div>
     </>}
     {status && !busy && !error && <>
+      {review && <Alert>{sync.report?.message}</Alert>}
+      {review && !incoming && <button className="link" onClick={()=>flow({type:'cloudIncoming',version:status.head})}>Compare with the shared version</button>}
+      {sync.error && <Alert>{sync.error}</Alert>}
       <div className="row between wrap">
-        <div className="grow"><h3>{!status.head ? 'Ready to share' : incoming ? 'Version '+status.head+' is ready to review' : 'Latest shared version · '+status.head}</h3>
-          <p className="muted">{!status.head ? 'Publish your shared instructions when you’re ready.' : status.applied
-            ? 'Last matched on this computer · Version '+status.applied : 'No version applied here yet.'}</p>
+        <div className="grow"><h3>{!status.head ? 'Ready to share' : incoming ? 'Version '+status.head+' is ready to review' :
+          synced ? 'Up to date · Version '+status.head : 'Latest shared version · '+status.head}</h3>
+          {!synced && <p className="muted">{!status.head ? 'Publish your shared instructions when you’re ready.' : status.applied
+            ? 'Last matched on this computer · Version '+status.applied : 'No version applied here yet.'}</p>}
         </div>
-        <button className="button compact" onClick={back}><RefreshCw size={14}/>Check now</button>
+        <button className="button compact" disabled={waiting} onClick={check}><RefreshCw size={14}/>{sync.running ? 'Syncing…' : automatic && preferences.ready ? 'Sync now' : 'Check now'}</button>
       </div>
       <div className="boxed">
         {!!status.head && <button className="item" onClick={()=>go('history')}><History size={19}/><span className="grow"><strong>Version history</strong>
@@ -143,7 +188,7 @@ function SaveInvite({recovery, back}: {recovery: boolean, back: () => void}) {
       <p>{recovery ? 'If you lose this computer, use this file to add another owner. Store it somewhere private and separate. Replace it before it expires in one year.' :
         'This invitation lasts 15 minutes. Open it once on another computer, even on a different network.'}</p>
       <div className="note-box stack"><strong>Anyone with the file can {recovery ? 'become an owner' : 'join this workspace'}.</strong>
-        <p>They can read every published version and publish changes. {recovery && 'Owners can also invite and disconnect computers. '}Each computer still reviews updates before applying.</p></div>
+        <p>They can read every published version and publish changes. {recovery && 'Owners can also invite and disconnect computers. '}Their changes can update approved apps automatically.</p></div>
     </>}
   </Dialog>
 }

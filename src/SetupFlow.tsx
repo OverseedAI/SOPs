@@ -282,9 +282,14 @@ function Receive({id,version,name,info,reload,notify,flow,refreshDraft}:Props & 
   const review = data?.review
   useEffect(() => {
     if (!review || targets) return
+    if (version && info.setup?.sync?.files.length) {
+      const approved = info.setup.sync.targets
+      setTargets(review.apps.filter(a=>approved.includes(a.id) && a.enabled && !a.problem).map(a=>a.id))
+      return
+    }
     setTargets(review.apps.filter(a=>!a.problem && ((a.enabled && a.managed && a.verified) ||
       (!info.setup && a.installed && !a.exists && a.id !== 'hermes'))).map(a=>a.id))
-  },[targets,review,info.setup])
+  },[targets,review,info.setup,version])
   const plan = error ? undefined : review?.plan
   const changes = plan?.changes ?? []
   const visible = review?.apps.filter(a=>all || a.installed || a.enabled || !!targets?.includes(a.id)) ?? []
@@ -316,6 +321,10 @@ function Receive({id,version,name,info,reload,notify,flow,refreshDraft}:Props & 
       {review && <p className="muted">{version ? 'This is the latest shared version. Files outside this version stay here.' : review.name+' shared an update. Nothing here has changed yet.'}</p>}</div>
     {error && <Alert>{error} <button className="link" disabled={busy || action.busy} onClick={retry}>Refresh review</button></Alert>}
     {busy && <p role="status" className="muted">Checking files…</p>}
+    {version && info.setup?.sync?.enabled && <p className="note-box">
+      Automatic sync will share future saves to these files and apply updates to {names || 'setup files only'}.
+      Conflicts wait for review. You can turn this off in Manage → Private sync.
+    </p>}
     {version && info.setup?.external && <div className="note-box mini-stack">
       <strong>Saving updates your existing setup folder</strong>
       <code>{info.setup.root}</code>

@@ -2,6 +2,8 @@
 
 This is an optional, invite-only version store. People using the app can follow the [desktop walkthrough](../docs/preview.md#private-sync). Operators manage the service and backups. They do not need a copy of an owner's workspace key.
 
+Automatic sync defaults to on for each enrolled connection on each computer. Clients wait for the first explicit publish or receive review before syncing files. They use the existing encrypted version API for reviewed saves and clean incoming updates. The automatic sync preference, file approvals and upload queue live on the client. Automatic sync requires no server changes or database migration.
+
 ## Data and trust
 
 The [desktop and CLI client](../crates/core/src/cloud/mod.rs) keeps a workspace key and a separate device secret in the operating system credential store. The client encrypts the version, including file names, text and the sender label, with XChaCha20-Poly1305. It also encrypts the computer name shown in the access list. The version's authenticated context binds the workspace, computer, version number and request ID. The Go service stores ciphertext and returns it to authorized computers. It never executes a skill or sends a command to an agent.
@@ -53,6 +55,8 @@ read -r -p "Receive review ID: " review_id
 
 Enter fictional notes in the editor. Inspect each review and copy the ID from that same review. The ID changes when the reviewed inputs change. For scripts use the [review ID flow](../docs/preview.md#private-sync-commands). Test a competing change on the other profile, confirm a stale review fails and check the history after a restart. For a desktop check, use the same isolated profile with `pnpm exec tauri dev --features disposable-test` after installing the [desktop prerequisites](../README.md#build-locally).
 
+With those two disposable profiles, confirm the first publish and receive establish automatic sync. On Orchid, edit the shared file again and confirm `apply --sources-only`. Run `cloud sync --yes` on Orchid, then on Cedar. Confirm a new version in `cloud history`, the received source edit and the local recovery entry on Cedar. Use `cloud local` and `cloud status` to check preferences. Queue another fictional edit, run `cloud automatic off --yes`, and confirm a single sync pass keeps the edit local and leaves the latest version alone. Confirm you can still publish and receive with explicit review. See the [desktop release checks](../docs/specs/desktop.md#automatic-private-sync) for retry and review cases.
+
 Stop the server with Ctrl+C in the first terminal. Run `"${compose[@]}" down`. Only for a disposable trial, add `--volumes` to delete its test database. Remove the trial folder after stopping all clients. The Docker build runs the fast Go tests. The manual walkthrough stays outside the automated suite.
 
 ## Deploy on DigitalOcean
@@ -97,7 +101,7 @@ Merge the map in `owner/bootstraps.json` into the service's encrypted `SOPS_BOOT
 
 ## Service contract
 
-The API uses JSON. Except for health, opening an invitation and enrollment, calls require the computer's bearer token. Each authorized request resolves its workspace from the token. Writes are serialized by workspace. The client generates a fresh random request ID and encrypts the complete version against its parent number plus one. If two computers publish against the same parent, only the first wins. An exact transport retry returns the original version. A fresh publication needs a fresh review.
+The API uses JSON. Except for health, opening an invitation and enrollment, calls require the computer's bearer token. Each authorized request resolves its workspace from the token. Writes are serialized by workspace. The client generates a fresh random request ID and encrypts the complete version against its parent number plus one. If two computers publish against the same parent, only the first wins. An exact transport retry returns the original version. A conflicting write returns the client to review.
 
 | Operation | Effect |
 | --- | --- |

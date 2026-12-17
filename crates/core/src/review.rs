@@ -51,8 +51,11 @@ pub struct LinkChange {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Review {
     pub token: String,
+    #[serde(default)]
+    pub auto_share: Vec<String>,
     pub options: Options,
     pub changes: Vec<Change>,
     pub links: Vec<LinkChange>,
@@ -314,9 +317,14 @@ impl Review {
 
 impl Workspace {
     pub fn review(&self, options: Options) -> Result<Review> {
+        self.plan(options, true)
+    }
+
+    pub(crate) fn plan(&self, options: Options, local: bool) -> Result<Review> {
         self.writable()?;
         let mut plan = Review {
             options,
+            auto_share: vec![],
             changes: vec![],
             links: vec![],
             retained: BTreeSet::new(),
@@ -330,6 +338,9 @@ impl Workspace {
             Action::Restore => plan.restore(self)?,
             Action::Apply => {
                 plan.record_sources(self)?;
+                if local {
+                    plan.auto_share = crate::cloud::automatic::shared_edits(self, &plan.changes);
+                }
                 for id in plan.options.targets.clone() {
                     if let Err(error) = plan.record_app(self, &id, true) {
                         plan.blocked.push(error.to_string());

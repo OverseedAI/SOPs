@@ -41,10 +41,13 @@ export type CloudStatus = Omit<CloudConnection, 'pending'> & {
 }
 export type InvitationReview = { origin: string, path: string | null, proof: string }
 export type CloudVersion = { version: number, device: string, created: number }
-export type Publication = { token: string, parent: number, recipients: CloudDevice[], before: Edition | null, after: Edition, published: number | null }
+export type Publication = { token: string, parent: number, recipients: CloudDevice[], before: Edition | null, after: Edition, published: number | null, automatic: boolean, targets: string[] }
+export type SyncPreferences = {enabled: boolean, ready: boolean, queued: boolean, files: string[], targets: string[]}
+export type SyncReport = {state: 'off' | 'setup' | 'current' | 'published' | 'received' | 'review', head: number, message: string}
 
 export type Setup = {
   cloud: CloudConnection | null
+  sync: SyncPreferences | null
   name: string
   host: string
   root: string
@@ -121,6 +124,7 @@ export type LinkChange = { skill: string, before: string[], after: string[] }
 
 export type Review = {
   token: string
+  autoShare: string[]
   options: Options
   changes: Change[]
   links: LinkChange[]
@@ -210,6 +214,8 @@ type Commands = {
   cloudInspect: [{ code?: string }, InvitationReview | null]
   cloudJoin: [{ name: string, proof: string, code?: string, path: string | null }, CloudConnection]
   cloudStatus: [void, CloudStatus]
+  cloudAutomatic: [{device: string, enabled: boolean}, SyncPreferences]
+  cloudSync: [{device: string}, SyncReport]
   cloudInvite: [{ recovery: boolean }, {invite: Invitation, path: string} | null]
   cloudRevoke: [Id & { invitation: boolean }, void]
   cloudLeave: [{ forget: boolean }, void]
@@ -235,7 +241,7 @@ type Commands = {
 const pendingChanges = new Set<Promise<unknown>>()
 const writes = new Set<keyof Commands>([
   'start', 'save', 'movePassage', 'undoMove', 'discard', 'apply', 'setAgent', 'removeAgent',
-  'cloudJoin', 'cloudInvite', 'cloudRevoke', 'cloudLeave', 'cloudPublish', 'cloudReceive',
+  'cloudJoin', 'cloudInvite', 'cloudRevoke', 'cloudLeave', 'cloudPublish', 'cloudReceive', 'cloudAutomatic', 'cloudSync',
   'linkSkill', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
 ])
 
@@ -248,8 +254,9 @@ export function call<K extends keyof Commands>(
 ): Promise<Commands[K][1]> {
   const request = invoke<Commands[K][1]>('run', { request: { op, ...args[0] } })
   if (!writes.has(op)) return request
-  pendingChanges.add(request)
-  return request.finally(() => pendingChanges.delete(request))
+  const pending = op === 'cloudSync' ? request.catch(() => undefined) : request
+  pendingChanges.add(pending)
+  return request.finally(() => pendingChanges.delete(pending))
 }
 
 export function toggle(items: string[], item: string) {

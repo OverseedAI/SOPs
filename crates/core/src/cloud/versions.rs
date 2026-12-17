@@ -1,4 +1,6 @@
-use super::{crypto::valid_id, local, Device, Session, DISCONNECTED, INCONSISTENT};
+use super::{
+    automatic, crypto::valid_id, local, Device, Session, Status, DISCONNECTED, INCONSISTENT,
+};
 use crate::{
     history::Receipt,
     pairing::{allowed_note, applied_notes, Delivery, Edition, Incoming},
@@ -29,6 +31,8 @@ pub struct Publication {
     pub before: Option<Edition>,
     pub after: Edition,
     pub published: Option<u64>,
+    pub targets: BTreeSet<String>,
+    pub automatic: bool,
 }
 
 fn context(workspace: &str, device: &str, version: u64, request: &str) -> String {
@@ -36,7 +40,7 @@ fn context(workspace: &str, device: &str, version: u64, request: &str) -> String
 }
 
 impl Session<'_> {
-    fn checkout(&self, number: u64) -> Result<Edition> {
+    pub(super) fn checkout(&self, number: u64) -> Result<Edition> {
         ensure!(
             (1..=10000).contains(&number),
             "Choose an available version."
@@ -67,7 +71,12 @@ impl Session<'_> {
         Ok(edition)
     }
 
-    fn append(&mut self, parent: u64, edition: &Edition, from_disk: bool) -> Result<u64> {
+    pub(super) fn append(
+        &mut self,
+        parent: u64,
+        edition: &Edition,
+        from_disk: bool,
+    ) -> Result<u64> {
         let conn = &self.record.connection;
         let request = Uuid::new_v4().to_string();
         let aad = context(&conn.workspace, &conn.device, parent + 1, &request);
@@ -117,7 +126,7 @@ pub fn version(profile: &Profile, number: u64) -> Result<Edition> {
     Session::start(profile)?.checkout(number)
 }
 
-fn shareable(ws: &Workspace, origin: &str, path: &str) -> bool {
+pub(super) fn shareable(ws: &Workspace, origin: &str, path: &str) -> bool {
     let ledger = &ws.state.ledger;
     !ledger.received.contains(path)
         || ledger
@@ -137,12 +146,17 @@ pub fn choices(profile: &Profile) -> Result<Vec<String>> {
         .collect())
 }
 
-fn selected_edition(ws: &Workspace, origin: &str, selected: BTreeSet<String>) -> Result<Edition> {
+pub(super) fn selected_edition(
+    ws: &Workspace,
+    status: &Status,
+    selected: BTreeSet<String>,
+) -> Result<Edition> {
     ws.writable()?;
+    let origin = fingerprint(&(&status.origin, &status.workspace))?;
     let mut files = BTreeMap::new();
     for path in selected.into_iter().chain([SHARED.to_owned()]) {
         ensure!(
-            allowed_note(&path) && shareable(ws, origin, &path),
+            allowed_note(&path) && shareable(ws, &origin, &path),
             "Share only your own instructions and text skills, or files from this workspace."
         );
         let text = ws
@@ -155,7 +169,13 @@ fn selected_edition(ws: &Workspace, origin: &str, selected: BTreeSet<String>) ->
         files.insert(path, text);
     }
     let edition = Edition {
-        name: ws.state.setup.name.clone(),
+        name: status
+            .devices
+            .iter()
+            .find(|d| d.device == status.device)
+            .context(INCONSISTENT)?
+            .name
+            .clone(),
         revision: fingerprint(&files)?,
         files,
     };
@@ -174,6 +194,13 @@ pub fn publish(
     let parent = status.head;
     let before = (parent > 0).then(|| session.checkout(parent)).transpose()?;
     let key = fingerprint(&(&status.origin, &status.workspace))?;
+    let ws = profile.inspect_state()?;
+    let tracking = automatic::Tracking::load(&ws, &status.device);
+    let targets = if restore.is_some() {
+        BTreeMap::new()
+    } else {
+        tracking.publication_targets(&ws)?
+    };
     let after = if let Some(version) = restore {
         ensure!(
             selected.is_empty() && version < parent,
@@ -181,16 +208,7 @@ pub fn publish(
         );
         session.checkout(version)?
     } else {
-        let ws = profile.inspect_state()?;
-        let mut edition = selected_edition(&ws, &key, selected)?;
-        edition.name = status
-            .devices
-            .iter()
-            .find(|d| d.device == status.device)
-            .context(INCONSISTENT)?
-            .name
-            .clone();
-        edition
+        selected_edition(&ws, &status, selected)?
     };
     let token = fingerprint(&(
         "cloud-publish",
@@ -201,6 +219,8 @@ pub fn publish(
         before.as_ref().map(|e| &e.revision),
         &after,
         restore,
+        &targets,
+        tracking.enabled,
     ))?;
     let published = if let Some(approval) = confirm {
         ensure!(
@@ -214,7 +234,13 @@ pub fn publish(
             "These files are already published."
         );
         profile.ensure_active()?;
-        Some(session.append(parent, &after, restore.is_none())?)
+        let version = session.append(parent, &after, restore.is_none())?;
+        if restore.is_some() {
+            automatic::pause_after_restore(profile, &status.device)?;
+        } else {
+            automatic::published(profile, &status.device, version, &after.files, &targets)?;
+        }
+        Some(version)
     } else {
         None
     };
@@ -225,6 +251,8 @@ pub fn publish(
         before,
         after,
         published,
+        targets: targets.into_keys().collect(),
+        automatic: tracking.enabled,
     })
 }
 
@@ -245,6 +273,9 @@ pub fn receive(
     let source = fingerprint(&(&status.origin, &status.workspace))?;
     let id = fingerprint(&(&status.device, version))?;
     let mut ws = profile.open()?;
+    let tracking = automatic::Tracking::load(&ws, &status.device);
+    tracking.compare_sources(&mut ws);
+    let approved = automatic::target_paths(&ws, &targets)?;
     let incoming = Delivery {
         id: &id,
         source: Some(&source),
@@ -260,6 +291,7 @@ pub fn receive(
     if incoming.1.is_some() {
         session.record.connection.applied = Some(version);
         session.save().context("Applied locally. Check History before retrying because the connection record could not be saved.")?;
+        tracking.received(&mut ws, version, &incoming.0.files, approved)?;
     }
     Ok(incoming)
 }

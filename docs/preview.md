@@ -4,7 +4,7 @@
 
 Use a copy of the sample folder and fictional instructions for this preview. The local builds have no publisher signature. Public distribution is pending publisher signing. A 0.1.0 installation needs one manual upgrade to get the updater.
 
-[What’s new in the 0.3.0-preview.2 local preview](releases/0.3.0-preview.2.md)
+[What’s new in the 0.3.0-preview.3 local preview](releases/0.3.0-preview.3.md)
 
 ## Update SOPs
 
@@ -30,7 +30,7 @@ Choose **Manage → Setup folder… → Open an existing setup folder**. On firs
 
 SOPs uses the files in that folder directly. **Instructions** opens the same document as `agents edit`. Opening the folder leaves the source files alone. Each setup keeps its own drafts, backups and computer connections. Switching setups leaves your previous drafts where they were.
 
-To keep using `agents sync` for distribution, leave apps disconnected or uncheck them in **Review changes**. Check the source edits and choose **Save setup files**. SOPs keeps the existing app files as they are. Existing skill links point directly at the source, so a saved skill edit can be visible immediately.
+To use `agents sync` for distribution, leave apps disconnected or uncheck them in **Review changes**. Check the source edits and choose **Save setup files**. SOPs keeps the existing app files as they are. Existing skill links point directly at the source, so a saved skill edit can be visible immediately. If this setup also uses Private sync, turn **Automatic sync** off there to keep these saves out of automatic publication.
 
 Other tools that sync the folder can still distribute saved source edits. Run `agents sync` separately when you’re ready to distribute the change. Check the whole checkout first because that command can commit unrelated changes. SOPs never runs the folder’s setup scripts. If a file changes outside SOPs while you have a draft, compare the two versions before applying.
 
@@ -68,33 +68,47 @@ For subsequent changes, apply locally on the first computer and open the recipie
 
 ## Private sync
 
-Use this if you want shared history or the other computer is usually offline. If you want to send different instructions to different computers, use [nearby sharing](#add-a-computer) instead. All members of a private workspace can read **every published version** and publish changes.
+Use Private sync for shared history and computers on different networks. Your setup stays local until you enroll or choose Nearby sharing. All members of a private workspace can read **every published version** and publish changes. [Nearby sharing](#add-a-computer) lets you choose what to share with each recipient.
 
 ### Connect and share
 
-1. Choose **Manage → Private sync → Open invitation…**. On a new computer, choose **Open a private invitation** at launch. An owner file starts the workspace. An invitation from another computer joins an existing one. Check the server with the owner and confirm your computer name. Joining leaves assistant files alone.
+1. Choose **Manage → Private sync → Open invitation…**. On a new computer, choose **Open a private invitation** at launch. An owner file starts the workspace. An invitation from another computer joins an existing one. Check the server with the owner and confirm your computer name. **Automatic sync** is on by default for this connection on this computer. Joining leaves local files and published history alone.
 2. If you are the owner, choose **Save a recovery file** and keep the file in a secure place separate from this computer. It grants owner access once and expires in one year. Make a replacement after use or before expiry. To replace a live file, cancel it under **Unused files** first. Losing all owner keys and recovery access can permanently lock you out of administration.
-3. In **Review changes**, choose **Apply locally** or **Save setup files** if no apps are selected. Return to **Manage → Private sync**. Choose **Publish first version** or **Review and publish**. Check each difference and who can read it before confirming. A failed or interrupted publication can be checked in **Version history** before you retry.
+3. On the first computer, use **Review changes** to confirm **Apply locally** or **Save setup files** if no apps are selected. Return to **Manage → Private sync** and choose **Publish first version**. Review the files, who can read them and which enabled, verified managed apps can receive automatic updates here. Check **Version history** before retrying a failed or interrupted publication.
 4. To add a computer, choose **Invite a computer** and transfer the single-use file privately. It expires in 15 minutes. On that computer, follow step 1. **Computers and access** lets an owner cancel unused files and remove computers. Removing access leaves existing local copies and keys on that computer.
-5. On the receiving computer, open **Review update**. Read the proposed changes and choose the apps to update. Use the footer link to jump to a decision, then approve any replacements you want. With no app selected, **Save instructions here** saves only the setup sources. Other tools can still distribute saved edits in an existing setup folder.
+5. On the receiving computer, open **Review update**. Read the proposed changes and choose the apps to update. Use the footer link to jump to a decision, then approve any replacements you want. SOPs remembers the apps you chose for future updates. With no app selected, **Save instructions here** saves the setup sources and future automatic updates here affect only those sources. Other tools can still distribute saved edits in an existing setup folder.
 
-While open, the desktop app checks for new versions periodically and shows a badge on **Manage**. **Check now** refreshes on demand. Each computer applies changes separately. A published version tells you what is available. It makes no claim about the files on another computer.
+### Automatic sync
+
+After your first review, **Review changes** lists the files that will sync. **Apply and sync** saves your changes and updates the selected local apps. With no apps selected, choose **Save and sync**. Both actions queue edits to the shared files shown. Saving a draft with ⌘S or Ctrl+S always keeps it private.
+
+SOPs checks on launch, after saving, about once a minute while open, on reconnect and when you choose **Sync now**. It pauses while you type or review changes. After an outage, SOPs retries the latest approved save for each queued file. It compares the file on disk with the approved content before uploading.
+
+To change what the workspace shares, choose **Change shared files**. To change which apps receive updates here, expand the shared file count and choose **Review files and choose apps**.
+
+Incoming changes apply automatically when the shared file list is unchanged and the local sources and approved app files are clean. Find backups and records in **Manage → History and recovery**. Added or removed files, changes to local sources or outputs, drafts touching shared files, unapproved destinations and conflicts stop automatic sync for review. SOPs preserves your local work and leaves merging to you. Choose **Review update** to compare the incoming version or **Review what’s on this computer for publication** to inspect and publish a different local version.
+
+To switch to manual updates, turn **Automatic sync** off under **Manage → Private sync**. This cancels queued uploads and keeps saved edits. You can still publish a version or review and apply one from another computer. **Check now** refreshes the available version when automatic sync is off or still waiting for its first review.
 
 ### What is included
 
-Each version contains `shared/core.md`. Choose any additional `agents/<app>/extra.md` and shared skill notes (`.md` or `.txt` with their `SKILL.md`). Recheck the selection each time. Leaving a file out of a later version preserves its history and copies already saved elsewhere. Computer-specific files, separate memory policies, skill scripts, private drafts, local backups, app settings and secret stores stay local. Review the text itself for sensitive information. Automatic checks can miss it.
+Each version contains `shared/core.md`. When publishing manually, choose any additional `agents/<app>/extra.md` and shared skill notes (`.md` or `.txt` with their `SKILL.md`). Review the selection and the text for sensitive information. Leaving a file out of a later version preserves its history and copies already saved elsewhere. Automatic publication uses the existing file list and skips arbitrary external edits, new paths, local restores and newly linked apps. Private drafts, computer-specific files, separate memory policies, skill scripts, local backups, app settings and secret stores stay local.
 
 ### Restore or disconnect
 
-Choose **Version history**, open an older version, then choose **Review restore**. Publishing the restore adds a new numbered version. Choose **Review update** to bring it to this computer. For a local mistake use **Manage → History and recovery**. Keep an independent backup of your setup folder and recovery files. The server stores only the history you chose to publish.
+Choose **Version history**, open an older version, then choose **Review restore**. Publishing the restore adds a new numbered version. Choose **Review update** to apply it on the computer that published it. Other computers can receive it automatically if their files are clean and the shared file list and approved destinations still match. For a local mistake use **Manage → History and recovery**. Keep an independent backup of your setup folder and recovery files. The server stores published versions.
 
 Open **Computers and access → Disconnect this computer…** to leave. Transfer ownership with a recovery file before disconnecting the only owner. If enrollment was interrupted, retry using the same file and name. After an owner removes this computer, use **Connection options** to forget its saved connection. Forgetting keys locally cannot revoke server access.
 
 ### Moving from earlier previews
 
-SOPs no longer runs Git commands, reads remotes or schedules pulls. An existing checkout remains an ordinary setup folder. Your drafts, recovery copies and earlier operation records stay available. If a previous push failed, resolve any unpublished local commit with your usual Git tool. No folder, credential or history is uploaded during upgrade. An owner must deliberately publish the first version. Keep external automation in mind when applying incoming files to an existing folder.
+SOPs no longer runs Git commands, reads remotes or schedules pulls. An existing checkout remains an ordinary setup folder. Your drafts, recovery copies and earlier operation records stay available. If a previous push failed, resolve any unpublished local commit with your usual Git tool. Upgrading leaves local files and published history untouched. In an enrolled setup, use **Publish first version** or **Review update** to start automatic sync on this computer. Keep external automation in mind when applying incoming files to an existing folder.
 
 ## Verification
+
+### 0.3.0-preview.3
+
+Three isolated setups exercised a local PostgreSQL 17 workspace. The macOS desktop queued a reviewed edit, picked up an incoming version in the open editor and recovered the latest approved offline save. The CLI checked setup-only updates, simultaneous writers, an interrupted acknowledgement, changes to the shared file list, private drafts, outside edits, opt-out, upgrade and restore. Windows x64 and Linux ARM64 passed Rust workspace compile checks in Docker.
 
 ### 0.3.0-preview.2
 
@@ -201,6 +215,7 @@ Run `sopsctl cloud --help` for the full list. Start from an initialized setup. T
 
 ```sh
 sopsctl cloud join --server https://sync.example.com --name Laptop --code-file ./Owner.sops-invite
+sopsctl cloud local
 sopsctl cloud status
 sopsctl cloud invite --output "$HOME/Laptop.sops-invite"
 sopsctl cloud publish --include agents/codex/extra.md --dry-run --show-text
@@ -208,6 +223,11 @@ sopsctl cloud history
 sopsctl cloud version 1 --show-text
 sopsctl cloud receive 1 --agent codex --dry-run --show-text
 sopsctl cloud publish --restore 1 --dry-run --show-text
+sopsctl cloud automatic off --yes
+sopsctl cloud automatic on --yes
+sopsctl cloud sync --yes
 ```
 
-For publish and receive, repeat the exact selection with `--confirm "$review_id"` in place of `--dry-run` after review. The CLI includes the shared file and only the extra paths named with `--include` for each new publication. An omitted path can disappear from the next version. Review `removedPaths`. Without `--agent`, receive saves only the setup files. A restore needs a version older than the latest. `cloud local` works offline.
+For manual publish and receive, repeat the exact selection with `--confirm "$review_id"` after reviewing the dry run. A manual publication includes the shared file and only the extra paths named with `--include`. An omitted path can disappear from the next version. Review `removedPaths`. Without `--agent`, receive saves only the setup files and remembers that choice. A restore needs a version older than the latest.
+
+`cloud local` reports the saved connection and automatic sync preferences offline. `cloud status` includes those preferences alongside workspace status. `cloud automatic on` and `cloud automatic off` change the preference for this connection on this computer. `cloud sync --yes` runs one pass using the saved preference and prior review, then exits. It can publish queued edits or apply a clean incoming version. Only the open desktop app checks periodically.

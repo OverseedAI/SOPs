@@ -61,9 +61,13 @@ Use the first packaged build as the baseline. Compare subsequent builds on the s
 
 Use the [Rust client](../../crates/core/src/cloud/mod.rs) for enrollment, encryption, review, publication and restore. A [Go service and PostgreSQL](../../cloud/README.md) store encrypted whole versions behind an invitation-only API. Local editing remains available while offline. Never route desktop setup or sharing through a shell, a Git remote or a mandatory account.
 
-Keep the shared encryption key and a unique per-computer authorization secret in macOS Keychain, Windows Credential Manager or the Linux Secret Service. Require verified HTTPS. Fail closed when secure storage is unavailable. The disposable test feature permits separate fixture files and loopback HTTP only for explicitly isolated profiles.
+Keep the shared encryption key and a unique per-computer authorization secret in macOS Keychain, Windows Credential Manager or the Linux Secret Service. Require verified HTTPS. Fail closed when secure storage is unavailable. Disposable builds require an explicit `SOPS_PROFILE` folder. Only that mode permits separate fixture files and loopback HTTP.
 
-Review the current version and audience before publishing. A stale parent or changed membership requires fresh approval. A restore appends a new version. Never silently delete omitted files on the receiving computer. Never treat private workspace access as evidence that an assistant has read a file. Keep the software updater and sync credentials independent.
+Review the current version and audience before manual publication. A stale parent or changed membership invalidates a manual review. A restore appends a new version. Never silently delete omitted files on the receiving computer. Never treat private workspace access as evidence that an assistant has read a file. Keep the software updater and sync credentials independent.
+
+Keep automatic sync state local to each connection and computer. Default it to on after enrollment. Joining or upgrading leaves local files and published history untouched until the first explicit review establishes the shared file set and approved local destinations. Queue confirmed edits to existing shared sources by content hash and verify the bytes from disk on retry. Incoming versions with the same file set can apply when local sources and approved destinations are clean. Stop on conflicts and preserve local work. Use the existing encrypted version API and PostgreSQL schema for automatic sync.
+
+The desktop checks on launch, after a confirmed save, about once a minute while open, on reconnect and on **Sync now**. Pause background checks during editing, review and setup. Space out retries after repeated failures. The CLI runs one pass on request and exits. Switching off automatic sync clears the upload queue and preserves manual publication and review.
 
 ## Nearby computers
 
@@ -88,10 +92,14 @@ These examples use the preview CLI in an interactive terminal. For automation, s
 | Join using a private interactive prompt | `sopsctl computers join` |
 | Edit shared instructions as a draft | `sopsctl edit --shared` |
 | Edit only the Codex addition on this computer | `sopsctl edit --agent codex --here` |
-| Preview the combined result and show each source | `sopsctl preview --agent codex --here --sources` |
+| Preview the combined result and show each source | `sopsctl preview --agent codex --here --sources --show-text` |
 | Review changes without writing | `sopsctl apply --agent codex --here --dry-run` |
 | Confirm the reviewed change on this computer | `sopsctl apply --agent codex --here` |
-| Inspect the connected private workspace | `sopsctl cloud status` |
+| Inspect the connected private workspace and sync preference | `sopsctl cloud status` |
+| Inspect the saved connection and sync preference offline | `sopsctl cloud local` |
+| Turn automatic sync off here | `sopsctl cloud automatic off --yes` |
+| Turn automatic sync back on here | `sopsctl cloud automatic on --yes` |
+| Run one automatic sync pass | `sopsctl cloud sync --yes` |
 | Review a private publication | `sopsctl cloud publish --include agents/codex/extra.md --dry-run` |
 | Review a private update here | `sopsctl cloud receive 3 --agent codex --dry-run` |
 | Inspect published history | `sopsctl cloud history` |
@@ -100,7 +108,7 @@ These examples use the preview CLI in an interactive terminal. For automation, s
 
 Make manual changes explicit about their destination. To replace a shared rule, edit its source or narrow its scope. Appending conflicting text cannot guarantee an override. Detect edits made in another editor or terminal and offer a comparison before overwriting them.
 
-Both clients use the same drafts, locks, validation, file backups and history. A changed source invalidates a pending review. Support `--help`, predictable exit codes and redacted `--json` output for status and automation. In noninteractive use, refuse writes without an explicit target and a matching reviewed change identifier. Never ask the user to paste a secret into a command.
+Both clients use the same drafts, locks, validation, file backups and history. A changed source invalidates a pending review. Support `--help`, predictable exit codes and redacted `--json` output for status and automation. In noninteractive use, reviewed writes require an explicit target and a matching reviewed change identifier. Changing the automatic sync preference or running a single pass requires `--yes` in noninteractive use. Never ask the user to paste a secret into a command.
 
 ## Existing configurations
 

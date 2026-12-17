@@ -95,6 +95,7 @@ pub struct Ledger {
     pub received: BTreeSet<String>,
     pub cloud_origins: BTreeMap<String, String>,
     pub incoming_hashes: BTreeMap<String, String>,
+    pub(crate) automatic_sync: Option<crate::cloud::automatic::Tracking>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -274,6 +275,10 @@ impl Profile {
         if let Some(dir) = env::var_os("SOPS_PROFILE") {
             return Self::isolated(PathBuf::from(dir));
         }
+        ensure!(
+            !cfg!(feature = "disposable-test"),
+            "Set SOPS_PROFILE to an isolated test folder before running a disposable build."
+        );
         Self::selected(
             dirs::data_local_dir()
                 .context("Local app data is unavailable.")?

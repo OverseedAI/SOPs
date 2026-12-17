@@ -4,6 +4,7 @@ import { call, problem, shared, skillOf, type Source, type Summary } from './api
 import { Alert, Mark, Menu } from './components/Controls'
 import { DeskContext, useDesk, type Desk, type Flow, type Page, type Panel } from './desk'
 import type { EditorHandle } from './editor/MarkdownEditor'
+import { usePrivateSync } from './usePrivateSync'
 import { useDraft } from './useDraft'
 import { AppUpdates, takePosition, UpdateButton, useAppUpdates } from './AppUpdates'
 import { SetupFlow } from './SetupFlow'
@@ -172,6 +173,9 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
     return () => window.clearInterval(interval)
   },[receivers,reload,flow])
 
+  const paused = !!flow || !!panel || updates.open || !draft.doc || draft.doc.dirty || draft.saving || !!setup?.readOnly
+  const sync = usePrivateSync(setup, paused, reload, draft.refresh)
+
   if (!info) return <main className="boot"><Mark large />{error ? <>
     <Alert>{error}</Alert><button className="button" onClick={() => task(reload)}>Try again</button>
   </> : <p role="status">Opening SOPs…</p>}</main>
@@ -200,7 +204,7 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
   const changes = new Set([...setup.drafts, ...setup.linkDrafts.map(id => 'shared/skills/' + id + '/SKILL.md'),
     ...(draft.doc?.dirty ? [draft.doc.id] : [])]).size
   const context:Desk = {
-    ...actions, setup, page, pageTo, panel, show, source, editor, focusRequest, draft,
+    ...actions, setup, sync, page, pageTo, panel, show, source, editor, focusRequest, draft,
     agent, host: host || setup.host, target: (a,h) => {setAgent(a);setHost(h)},
     changes,revision, review: (action = 'apply') => task(async () => { await draft.save(); show({type:'review', action}) }),task
   }
@@ -229,41 +233,8 @@ function Brand() {
 }
 
 function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
-  const {page,pageTo,show,info,draft,task,review,flow,setup,panel:opened} = useDesk()
-  const [latest,setLatest] = useState(0)
-  const device = setup.cloud && !setup.cloud.pending ? setup.cloud.device : null
-  const applied = setup.cloud?.applied ?? 0
-  const syncing = opened?.type === 'cloud'
-  useEffect(() => {
-    if (syncing) return
-    setLatest(0)
-    if (!device) return
-    let active = true
-    let checking = false
-    let last = 0
-    const check = async () => {
-      if (checking || document.hidden || Date.now() - last < 60000) return
-      checking = true
-      last = Date.now()
-      try {
-        const status = await call('cloudStatus')
-        if (active && status.device===device) setLatest(status.head)
-      } catch {
-        last = 0
-      } finally { checking = false }
-    }
-    const interval = window.setInterval(check, 300000)
-    window.addEventListener('focus',check)
-    window.addEventListener('online',check)
-    void check()
-    return () => {
-      active = false
-      window.removeEventListener('focus',check)
-      window.removeEventListener('online',check)
-      window.clearInterval(interval)
-    }
-  },[device,applied,syncing])
-  const cloudUpdate = !!device && latest>applied
+  const {page,pageTo,show,info,draft,task,review,flow,sync} = useDesk()
+  const cloudUpdate = sync.needsReview || !!sync.error
   const shortcut = info.system === 'macos' ? '⌘' : 'Ctrl+'
   const active = info.computers.filter(c => c.incoming).length
   function panel(p:Panel) {
@@ -283,7 +254,7 @@ function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
         <button onClick={() => panel({type:'manageDrafts'})}>Private edits</button>
         <hr/>
         <button onClick={() => panel({type:'agents'})}>Connected apps</button>
-        <button onClick={() => panel({type:'cloud'})}>Private sync {cloudUpdate && <small>Version {latest} ready</small>}</button>
+        <button onClick={() => panel({type:'cloud'})}>Private sync {sync.label && <small>{sync.label}</small>}</button>
         <button onClick={() => panel({type:'computers'})}>Computers {active ? '('+active+' updates)' : ''}</button>
         <button onClick={() => panel({type:'history'})}>History and recovery</button>
         <button onClick={() => panel({type:'diagnostics'})}>Memory and settings</button>

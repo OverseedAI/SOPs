@@ -3,7 +3,7 @@ use crate::{
     Output,
 };
 use anyhow::{ensure, Context, Result};
-use clap::{Args, Subcommand};
+use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{json, Value};
 use sops_core::{cloud, pairing::Edition, profile::Profile};
 use std::{
@@ -20,6 +20,17 @@ pub enum Command {
     Local,
     #[command(about = "Show the cloud workspace, devices and outstanding invitations")]
     Status,
+    #[command(about = "Change automatic sync on this computer")]
+    Automatic {
+        setting: AutomaticSetting,
+        #[arg(long, help = "Confirm the local preference change")]
+        yes: bool,
+    },
+    #[command(about = "Run one automatic sync pass and exit")]
+    Sync {
+        #[arg(long, help = "Confirm running automatic sync")]
+        yes: bool,
+    },
     #[command(
         about = "Join a cloud workspace after approving its server",
         after_help = "Example: sopsctl cloud join --name Laptop --server https://sync.example.com --code-file ./invite.sops-invite"
@@ -104,6 +115,12 @@ pub enum Command {
         after_help = "Examples:\n  sopsctl cloud receive 3 --agent codex --dry-run\n  sopsctl cloud receive 3 --agent codex --overwrite codex --dry-run\n  sopsctl cloud receive 3 --agent codex --overwrite codex --confirm REVIEW_ID"
     )]
     Receive(Receive),
+}
+
+#[derive(Clone, ValueEnum)]
+pub enum AutomaticSetting {
+    On,
+    Off,
 }
 
 #[derive(Args)]
@@ -225,6 +242,32 @@ fn acknowledge(yes: bool, question: &str, output: &Output) -> Result<bool> {
     Ok(read_prompt(&format!("{question} [y/N] "))?.eq_ignore_ascii_case("y"))
 }
 
+fn active_connection(profile: &Profile) -> Result<cloud::Connection> {
+    let connection = cloud::local(profile)
+        .context("Could not read the saved cloud connection.")?
+        .context("Join a cloud workspace with sopsctl cloud join first.")?;
+    ensure!(
+        !connection.pending,
+        "Connection pending. Retry joining with the same invitation."
+    );
+    Ok(connection)
+}
+
+fn print_preferences(preferences: &cloud::Preferences) {
+    let setting = if preferences.enabled { "on" } else { "off" };
+    println!("Automatic sync is {setting} on this computer.");
+    if preferences.enabled && !preferences.ready {
+        println!("Automatic sync is waiting for the first version review.");
+    }
+    if preferences.queued {
+        println!("Local changes are queued to share.");
+    }
+}
+
+fn preference_info(preferences: &cloud::Preferences) -> Value {
+    json!(preferences)
+}
+
 fn edition_info(edition: &Edition, show_text: bool) -> Value {
     let mut info = json!({
         "name": edition.name,
@@ -262,6 +305,7 @@ fn publish(
             "parent": publication.parent, "restore": restore, "reviewId": publication.token,
             "connectedComputers": publication.recipients.len(), "lastMatched": connection.applied,
             "published": publication.published, "removedPaths": removed,
+            "automatic": publication.automatic, "targets": publication.targets,
             "before": before.map(|edition| edition_info(edition, output.show_text)),
             "after": edition_info(after, output.show_text),
         }),
@@ -280,6 +324,9 @@ fn publish(
                 "{} connected computers and future invitees can read published history.",
                 publication.recipients.len()
             );
+            if restore.is_none() && publication.automatic {
+                println!("Future saves to these files sync automatically. Local app targets: {:?}", publication.targets);
+            }
             if restore.is_none() && publication.parent > connection.applied.unwrap_or(0) {
                 println!("The latest version hasn't been applied here. Check whether these changes undo someone else's work.");
             }
@@ -319,6 +366,7 @@ fn receive(profile: &Profile, args: Receive, output: &Output) -> Result<()> {
         .setup
         .root;
     let targets: BTreeSet<_> = args.agent.into_iter().collect();
+    let automatic = cloud::preferences(profile)?.enabled;
     let (incoming, receipt) = cloud::receive(
         profile,
         args.version,
@@ -341,7 +389,7 @@ fn receive(profile: &Profile, args: Receive, output: &Output) -> Result<()> {
         .collect();
     output.print(
         json!({
-            "version": args.version, "destination": destination, "targets": targets,
+            "version": args.version, "destination": destination, "targets": targets, "automatic": automatic,
             "reviewId": plan.token, "canConfirm": can_confirm, "blockedCount": plan.blocked.len(),
             "paths": incoming.files.keys().collect::<Vec<_>>(), "fileCount": incoming.files.len(),
             "conflicts": incoming.conflicts, "draftPaths": incoming.drafts.keys().collect::<Vec<_>>(),
@@ -355,6 +403,9 @@ fn receive(profile: &Profile, args: Receive, output: &Output) -> Result<()> {
                 return;
             }
             println!("Review cloud version {} in {}", args.version, terminal_text(&destination.to_string_lossy()));
+            if automatic {
+                println!("Future saves to these files and updates to the selected apps will sync automatically.");
+            }
             for change in &plan.changes {
                 print_change(change, output.show_text);
             }
@@ -380,15 +431,32 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
         Command::Local => {
             let connection =
                 cloud::local(profile).context("Could not read the saved cloud connection.")?;
-            output.print(json!({"connection": connection}), || match &connection {
-                Some(connection) => print_connection(connection),
-                None => println!("No cloud connection is saved on this computer."),
-            })
+            let preferences = connection
+                .as_ref()
+                .filter(|connection| !connection.pending)
+                .map(|_| cloud::preferences(profile))
+                .transpose()?;
+            output.print(
+                json!({"connection": connection, "automatic": preferences.as_ref().map(preference_info)}),
+                || {
+                    match &connection {
+                        Some(connection) => print_connection(connection),
+                        None => println!("No cloud connection is saved on this computer."),
+                    }
+                    if let Some(preferences) = &preferences {
+                        print_preferences(preferences);
+                    }
+                },
+            )
         }
         Command::Join(args) => join(profile, args, output),
         Command::Status => {
             let status = cloud::status(profile)?;
-            output.print(json!(status), || {
+            let preferences = cloud::preferences(profile)?;
+            let mut info = json!(status);
+            info["automatic"] = preference_info(&preferences);
+            output.print(info, || {
+                print_preferences(&preferences);
                 println!(
                     "Workspace {} at {}",
                     terminal_text(&status.workspace),
@@ -425,6 +493,39 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
                         terminal_text(&invite.id),
                         invite.expires
                     );
+                }
+            })
+        }
+        Command::Automatic { setting, yes } => {
+            let connection = active_connection(profile)?;
+            let enabled = matches!(setting, AutomaticSetting::On);
+            let setting = if enabled { "on" } else { "off" };
+            if !acknowledge(
+                yes,
+                &format!("Turn automatic sync {setting} on this computer?"),
+                output,
+            )? {
+                return Ok(());
+            }
+            let preferences = cloud::set_automatic(profile, &connection.device, enabled)?;
+            output.print(json!({"automatic": preference_info(&preferences)}), || {
+                print_preferences(&preferences);
+            })
+        }
+        Command::Sync { yes } => {
+            let connection = active_connection(profile)?;
+            if !acknowledge(
+                yes,
+                "Run automatic sync once? This may share queued local changes or apply a cloud update.",
+                output,
+            )? {
+                return Ok(());
+            }
+            let report = cloud::sync(profile, &connection.device)?;
+            output.print(json!(report), || {
+                println!("{}", terminal_text(&report.message));
+                if report.state != cloud::SyncState::Off {
+                    println!("Current version: {}", report.head);
                 }
             })
         }

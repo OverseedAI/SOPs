@@ -19,6 +19,7 @@ export function CloudConnect({initialName, start, pending, close, ready}: Props)
   const [started, setStarted] = useState(!start)
   const [interrupted, setInterrupted] = useState(pending)
   const [forgetting, setForgetting] = useState(false)
+  const [automatic, setAutomatic] = useState(true)
   const {act, busy, error, setError} = useAction()
   const inspect = () => act(async () => {
     const invitation = await call('cloudInspect', paste ? {code: code.trim()} : {})
@@ -38,8 +39,9 @@ export function CloudConnect({initialName, start, pending, close, ready}: Props)
       setStarted(true)
     }
     try {
-      await call('cloudJoin', {proof: review.proof, path: review.path, name: name.trim(),
+      const connection = await call('cloudJoin', {proof: review.proof, path: review.path, name: name.trim(),
         code: review.path ? undefined : code.trim()})
+      if (!automatic) await call('cloudAutomatic', {device: connection.device, enabled:false})
     } catch (cause) {
       setInterrupted(!!(await call('summary')).setup?.cloud?.pending)
       throw cause
@@ -71,7 +73,12 @@ export function CloudConnect({initialName, start, pending, close, ready}: Props)
           <input data-focus autoFocus value={name} onChange={e => setName(e.target.value)} maxLength={64} disabled={busy}/>
           <small>Other computers in this workspace will see this name.</small>
         </label>
-        <p>SOPs will check for new versions while open. Joining leaves your instructions and apps untouched. You choose what to publish and when to apply updates.</p>
+        <label className="check">
+          <input type="checkbox" checked={automatic} disabled={busy} onChange={e=>setAutomatic(e.target.checked)}/>
+          <span><strong>Automatic sync</strong>
+            <small>After your first review, SOPs shares saved changes and applies updates to the apps you choose. Conflicts wait for you.</small></span>
+        </label>
+        <p>Joining leaves your files untouched. Private drafts stay on this computer.</p>
       </> : <>
         <p>Share instructions between computers, even when the other computer is offline.</p>
         <div className="row top"><LockKeyhole size={20} className="green"/><div className="grow">

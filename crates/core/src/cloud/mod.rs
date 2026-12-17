@@ -1,7 +1,9 @@
+pub(crate) mod automatic;
 mod crypto;
 mod http;
 mod versions;
 
+pub use automatic::{preferences, set_automatic, sync, Preferences, SyncReport, SyncState};
 pub use versions::{choices, history, publish, receive, version, Publication, Version};
 
 use crate::{

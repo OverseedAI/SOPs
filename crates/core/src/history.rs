@@ -163,6 +163,9 @@ impl Workspace {
             None
         };
         let ledger = &mut self.state.ledger;
+        if let Some(sync) = &mut ledger.automatic_sync {
+            sync.record_changes(plan);
+        }
         if ledger.last_move.as_ref().is_some_and(|recent| {
             plan.changes
                 .iter()
