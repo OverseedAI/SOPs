@@ -25,3 +25,7 @@
 *.certSigningRequest
 *.cer
 *.pem
+
+*.sops-invite
+/bootstraps.json
+/local.env

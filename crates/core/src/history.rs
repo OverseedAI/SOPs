@@ -1,6 +1,5 @@
 use crate::{
     profile::{Output, Workspace},
-    repository,
     review::{Action, Change, Kind, LinkChange, Options, Review},
     storage::*,
 };
@@ -9,19 +8,37 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, path::PathBuf};
 use uuid::Uuid;
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ReceiptAction {
+    Apply,
+    Restore,
+    Publish,
+    Update,
+}
+
+impl From<Action> for ReceiptAction {
+    fn from(action: Action) -> Self {
+        match action {
+            Action::Apply => Self::Apply,
+            Action::Restore => Self::Restore,
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Receipt {
     pub id: String,
     pub at: u64,
-    pub action: Action,
+    pub action: ReceiptAction,
     pub revision: String,
     pub paths: Vec<PathBuf>,
     #[serde(default)]
     pub links: Vec<LinkChange>,
     pub result: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub commit: Option<String>,
-    pub pushed: bool,
     pub complete: bool,
 }
 
@@ -75,13 +92,12 @@ impl Workspace {
         let receipt = Receipt {
             id,
             at: now(),
-            action: plan.options.action,
+            action: plan.options.action.into(),
             revision: plan.revision.clone(),
             paths: plan.changes.iter().map(|c| c.path.clone()).collect(),
             links: plan.links.clone(),
             result: "Backed up. Check the files before resuming.".into(),
             commit: None,
-            pushed: false,
             complete: false,
         };
         self.record(&receipt)?;
@@ -96,15 +112,8 @@ impl Workspace {
         let mut done = Vec::<&Change>::new();
         let write = (|| {
             for change in &plan.changes {
-                if plan.options.action == Action::Update && change.kind == Kind::Source {
-                    continue;
-                }
                 replace(&change.path, &change.before, &change.after)?;
                 done.push(change);
-            }
-            if plan.options.action == Action::Update {
-                let revision = plan.branch.as_ref().context("The remote check expired.")?;
-                repository::update(&self.state.setup.root, revision, &plan.destinations())?;
             }
             for change in &plan.changes {
                 ensure!(
@@ -154,6 +163,9 @@ impl Workspace {
             None
         };
         let ledger = &mut self.state.ledger;
+        if let Some(sync) = &mut ledger.automatic_sync {
+            sync.record_changes(plan);
+        }
         if ledger.last_move.as_ref().is_some_and(|recent| {
             plan.changes
                 .iter()
@@ -166,7 +178,6 @@ impl Workspace {
             for (id, text) in files {
                 ledger.incoming_hashes.insert(id.clone(), hash(text));
                 ledger.received.insert(id.clone());
-                ledger.pending.remove(id);
                 if ledger
                     .drafts
                     .get(id)
@@ -175,7 +186,7 @@ impl Workspace {
                     ledger.drafts.remove(id);
                 }
             }
-        } else if !matches!(action, Action::Restore | Action::Update) {
+        } else if action == Action::Apply {
             ledger.drafts.clear();
             ledger.last_move = None;
             ledger.renames.clear();
@@ -210,24 +221,12 @@ impl Workspace {
             }
         }
         for change in &plan.changes {
-            match change.kind {
-                Kind::Source if action == Action::Update => {
-                    ledger.drafts.remove(&change.id);
-                    ledger.pending.remove(&change.id);
+            if change.kind == Kind::Skill && action == Action::Apply {
+                if let Some(value) = &change.after {
+                    ledger.copies.insert(change.path.clone(), hash(value));
+                } else {
+                    ledger.copies.remove(&change.path);
                 }
-                Kind::Source if incoming.is_none() && self.state.setup.external => {
-                    ledger
-                        .pending
-                        .insert(change.id.clone(), change.after.clone());
-                }
-                Kind::Skill if action != Action::Restore => {
-                    if let Some(value) = &change.after {
-                        ledger.copies.insert(change.path.clone(), hash(value));
-                    } else {
-                        ledger.copies.remove(&change.path);
-                    }
-                }
-                _ => {}
             }
         }
         for (app, text) in &plan.outputs {
@@ -269,7 +268,6 @@ impl Workspace {
         );
         ensure!(
             !plan.changes.is_empty()
-                || !plan.publication.is_empty()
                 || !plan.outputs.is_empty()
                 || !plan.links.is_empty()
                 || !plan.retained.is_empty()
@@ -296,58 +294,13 @@ impl Workspace {
             Action::Restore => {
                 "Restored the reviewed files. A copy of the replaced version is in History."
             }
-            Action::Update => "Updated the local folder and verified the selected files.",
-            _ if incoming.is_some() => "Saved the reviewed update and verified the selected files.",
-            _ => "Applied locally and verified the selected files.",
+            Action::Apply if incoming.is_some() => {
+                "Saved the reviewed update and verified the selected files."
+            }
+            Action::Apply => "Applied locally and verified the selected files.",
         }
         .into();
         self.record(&receipt)?;
-        if plan.options.action == Action::Publish {
-            let branch = plan.branch.as_ref().context("No reviewed branch.")?;
-            match repository::publish(&self.state.setup.root, branch, &plan.destinations()) {
-                Ok(result) => {
-                    receipt.commit = Some(result.commit.clone());
-                    receipt.pushed = result.pushed;
-                    if result.pushed {
-                        self.state.ledger.published = Some(result.commit);
-                        receipt.result = "Published to the private repository. Other computers still need to check in.".into();
-                    } else {
-                        self.state.ledger.pending_push = Some(result.commit);
-                        receipt.result = "Committed locally. Retry the push in Computers when the remote is available.".into();
-                    }
-                    self.state.ledger.pending.clear();
-                    self.save()?;
-                }
-                Err(error) => {
-                    receipt.result = format!("Applied locally. Publication stopped. {error}");
-                }
-            }
-            self.record(&receipt)?;
-        }
         Ok(receipt)
-    }
-
-    pub fn retry(&mut self, expected: &str) -> Result<()> {
-        self.require_lock()?;
-        self.writable()?;
-        ensure!(
-            self.state.setup.git && self.state.ledger.pending_push.as_deref() == Some(expected),
-            "Review the local commit first."
-        );
-        repository::retry_push(&self.state.setup.root, expected)?;
-        self.state.ledger.pending_push = None;
-        self.state.ledger.published = Some(expected.to_string());
-        self.save()?;
-        if let Some(mut receipt) = self
-            .history()?
-            .into_iter()
-            .find(|c| c.commit.as_deref() == Some(expected))
-        {
-            receipt.pushed = true;
-            receipt.result =
-                "Published the saved commit. Other computers still need to check in.".into();
-            self.record(&receipt)?;
-        }
-        Ok(())
     }
 }

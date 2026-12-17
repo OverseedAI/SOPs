@@ -2,10 +2,10 @@ use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sops_core::{
+    cloud,
     documents::Edit,
     pairing::{self, Hub},
     profile::{device_name, hosts, platform_name, Agent, Profile, POLICY},
-    repository,
     review::Options,
     search::SearchFilter,
 };
@@ -163,12 +163,6 @@ pub enum Operation {
     RemoveAgent {
         id: String,
     },
-    SetGit {
-        enabled: bool,
-    },
-    Retry {
-        commit: String,
-    },
     Skills,
     CompareSkill {
         id: String,
@@ -198,6 +192,51 @@ pub enum Operation {
         text: String,
     },
     ExportTemplate,
+    CloudInspect {
+        code: Option<String>,
+    },
+    CloudJoin {
+        code: Option<String>,
+        path: Option<PathBuf>,
+        proof: String,
+        name: String,
+    },
+    CloudStatus,
+    CloudAutomatic {
+        device: String,
+        enabled: bool,
+    },
+    CloudSync {
+        device: String,
+    },
+    CloudInvite {
+        recovery: bool,
+    },
+    CloudRevoke {
+        id: String,
+        invitation: bool,
+    },
+    CloudLeave {
+        forget: bool,
+    },
+    CloudHistory {
+        before: Option<u64>,
+    },
+    CloudVersion {
+        version: u64,
+    },
+    CloudChoices,
+    CloudPublish {
+        selected: BTreeSet<String>,
+        restore: Option<u64>,
+        token: Option<String>,
+    },
+    CloudReceive {
+        version: u64,
+        targets: BTreeSet<String>,
+        overwrite: BTreeSet<String>,
+        token: Option<String>,
+    },
     Nearby,
     Invite,
     Cancel,
@@ -241,11 +280,25 @@ pub enum Picker {
     Folder,
     File,
     Destination,
+    Invitation,
+    SaveInvitation,
+    SaveRecovery,
 }
 
 fn pick(app: &AppHandle, kind: Picker) -> Result<Option<PathBuf>> {
     let picker = app.dialog().file();
     let path = match kind {
+        Picker::Invitation => picker
+            .add_filter("SOPs invitation", &["sops-invite"])
+            .blocking_pick_file(),
+        Picker::SaveInvitation | Picker::SaveRecovery => picker
+            .add_filter("SOPs invitation", &["sops-invite"])
+            .set_file_name(if matches!(kind, Picker::SaveRecovery) {
+                "SOPs recovery.sops-invite"
+            } else {
+                "SOPs invitation.sops-invite"
+            })
+            .blocking_save_file(),
         Picker::Folder => picker.blocking_pick_folder(),
         Picker::File => picker.add_filter("Markdown", &["md"]).blocking_pick_file(),
         Picker::Destination => picker
@@ -279,11 +332,11 @@ impl ActiveSetup {
         info["setup"] = json!({
             "host": setup.host, "name":setup.name, "root":setup.root, "external": setup.external,
             "hosts": hosts(&setup.root, &setup.host)?, "agents": agents,
-            "readOnly": setup.read_only, "git": setup.git, "hasRepo": setup.external && setup.root.join(".git").exists(),
+            "readOnly": setup.read_only,
             "policy": ws.content(POLICY)?.is_some(), "drafts": drafts, "linkDrafts": ledger.link_drafts.keys().collect::<Vec<_>>(),
             "lastMove": ws.undoable_move().map(|change| json!({"id":change.id, "from":change.from, "to":change.to})),
-            "pendingPush": ledger.pending_push, "pending": ledger.pending.keys().collect::<Vec<_>>(),
-            "published": ledger.published, "lastRevision": ledger.last_revision
+            "cloud":cloud::local(profile).ok().flatten(), "sync":cloud::preferences(profile).ok(),
+            "pendingPush": ledger.pending_push, "lastRevision": ledger.last_revision
         });
         Ok(info)
     }
@@ -322,20 +375,6 @@ impl ActiveSetup {
             Backup { id } => json!(read()?.backup(&id)?.changes),
             SetAgent { agent } => json!(open()?.set_agent(agent)?),
             RemoveAgent { id } => json!(open()?.remove_agent(&id)?),
-            SetGit { enabled } => {
-                let mut ws = open()?;
-                if enabled {
-                    ws.writable()?;
-                    ensure!(
-                        ws.state.setup.external,
-                        "Open a trusted private repository first."
-                    );
-                    repository::inspect(&ws.state.setup.root, false)?;
-                }
-                ws.state.setup.git = enabled;
-                json!(ws.save()?)
-            }
-            Retry { commit } => json!(open()?.retry(&commit)?),
             Skills => json!(read()?.skills()?),
             CompareSkill { id, path, file } => json!(read()?.compare_skill(&id, &path, &file)?),
             LinkSkill { id, apps } => json!(open()?.set_links(&id, apps)?),
@@ -360,6 +399,76 @@ impl ActiveSetup {
                 };
                 read()?.export_template(&dir)?;
                 json!(dir.join("SOPs template"))
+            }
+            CloudInspect { code } => {
+                let (code, path) = if let Some(code) = code {
+                    (code, None)
+                } else if let Some(path) = pick(app, Picker::Invitation)? {
+                    (cloud::read_code(&path)?, Some(path))
+                } else {
+                    return Ok(Value::Null);
+                };
+                let (origin, proof) = cloud::invitation_review(profile, &code)?;
+                json!({"origin":origin,"proof":proof,"path":path})
+            }
+            CloudJoin {
+                code,
+                path,
+                proof,
+                name,
+            } => {
+                let invitation = match (path, code) {
+                    (Some(file), None) => cloud::read_code(&file)?,
+                    (None, Some(value)) => value,
+                    _ => anyhow::bail!("Choose a single invitation."),
+                };
+                ensure!(
+                    cloud::invitation_review(profile, &invitation)?.1 == proof,
+                    "The invitation changed. Choose it again."
+                );
+                json!(cloud::join(profile, &invitation, &name)?)
+            }
+            CloudStatus => json!(cloud::status(profile)?),
+            CloudAutomatic { device, enabled } => {
+                json!(cloud::set_automatic(profile, &device, enabled)?)
+            }
+            CloudSync { device } => json!(cloud::sync(profile, &device)?),
+            CloudInvite { recovery } => {
+                let mode = if recovery {
+                    Picker::SaveRecovery
+                } else {
+                    Picker::SaveInvitation
+                };
+                let Some(path) = pick(app, mode)? else {
+                    return Ok(Value::Null);
+                };
+                let invite = cloud::invite_file(profile, recovery, &path)?;
+                json!({"path":path,"invite":invite})
+            }
+            CloudRevoke { id, invitation } => json!(cloud::revoke(profile, &id, invitation)?),
+            CloudLeave { forget } => json!(cloud::leave(profile, forget)?),
+            CloudHistory { before } => json!(cloud::history(profile, before)?),
+            CloudVersion { version } => json!(cloud::version(profile, version)?),
+            CloudChoices => json!(cloud::choices(profile)?),
+            CloudPublish {
+                selected,
+                restore,
+                token,
+            } => json!(cloud::publish(
+                profile,
+                selected,
+                restore,
+                token.as_deref()
+            )?),
+            CloudReceive {
+                version,
+                targets,
+                overwrite,
+                token,
+            } => {
+                let (review, receipt) =
+                    cloud::receive(profile, version, targets, overwrite, token.as_deref())?;
+                json!({"review":review,"receipt":receipt})
             }
             Nearby => json!(self.hub.activity()?),
             Invite => json!(self.hub.invite()?),

@@ -76,20 +76,6 @@ pub enum Command {
         #[command(flatten)]
         approval: Approval,
     },
-    #[command(about = "Review and publish through the trusted Git connection")]
-    Publish {
-        #[command(flatten)]
-        targets: Targets,
-        #[command(flatten)]
-        approval: Approval,
-    },
-    #[command(about = "Review and update from the trusted Git connection")]
-    Update {
-        #[command(flatten)]
-        targets: Targets,
-        #[command(flatten)]
-        approval: Approval,
-    },
     #[command(about = "List local change receipts")]
     History,
     #[command(about = "Review and restore files from a receipt")]
@@ -108,6 +94,11 @@ pub enum Command {
     Computers {
         #[command(subcommand)]
         command: Computers,
+    },
+    #[command(about = "Manage cloud sharing and review shared versions")]
+    Cloud {
+        #[command(subcommand)]
+        command: crate::cloud::Command,
     },
 }
 
@@ -168,7 +159,7 @@ pub struct Targets {
     #[arg(
         long,
         conflicts_with = "here",
-        help = "Apply or publish sources without writing generated files"
+        help = "Apply sources without writing generated files"
     )]
     pub sources_only: bool,
     #[arg(

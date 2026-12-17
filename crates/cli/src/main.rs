@@ -1,4 +1,5 @@
 mod args;
+mod cloud;
 mod draft;
 
 use anyhow::{bail, ensure, Context, Result};
@@ -111,7 +112,6 @@ fn status(profile: &Profile, output: &Output) -> Result<()> {
             "initialized": true,
             "name": setup.name,
             "host": setup.host,
-            "git": setup.git,
             "readOnly": setup.read_only.is_some(),
             "drafts": workspace.state.ledger.drafts.len(),
             "agents": summaries,
@@ -202,13 +202,13 @@ fn configure(
     Ok(())
 }
 
-fn targets(workspace: &Workspace, selection: Targets, implicit: bool) -> Result<Options> {
+fn targets(workspace: &Workspace, selection: Targets) -> Result<Options> {
     let targets: std::collections::BTreeSet<String> = if selection.sources_only {
         Default::default()
     } else if let Some(agent) = selection.agent {
         workspace.agent(&agent)?;
         [agent].into()
-    } else if selection.all || implicit {
+    } else if selection.all {
         workspace
             .state
             .setup
@@ -284,13 +284,9 @@ fn reviewed(
         approval.dry_run || approval.confirm.is_some() || (interactive() && !output.json),
         "Use --dry-run to review the destination, then pass its ID with --confirm."
     );
-    let mut workspace = profile.inspect_state()?;
+    let workspace = profile.inspect_state()?;
     if let Some(selection) = selection {
-        let implicit = matches!(options.action, Action::Publish | Action::Update)
-            && interactive()
-            && !output.json
-            && approval.confirm.is_none();
-        let targets = targets(&workspace, selection, implicit)?;
+        let targets = targets(&workspace, selection)?;
         options.targets = targets.targets;
         options.overwrite = targets.overwrite;
     }
@@ -307,18 +303,15 @@ fn reviewed(
             "retainedFolders": plan.retained,
             "ruleHintCount": plan.hints.values().map(Vec::len).sum::<usize>(),
             "blockedCount": plan.blocked.len(),
+            "autoShare": plan.auto_share,
             "changes": plan.changes.iter().map(|change| change_info(change, output.show_text)).collect::<Vec<_>>(),
-            "publication": plan.publication.iter().map(|change| change_info(change, output.show_text)).collect::<Vec<_>>(),
         }), || {
             println!("Review {:?} in {}", options.action, terminal_text(&workspace.state.setup.root.to_string_lossy()));
             for change in &plan.changes {
                 print_change(change, output.show_text);
             }
-            if !plan.publication.is_empty() {
-                println!("Repository changes:");
-                for change in &plan.publication {
-                    print_change(change, output.show_text);
-                }
+            for path in &plan.auto_share {
+                println!("Queue to share when confirmed: {}", terminal_text(path));
             }
             for link in &plan.links {
                 println!("Skill {} available to {:?} (previously {:?})", terminal_text(&link.skill), link.after, link.before);
@@ -347,9 +340,6 @@ fn reviewed(
                 println!("{}", terminal_text(&receipt.result));
                 println!("Receipt: {}", receipt.id);
             })?;
-            if receipt.action == Action::Publish && !receipt.pushed {
-                bail!("Publication stopped. See the local receipt.");
-            }
         }
     }
     Ok(())
@@ -359,7 +349,7 @@ fn receipt_info(receipt: &Receipt) -> Value {
     json!({
         "id": receipt.id, "at": receipt.at, "action": receipt.action,
         "revision": receipt.revision, "pathCount": receipt.paths.len(), "linkCount": receipt.links.len(),
-        "commit": receipt.commit, "pushed": receipt.pushed, "complete": receipt.complete,
+        "complete": receipt.complete,
     })
 }
 
@@ -513,26 +503,6 @@ fn run(command: Command, output: &Output) -> Result<()> {
             &approval,
             output,
         ),
-        Command::Publish { targets, approval } => reviewed(
-            &profile,
-            Options {
-                action: Action::Publish,
-                ..Options::default()
-            },
-            Some(targets),
-            &approval,
-            output,
-        ),
-        Command::Update { targets, approval } => reviewed(
-            &profile,
-            Options {
-                action: Action::Update,
-                ..Options::default()
-            },
-            Some(targets),
-            &approval,
-            output,
-        ),
         Command::Restore { receipt, approval } => reviewed(
             &profile,
             Options {
@@ -563,6 +533,7 @@ fn run(command: Command, output: &Output) -> Result<()> {
                 },
             )
         }
+        Command::Cloud { command } => cloud::run(&profile, command, output),
         Command::Skills { .. } => {
             let skills = profile.inspect_state()?.skills()?;
             let info: Vec<_> = skills

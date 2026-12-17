@@ -42,7 +42,6 @@ pub struct Setup {
     pub agents: BTreeMap<String, Agent>,
     pub read_only: Option<String>,
     pub manifest: Option<String>,
-    pub git: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -87,16 +86,16 @@ pub struct Ledger {
     pub last_move: Option<DraftMove>,
     pub drafts: BTreeMap<String, Draft>,
     pub outputs: BTreeMap<String, Output>,
-    pub pending: BTreeMap<String, Option<String>>,
     pub pending_push: Option<String>,
     pub links: BTreeMap<String, BTreeSet<String>>,
     pub renames: BTreeMap<String, Rename>,
     pub link_drafts: BTreeMap<String, BTreeSet<String>>,
     pub copies: BTreeMap<PathBuf, String>,
     pub last_revision: Option<String>,
-    pub published: Option<String>,
     pub received: BTreeSet<String>,
+    pub cloud_origins: BTreeMap<String, String>,
     pub incoming_hashes: BTreeMap<String, String>,
+    pub(crate) automatic_sync: Option<crate::cloud::automatic::Tracking>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -276,6 +275,10 @@ impl Profile {
         if let Some(dir) = env::var_os("SOPS_PROFILE") {
             return Self::isolated(PathBuf::from(dir));
         }
+        ensure!(
+            !cfg!(feature = "disposable-test"),
+            "Set SOPS_PROFILE to an isolated test folder before running a disposable build."
+        );
         Self::selected(
             dirs::data_local_dir()
                 .context("Local app data is unavailable.")?
@@ -390,7 +393,6 @@ impl Profile {
             agents,
             read_only,
             manifest: raw.map(hash),
-            git: false,
         };
         let returning = target.path().try_exists()?;
         if returning {

@@ -7,6 +7,7 @@ import { FileChange } from './components/Diff'
 import { Capture, Conflict, Drafts, SearchPanel, Audience } from './Editing'
 import { ReviewPanel } from './ReviewPanel'
 import { SkillPanel } from './Skills'
+import { CloudPanel } from './CloudPanel'
 import { Computers, Publish } from './Computers'
 
 export function Panels() {
@@ -15,6 +16,7 @@ export function Panels() {
   switch (panel.type) {
     case 'review': return <ReviewPanel action={panel.action} receipt={panel.receipt}/>
     case 'agents': return <Agents/>
+    case 'cloud': return <CloudPanel publish={panel.publish}/>
     case 'computers': return <Computers/>
     case 'history': return <History/>
     case 'diagnostics': return <Diagnostics/>
@@ -186,7 +188,7 @@ function Diagnostics() {
         <div><h3>Private drafts, history and backups</h3><code>{data.data}</code></div>
         <p>{data.encryption ? 'Encrypted setup detected. ' + (data.hasKeyFile ? 'Local key file present. Enrollment is unverified.' : 'No local age key file was found.') : 'No encrypted setup detected.'}
           {data.encryption && ' Use the existing secure workflow to make sensitive changes.'}</p>
-        <p>SOPs encryption tool · {data.hasSops ? 'Available' : 'Not detected'} · Git · {data.hasGit ? 'Available' : 'Not detected'}</p>
+        <p>SOPs encryption tool · {data.hasSops ? 'Available' : 'Not detected'}</p>
         <button className="button" onClick={()=>action.act(async () => {
           const dir = await call('exportTemplate')
           if (dir) notify('Exported applied shared instructions to '+dir)

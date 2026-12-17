@@ -4,6 +4,7 @@ import { call, problem, shared, skillOf, type Source, type Summary } from './api
 import { Alert, Mark, Menu } from './components/Controls'
 import { DeskContext, useDesk, type Desk, type Flow, type Page, type Panel } from './desk'
 import type { EditorHandle } from './editor/MarkdownEditor'
+import { usePrivateSync } from './usePrivateSync'
 import { useDraft } from './useDraft'
 import { AppUpdates, takePosition, UpdateButton, useAppUpdates } from './AppUpdates'
 import { SetupFlow } from './SetupFlow'
@@ -172,10 +173,13 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
     return () => window.clearInterval(interval)
   },[receivers,reload,flow])
 
+  const paused = !!flow || !!panel || updates.open || !draft.doc || draft.doc.dirty || draft.saving || !!setup?.readOnly
+  const sync = usePrivateSync(setup, paused, reload, draft.refresh)
+
   if (!info) return <main className="boot"><Mark large />{error ? <>
     <Alert>{error}</Alert><button className="button" onClick={() => task(reload)}>Try again</button>
   </> : <p role="status">Opening SOPs…</p>}</main>
-  const actions = { info, update, reload, flow:navigate, notify, report, reopen }
+  const actions = { info, update, reload, flow:navigate, notify, report, reopen, refreshDraft:draft.refresh }
   const messages = <>
     {error && <div className="toast failure" role="alert"><CircleAlert size={18}/><span>{error}</span>
       <button aria-label="Dismiss message" onClick={() => report('')}><X size={16}/></button></div>}
@@ -200,7 +204,7 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
   const changes = new Set([...setup.drafts, ...setup.linkDrafts.map(id => 'shared/skills/' + id + '/SKILL.md'),
     ...(draft.doc?.dirty ? [draft.doc.id] : [])]).size
   const context:Desk = {
-    ...actions, setup, page, pageTo, panel, show, source, editor, focusRequest, draft,
+    ...actions, setup, sync, page, pageTo, panel, show, source, editor, focusRequest, draft,
     agent, host: host || setup.host, target: (a,h) => {setAgent(a);setHost(h)},
     changes,revision, review: (action = 'apply') => task(async () => { await draft.save(); show({type:'review', action}) }),task
   }
@@ -210,7 +214,7 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
       {updatePanel}
       {setup.readOnly && <div className="global-alert"><Alert>{setup.readOnly} You can inspect and export your work.</Alert></div>}
       {draft.doc?.external || draft.doc?.conflict ? <div className="global-alert warning">
-        This file changed in another editor. Your version is still here.
+        The saved file changed. Your draft is still here.
         <button className="link" onClick={() => show({type:'conflict'})}>Compare versions</button></div> : null}
       <Suspense fallback={<main className="boot" role="status">Opening document…</main>}>
         {page === 'skills' ? <Skills /> : page === 'preview' ? <Combined /> : <Instructions />}
@@ -229,7 +233,8 @@ function Brand() {
 }
 
 function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
-  const {page,pageTo,show,setup,info,draft,task,review,flow} = useDesk()
+  const {page,pageTo,show,info,draft,task,review,flow,sync} = useDesk()
+  const cloudUpdate = sync.needsReview || !!sync.error
   const shortcut = info.system === 'macos' ? '⌘' : 'Ctrl+'
   const active = info.computers.filter(c => c.incoming).length
   function panel(p:Panel) {
@@ -243,19 +248,19 @@ function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
     </nav>
     <div className="end update-controls">
       <UpdateButton updates={updates}/>
-      <Menu label={<>{active > 0 && <span className="badge">{active}</span>}Manage <ChevronDown size={14}/></>} chevron={false}>
+      <Menu label={<>{(active > 0 || cloudUpdate) && <span className="badge">{active + Number(cloudUpdate)}</span>}Manage <ChevronDown size={14}/></>} chevron={false}>
         <button onClick={() => show({type:'search'})}>Search all files <kbd>{shortcut}K</kbd></button>
         <button onClick={() => panel({type:'capture'})}>Quick note <kbd>{shortcut}J</kbd></button>
         <button onClick={() => panel({type:'manageDrafts'})}>Private edits</button>
         <hr/>
         <button onClick={() => panel({type:'agents'})}>Connected apps</button>
+        <button onClick={() => panel({type:'cloud'})}>Private sync {sync.label && <small>{sync.label}</small>}</button>
         <button onClick={() => panel({type:'computers'})}>Computers {active ? '('+active+' updates)' : ''}</button>
         <button onClick={() => panel({type:'history'})}>History and recovery</button>
         <button onClick={() => panel({type:'diagnostics'})}>Memory and settings</button>
         <button onClick={() => task(async () => { await draft.save(); flow({type:'folders'}) })}>Setup folder…</button>
         <hr/>
         <button onClick={() => review()}>Review changes</button>
-        {setup.git && <button onClick={() => review('publish')}>Publish to Git</button>}
         <hr/>
         <button onClick={updates.show}>
           {updates.ready || updates.app?.installation !== 'automatic' ? 'App updates' : 'Check for app updates…'}

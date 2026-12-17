@@ -113,7 +113,7 @@ impl Workspace {
         let prerequisite = age_dir.join("keys.txt").is_file();
         Ok(json!({
             "current": current, "snapshots": snapshots, "encryption": encryption,
-            "hasKeyFile": prerequisite, "hasSops": installed("sops"), "hasGit": installed("git"),
+            "hasKeyFile": prerequisite, "hasSops": installed("sops"),
             "hasCli": installed("sopsctl"), "data": self.profile.data, "version": env!("CARGO_PKG_VERSION")
         }))
     }

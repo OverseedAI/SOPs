@@ -4,7 +4,7 @@
 
 Write “Run tests before pushing” once. Give Codex a browser preference that applies only on your laptop. Preview the exact text Codex would receive and open the source of any passage.
 
-**Developer preview** · [Try an example](docs/preview.md#try-the-example) · [Update SOPs](docs/preview.md#update-sops) · [Build locally](#build-locally) · [Read the verification notes](docs/preview.md#verification)
+**Developer preview** · [Private sync](docs/preview.md#private-sync) · [Try an example](docs/preview.md#try-the-example) · [Update SOPs](docs/preview.md#update-sops) · [Build locally](#build-locally) · [Read the verification notes](docs/preview.md#verification)
 
 The desktop app and optional CLI are available in source. Signed installers will appear on [GitHub Releases](https://github.com/OverseedAI/SOPs/releases) after publisher verification.
 
@@ -15,11 +15,11 @@ The desktop app and optional CLI are available in source. Signed installers will
 1. Choose **Start on this computer** and write your shared instructions. You can work offline without an account.
 2. Choose **Manage → Connected apps** when you’re ready to connect an app. The file path shows where its instructions will go.
 3. Choose **Preview the full result** to see what that app would read.
-4. Open **Review changes** and check the file differences. Choose **Apply locally** to write the selected files. Recovery copies are in **Manage → History and recovery**.
+4. Open **Review changes** and check the file differences. Uncheck any app you want to skip this time. Choose **Apply locally** to update the selected apps or **Save setup files** with every app unchecked. Recovery copies are in **Manage → History and recovery**.
 
-Saving keeps a private draft. No instructions are sent to another computer when you save or apply locally.
+Edits start as private drafts. Your setup stays local until you enroll in Private sync or choose to share with a nearby computer.
 
-Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-existing-agents-config-folder) and keep your current sync workflow.
+Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-existing-agents-config-folder) and choose **Save setup files** to keep using `agents sync` for distribution. If the setup uses Private sync too, turn off **Automatic sync** to keep these saves out of automatic publication.
 
 ## What goes where?
 
@@ -28,11 +28,22 @@ Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-
 | Instructions everyone should follow | **Instructions** opens the complete shared Markdown document. |
 | One app or one computer | Choose the matching addition in the preview panel. It opens a separate source. |
 | A reusable workflow | **Skills** holds each skill’s instructions and supporting files. Choose the apps that can use it. |
-| Another computer | **Manage → Computers** lets you invite a computer, review updates and see its last check. |
+| Computers on different networks | **Manage → Private sync** lets invited computers publish, compare and restore shared versions. |
+| Nearby computers | **Manage → Computers** lets you pair directly and choose what each computer receives. |
 
 Only the generated instruction file combines the sources. A narrower rule leaves earlier instructions in place. Changing the preview lets you inspect another combination without changing the audience of your edits.
 
 [Walk through setup](docs/design/setup.md) · [Tour the editor](docs/design/README.md) · [Understand drafts, sharing and recovery](docs/preview.md)
+
+## Private sync
+
+Use **Manage → Private sync → Open invitation…** with an owner file or an invitation from a workspace owner. A new computer can choose **Open a private invitation** at launch. An invitation grants access to all published history. Keep it private.
+
+Automatic sync is on by default for each enrolled computer. Start with **Publish first version** or **Review update** to confirm the shared files and see which local apps can receive updates. After that, **Review changes** lists the files that will sync. Choose **Apply and sync** to update selected apps too, or **Save and sync** to save only the setup files here. Other computers apply updates while SOPs is open if the shared file list matches and no local edits conflict. Private drafts stay on this computer. Changes that need a decision wait for review.
+
+SOPs encrypts each version on your computer before sending it to the [version service](cloud/README.md). Restoring an older version adds a new entry to history. Turn **Automatic sync** off in **Manage → Private sync** to publish and receive manually.
+
+This is an invite-only pilot. There is no public signup. You can keep working locally, share directly on your network, or [run your own server](cloud/README.md#local-walkthrough).
 
 ## Build locally
 
@@ -52,7 +63,7 @@ SOPS_PROFILE="$(mktemp -d)" pnpm dev
 
 In PowerShell, set `$env:SOPS_PROFILE` to a new absolute directory before running `pnpm dev`. The [build guide](docs/preview.md#build-the-packages) covers platform installers, Docker and the optional `sopsctl` command.
 
-SOPs can open compatible [agents-config](https://github.com/OverseedAI/agents-config) folders. Git is optional. Keep your setup folder and private data outside this public repository. The CLI name leaves `sops` available for the independent [SOPS secrets tool](https://getsops.io/).
+SOPs can open compatible [agents-config](https://github.com/OverseedAI/agents-config) folders. SOPs never runs Git on your setup folder. Keep your setup folder and private data outside this public repository. The CLI name leaves `sops` available for the independent [SOPS secrets tool](https://getsops.io/).
 
 [Feature spec](docs/specs/desktop.md) · [Platform and CLI](docs/specs/platform.md) · [Engineering rules](AGENTS.md) · [Release checks](docs/specs/desktop.md#release-checks) · [Signing and publishing](docs/maintainers.md)
 

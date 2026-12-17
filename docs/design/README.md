@@ -2,7 +2,7 @@
 
 [Project overview](../../README.md) · [Setup and pairing](setup.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
 
-These are Paraframe mockups with example data. Select an image to inspect it at full size.
+The editor designs come from Paraframe. The Private sync screenshots show an earlier desktop preview with fictional data. Select an image to see it at full size.
 
 ## Instructions
 
@@ -35,6 +35,30 @@ Choose **Preview the full result**. The shared testing note and the Mac browser 
 [![Read-only Codex preview showing the shared draft, managed policy, agent, computer and agent-on-computer additions in order](preview.jpg)](preview.jpg)
 
 [Review what happens when you publish](../specs/desktop.md#review-and-distribute)
+
+## Review changes
+
+If the Codex file needs a decision, choose **Skip Codex this time** or uncheck Codex to keep its current file for this save. With multiple apps selected, **Skip all apps** clears the selection. Choose **Save setup files** when no apps are selected.
+
+Use the footer link to jump to the first issue or file that needs a decision. Open **Compare changes** to see the edits. Expand any folded lines to read the surrounding text. To replace the Codex file, check **Back up and replace the Codex instructions** before choosing **Apply locally**. SOPs saves the original in History first.
+
+## Private sync
+
+Open **Manage → Private sync** to see the available version and the version that last matched this computer. **Automatic sync** is on by default after enrollment. After the first version review, use **Sync now** to check immediately. Turn **Automatic sync** off to cancel queued uploads and keep publishing and receiving by hand. A sole owner can save a recovery file here.
+
+The screenshots in this section show an earlier preview, before the automatic sync control was added.
+
+[![Private sync on a local test workspace with version history, computer access, invitations and owner recovery](private-sync.png)](private-sync.png)
+
+Use **Publish first version** to establish the shared files and see which verified managed apps can receive updates on the first computer. When a save includes shared files, show their paths above the local app selection. Label the action **Apply and sync** if any apps are checked or **Save and sync** if none are checked. Once this computer is up to date, **Done** is the primary action. **Change shared files** opens a publication review. Expand the shared file count and choose **Review files and choose apps** to change which local apps receive updates. The review below warns that the next version would omit a previously shared addition. The older copy remains in history.
+
+[![Reviewing a new publication with an explicit acknowledgement for an unapplied version](review-version.png)](review-version.png)
+
+On another computer, open **Review update** the first time and choose the apps to update. You can save just the setup files. Later versions with the same shared files can apply automatically to clean local files and approved destinations. Changes to the file list or local files that need a decision bring you back to review. The app preserves overlapping drafts.
+
+[![Reviewing a shared update next to a preserved local draft before accepting it](review-update.png)](review-update.png)
+
+[Connect or recover a computer](../preview.md#private-sync)
 
 ## Logo
 

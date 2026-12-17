@@ -1,10 +1,4 @@
-use crate::{
-    documents::{valid_source, SourceMap},
-    profile::{Workspace, SHARED},
-    repository::{self, Revision},
-    rules::RuleHint,
-    storage::*,
-};
+use crate::{profile::Workspace, rules::RuleHint, storage::*};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -17,8 +11,6 @@ use std::{
 pub enum Action {
     #[default]
     Apply,
-    Publish,
-    Update,
     Restore,
 }
 
@@ -59,16 +51,17 @@ pub struct LinkChange {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Review {
     pub token: String,
+    #[serde(default)]
+    pub auto_share: Vec<String>,
     pub options: Options,
     pub changes: Vec<Change>,
     pub links: Vec<LinkChange>,
     pub retained: BTreeSet<PathBuf>,
     pub hints: BTreeMap<String, Vec<RuleHint>>,
     pub blocked: Vec<String>,
-    pub publication: Vec<Change>,
-    pub branch: Option<Revision>,
     pub outputs: BTreeMap<String, String>,
     pub revision: String,
 }
@@ -93,13 +86,6 @@ impl Change {
 }
 
 impl Review {
-    pub fn destinations(&self) -> SourceMap {
-        self.publication
-            .iter()
-            .map(|c| (c.id.clone(), c.after.clone()))
-            .collect()
-    }
-
     pub fn can_confirm(&self) -> bool {
         self.blocked.is_empty() && !self.changes.iter().any(|c| c.needs_approval)
     }
@@ -241,82 +227,6 @@ impl Review {
         Ok(())
     }
 
-    fn record_publication(&mut self, ws: &Workspace, branch: &Revision) -> Result<()> {
-        ensure!(
-            ws.state.ledger.pending_push.is_none(),
-            "Retry the saved commit in Computers first."
-        );
-        ensure!(
-            branch.head == branch.upstream,
-            "The remote branch changed. Check for updates before publishing."
-        );
-        let root = &ws.state.setup.root;
-        let mut approved = ws.state.ledger.pending.clone();
-        for (id, text) in &approved {
-            ensure!(
-                ws.disk(id)? == *text,
-                "{id} changed since you applied it. Review that source first."
-            );
-        }
-        for change in self.changes.iter().filter(|c| c.kind == Kind::Source) {
-            approved.insert(change.id.clone(), change.after.clone());
-        }
-        ensure!(
-            branch.changed.iter().all(|id| approved.contains_key(id)),
-            "The folder has unrelated changes. Resolve them outside SOPs before publishing."
-        );
-        for (id, after) in approved {
-            ensure!(
-                valid_source(&id),
-                "Only reviewed source files can be published."
-            );
-            if let Some(value) = &after {
-                ws.ensure_shareable(&id, value)?;
-            }
-            let before = repository::read_at(root, &branch.head, &id)?;
-            if before != after {
-                self.publication
-                    .push(Change::source(ws, &id, before, after)?);
-            }
-        }
-        ensure!(
-            !self.publication.is_empty(),
-            "There are no source changes to publish."
-        );
-        Ok(())
-    }
-
-    fn incoming(&mut self, ws: &mut Workspace, branch: &Revision) -> Result<()> {
-        ensure!(
-            branch.changed.is_empty() && ws.state.ledger.pending_push.is_none(),
-            "Resolve local repository changes before updating."
-        );
-        ensure!(
-            !branch.incoming.is_empty() || branch.head == branch.upstream,
-            "A local commit needs to be pushed first."
-        );
-        for id in &branch.incoming {
-            ensure!(valid_source(id), "The remote includes files outside managed instructions and skills. Review them in Git.");
-            let before = ws.disk(id)?;
-            let after = repository::read_at(&ws.state.setup.root, &branch.upstream, id)?;
-            ensure!(
-                id != SHARED || after.is_some(),
-                "The remote removed the shared document. Review the folder first."
-            );
-            let mut change = Change::source(ws, id, before.clone(), after.clone())?;
-            if let Some(draft) = ws.state.ledger.drafts.get(id) {
-                if draft.text != after {
-                    change.previous = draft.text.clone();
-                    self.blocked.push(format!("Your private draft of {id} overlaps this update. Keep a copy or resolve it before continuing."));
-                }
-            }
-            ws.revise(id, after, before)?;
-            self.publication.push(change.clone());
-            self.changes.push(change);
-        }
-        Ok(())
-    }
-
     fn restore(&mut self, ws: &Workspace) -> Result<()> {
         let id = self
             .options
@@ -406,42 +316,30 @@ impl Review {
 }
 
 impl Workspace {
-    pub fn review(&mut self, options: Options) -> Result<Review> {
+    pub fn review(&self, options: Options) -> Result<Review> {
+        self.plan(options, true)
+    }
+
+    pub(crate) fn plan(&self, options: Options, local: bool) -> Result<Review> {
         self.writable()?;
         let mut plan = Review {
             options,
+            auto_share: vec![],
             changes: vec![],
             links: vec![],
             retained: BTreeSet::new(),
             hints: BTreeMap::new(),
-            publication: vec![],
-            branch: None,
             blocked: vec![],
             outputs: BTreeMap::new(),
             revision: String::new(),
             token: String::new(),
         };
-        let action = plan.options.action;
-        if action == Action::Restore {
-            plan.restore(self)?;
-        } else {
-            let original = self.state.ledger.clone();
-            let result = (|| {
-                if matches!(action, Action::Update | Action::Publish) {
-                    ensure!(self.state.setup.git, "Connect a trusted Git folder first.");
-                    let branch = repository::inspect(&self.state.setup.root, true)?;
-                    if action == Action::Update {
-                        self.state
-                            .ledger
-                            .drafts
-                            .retain(|id, _| branch.incoming.contains(id));
-                        self.state.ledger.link_drafts.clear();
-                        plan.incoming(self, &branch)?;
-                    }
-                    plan.branch = Some(branch);
-                }
-                if action != Action::Update {
-                    plan.record_sources(self)?;
+        match plan.options.action {
+            Action::Restore => plan.restore(self)?,
+            Action::Apply => {
+                plan.record_sources(self)?;
+                if local {
+                    plan.auto_share = crate::cloud::automatic::shared_edits(self, &plan.changes);
                 }
                 for id in plan.options.targets.clone() {
                     if let Err(error) = plan.record_app(self, &id, true) {
@@ -451,17 +349,7 @@ impl Workspace {
                 if let Err(error) = plan.record_skills(self) {
                     plan.blocked.push(error.to_string());
                 }
-                if action == Action::Publish {
-                    let branch = plan
-                        .branch
-                        .clone()
-                        .context("Select a private repository.")?;
-                    plan.record_publication(self, &branch)?;
-                }
-                Ok::<(), anyhow::Error>(())
-            })();
-            self.state.ledger = original;
-            result?;
+            }
         }
         plan.seal(self)?;
         Ok(plan)

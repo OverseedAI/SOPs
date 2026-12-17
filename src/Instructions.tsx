@@ -35,13 +35,13 @@ export function audience(id:string, setup:Setup, platform:string) {
 }
 
 export function ReviewButton() {
-  const {setup, changes, draft, review, show} = useDesk()
+  const {changes, draft, review, show} = useDesk()
   return <div className="review-actions">
     {draft.saving ? <span className="muted" role="status">Saving…</span> :
       changes > 0 && <button className="draft-count muted" title="Saved privately on this computer" onClick={() => show({type:'manageDrafts'})}>
         {changes} private {changes === 1 ? 'edit' : 'edits'}</button>}
-    <button className="button primary" onClick={() => review(setup.git ? 'publish' : 'apply')}>
-      {setup.git ? 'Review and publish' : 'Review changes'}
+    <button className="button primary" onClick={() => review()}>
+      Review changes
     </button>
   </div>
 }
