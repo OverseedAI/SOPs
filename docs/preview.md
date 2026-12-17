@@ -4,7 +4,7 @@
 
 Use a copy of the sample folder and fictional instructions for this preview. The local builds have no publisher signature. Public distribution is pending publisher signing. A 0.1.0 installation needs one manual upgrade to get the updater.
 
-[What’s new in the 0.3.0-preview.3 local preview](releases/0.3.0-preview.3.md)
+[What’s new in the 0.3.0-preview.4 local preview](releases/0.3.0-preview.4.md)
 
 ## Update SOPs
 
