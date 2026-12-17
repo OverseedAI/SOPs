@@ -23,7 +23,28 @@ export type AppStatus = Agent & {
   problem: string | null
 }
 
+export type CloudConnection = {
+  origin: string
+  workspace: string
+  device: string
+  pending: boolean
+  applied: number | null
+}
+
+export type CloudDevice = { device: string, name: string, owner: boolean }
+export type Invitation = { id: string, expires: number, recovery: boolean }
+export type CloudStatus = Omit<CloudConnection, 'pending'> & {
+  owner: boolean
+  head: number
+  devices: CloudDevice[]
+  invites: Invitation[]
+}
+export type InvitationReview = { origin: string, path: string | null, proof: string }
+export type CloudVersion = { version: number, device: string, created: number }
+export type Publication = { token: string, parent: number, recipients: CloudDevice[], before: Edition | null, after: Edition, published: number | null }
+
 export type Setup = {
+  cloud: CloudConnection | null
   name: string
   host: string
   root: string
@@ -186,6 +207,17 @@ type Commands = {
   diagnostics: [{ capture: boolean }, Diagnostics]
   export: [{ text: string }, string | null]
   exportTemplate: [void, string | null]
+  cloudInspect: [{ code?: string }, InvitationReview | null]
+  cloudJoin: [{ name: string, proof: string, code?: string, path: string | null }, CloudConnection]
+  cloudStatus: [void, CloudStatus]
+  cloudInvite: [{ recovery: boolean }, {invite: Invitation, path: string} | null]
+  cloudRevoke: [Id & { invitation: boolean }, void]
+  cloudLeave: [{ forget: boolean }, void]
+  cloudHistory: [{ before?: number }, CloudVersion[]]
+  cloudVersion: [{ version: number }, Edition]
+  cloudChoices: [void, string[]]
+  cloudPublish: [{ selected: string[], restore?: number, token?: string }, Publication]
+  cloudReceive: [{ version: number, targets: string[], overwrite: string[], token?: string }, Incoming]
   nearby: [void, Activity]
   invite: [void, Activity]
   cancel: [void, void]
@@ -203,6 +235,7 @@ type Commands = {
 const pendingChanges = new Set<Promise<unknown>>()
 const writes = new Set<keyof Commands>([
   'start', 'save', 'movePassage', 'undoMove', 'discard', 'apply', 'setAgent', 'removeAgent',
+  'cloudJoin', 'cloudInvite', 'cloudRevoke', 'cloudLeave', 'cloudPublish', 'cloudReceive',
   'linkSkill', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
 ])
 

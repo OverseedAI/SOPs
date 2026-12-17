@@ -6,13 +6,15 @@ import type { EditorHandle } from './editor/MarkdownEditor'
 export type Panel =
   | { type: 'review', action: Action, receipt?: string }
   | { type: 'agents' | 'computers' | 'history' | 'diagnostics' | 'search' | 'capture' | 'move' | 'conflict' | 'audience' | 'newSkill' | 'skillSettings' | 'manageDrafts' }
+  | { type: 'cloud', publish?: boolean }
   | { type: 'publish', id: string }
 
 export type Page = 'instructions' | 'skills' | 'preview'
-export type Flow = { type: 'welcome' | 'invite' | 'join' | 'import' | 'folders' } | { type: 'incoming', id: string }
+export type Flow = { type: 'welcome' | 'cloudJoin' | 'invite' | 'join' | 'import' | 'folders' } | { type: 'incoming', id: string } | { type: 'cloudIncoming', version: number }
 
 export type ShellActions = {
   reopen: () => void
+  refreshDraft: () => Promise<void>
   info: Summary
   update: (info: Summary) => void
   reload: () => Promise<Summary>

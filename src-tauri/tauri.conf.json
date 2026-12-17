@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "SOPs",
   "mainBinaryName": "SOPs",
-  "version": "0.2.0-preview.1",
+  "version": "0.3.0-preview.1",
   "identifier": "ai.overseed.sops",
   "build": {
     "beforeDevCommand": "pnpm web",

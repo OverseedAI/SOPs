@@ -4105,7 +4105,7 @@ dependencies = [
 
 [[package]]
 name = "sops-core"
-version = "0.2.0-preview.1"
+version = "0.3.0-preview.1"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -4132,7 +4132,7 @@ dependencies = [
 
 [[package]]
 name = "sops-desktop"
-version = "0.2.0-preview.1"
+version = "0.3.0-preview.1"
 dependencies = [
  "anyhow",
  "plist",
@@ -4151,7 +4151,7 @@ dependencies = [
 
 [[package]]
 name = "sops-nearby"
-version = "0.2.0-preview.1"
+version = "0.3.0-preview.1"
 dependencies = [
  "curve25519-dalek 4.1.3",
  "hex",
@@ -4167,7 +4167,7 @@ dependencies = [
 
 [[package]]
 name = "sopsctl"
-version = "0.2.0-preview.1"
+version = "0.3.0-preview.1"
 dependencies = [
  "anyhow",
  "clap",

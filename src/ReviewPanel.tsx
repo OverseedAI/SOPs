@@ -33,6 +33,7 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
     show()
     notify(result.result)
   })
+  const canPublish = setup.cloud && !setup.cloud.pending && action === 'apply'
   const blocked = !!plan?.blocked.length || plan?.changes.some(c=>c.needsApproval)
   const hasChanges = !!plan && (plan.changes.length > 0 || plan.links.length > 0 || plan.retained.length > 0)
   const sharing = info.computers.filter(c=>c.sending)
@@ -41,6 +42,8 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
     intro={action === 'apply' ? 'Review your source edits and the files they’ll produce. SOPs keeps a local backup.' :
       'SOPs keeps a new backup before restoring.'}
     actions={<>
+      {canPublish && !hasChanges && !busy && !error &&
+        <button className="link" onClick={()=>show({type:'cloud',publish:true})}>Review for private sync</button>}
       <span className="grow"/>
       <button className="button" onClick={close} disabled={operation.busy}>{!hasChanges && !busy ? 'Done' : 'Cancel'}</button>
       {error || operation.error ? <button className="button" onClick={() => {operation.setError('');refresh()}}>Refresh review</button> : null}
@@ -85,9 +88,11 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
         </div>)}
       </div>}
       {action === 'apply' && sharing.length > 0 && <p className="note-box">
-        Nothing goes to another computer until you <button className="link" onClick={() => show({type:'computers'})}>publish from Computers</button>.
+        Nearby computers receive changes when you <button className="link" onClick={() => show({type:'computers'})}>publish from Computers</button>.
       </p>}
-      {action === 'apply' && !hasChanges && !sharing.length && !!setup.lastRevision &&
+      {setup.external && hasChanges && <p className="note-box">This changes your existing setup folder. Other tools that sync it may share these changes.</p>}
+      {canPublish && hasChanges && <small>To share with Private sync, apply here first. Then choose Manage → Private sync.</small>}
+      {action === 'apply' && !setup.cloud && !hasChanges && !sharing.length && !!setup.lastRevision &&
         <button className="link" onClick={() => flow({type:'invite'})}>Add another computer</button>}
     </>}
   </Dialog>

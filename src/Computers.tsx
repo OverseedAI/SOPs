@@ -28,7 +28,7 @@ export function Computers() {
     actions={<>
       <button className="button" onClick={close}>{chosen ? 'Back' : 'Done'}</button>
       {local && <button className="button primary" onClick={refresh} disabled={busy}>Check now</button>}
-      {!chosen && <button className="button primary" onClick={()=>flow({type:'invite'})} disabled={!applied?.disk}>Add a computer</button>}
+      {!chosen && <button className="button primary" onClick={()=>flow({type:'invite'})} disabled={!applied?.disk}>Add nearby computer</button>}
       {selected?.sending && <button className="button primary" onClick={()=>show({type:'publish',id:selected.id})}>Review and publish</button>}
       {selected?.incoming && <button className="button primary" onClick={()=>flow({type:'incoming',id:selected.id})}>Review update</button>}
     </>}>
@@ -52,7 +52,12 @@ export function Computers() {
       {!applied?.disk && <div className="note-box">Apply your first shared instructions here before inviting a computer.
         <div><button className="link" onClick={()=>review()}>Review changes <ArrowRight size={15}/></button></div>
       </div>}
-      <button className="link" onClick={()=>flow({type:'join'})}>Join another computer</button>
+      <button className="link" onClick={()=>flow({type:'join'})}>Join a nearby computer</button>
+      <button className="item boxed" onClick={()=>show({type:'cloud'})}>
+        <span className="grow"><strong>Private sync</strong>
+        <small>{setup.cloud ? 'Versions, invitations and access' : 'Use an invitation to share across networks'}</small></span>
+        <ChevronRight size={16}/>
+      </button>
       {setup.pendingPush && <div className="note-box">
         <strong>Unpublished work from an earlier version</strong>
         <p>Commit <code>{setup.pendingPush.slice(0,9)}</code> was saved locally. Check your folder in Git before sharing it. SOPs no longer pushes commits.</p>

@@ -360,3 +360,9 @@ button.item:hover { background: var(--side); }
 .rule-pair { display: grid; gap: .55rem; margin-top: .8rem; border-top: 1px solid #eadcc4; padding-top: .8rem; }
 .rule-pair .link { text-align: left; }
 .preview-panel .rule-checks { margin-top: .7rem; }
+
+.cloud-files { overflow: auto; max-height: min(42vh, 24rem); }
+.cloud-files .item { align-items: flex-start; }
+.cloud-files .item:hover { background: var(--side); }
+dialog .mini-stack > .boxed { width: 100%; }
+dialog .row > svg { flex-shrink: 0; }

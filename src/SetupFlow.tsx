@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { call, shared, skillFile, skillOf, toggle, type Activity, type Inspection, type Incoming } from './api'
 import type { Flow, ShellActions } from './desk'
 import { Alert, Mark, Select, useAction, useLoad } from './components/Controls'
+import { CloudConnect } from './CloudConnect'
 import { Diff, FileChange } from './components/Diff'
 
 type Props = ShellActions & { current: Flow }
@@ -60,6 +61,7 @@ export function SetupFlow(props:Props) {
     }
   })
   if (current.type === 'invite') return <Invite {...props}/>
+  if (current.type === 'cloudIncoming') return <Receive {...props} version={current.version} name={name}/>
   if (current.type === 'incoming') return <Receive {...props} id={current.id} name={name}/>
   if (current.type === 'folders' && info.setup) {
     return <Intro title="Setup folder" intro="Each setup keeps its own private edits, backups and computer connections. Switching leaves your apps’ files untouched.">
@@ -136,9 +138,18 @@ export function SetupFlow(props:Props) {
     {error && <div className="join"><Alert>{error}</Alert></div>}
     <div className="secondary">
       <h2>Already use SOPs?</h2>
-      <Next title="Join another computer" text="Use the same instructions on this one" click={() => { setError(''); flow({type:'join'}) }}/>
+      <Next title="Open a private invitation" text="Connect to a shared workspace" click={() => flow({type:'cloudJoin'})}/>
+      <Next title="Join a nearby computer" text="Use a six-digit code on the same network" click={() => { setError(''); flow({type:'join'}) }}/>
       <button className="open-folder" onClick={() => inspect()}>Open an existing setup folder</button>
     </div>
+    {current.type==='cloudJoin' && <CloudConnect initialName={name} start={!info.setup} pending={!!info.setup?.cloud?.pending}
+      close={()=>{void props.reload().then(()=>flow()).catch(err=>props.report(String(err)))}} ready={async()=>{
+        await props.reload()
+        flow()
+        const status=await call('cloudStatus').catch(()=>null)
+        if (status?.head) flow({type:'cloudIncoming',version:status.head})
+        else props.notify('Connected. Open Manage → Private sync to publish a version.')
+      }}/>}
   </Intro>
 }
 
@@ -252,12 +263,16 @@ function Approve({activity,cancel,done,info}:Props & {activity:Activity,cancel:(
   </section></main>
 }
 
-function Receive({id,name,info,reload,notify,flow}:Props & {id:string,name:string}) {
+function Receive({id,version,name,info,reload,notify,flow,refreshDraft}:Props & {id?:string,version?:number,name:string}) {
   const [targets,setTargets] = useState<string[] | null>(null)
   const [overwrite,setOverwrite] = useState<string[]>([])
   const [all,setAll] = useState(false)
   const action = useAction()
-  const {data,error,busy,refresh} = useLoad<Incoming>(() => call('incoming',{id,targets:targets ?? [],overwrite}),[id,targets,overwrite])
+  const incoming = (token?:string) => {
+    const options = {targets:targets ?? [], overwrite, token}
+    return version ? call('cloudReceive',{version,...options}) : call('incoming',{id:id!,...options})
+  }
+  const {data,error,busy,refresh} = useLoad<Incoming>(() => incoming(),[id,version,targets,overwrite])
   const review = data?.review
   useEffect(() => {
     if (!review || targets) return
@@ -270,21 +285,31 @@ function Receive({id,name,info,reload,notify,flow}:Props & {id:string,name:strin
   const names = review?.apps.filter(a=>targets?.includes(a.id)).map(a=>a.name).join(', ')
   const blocked = !!review?.conflicts.length || !!plan?.blocked.length || changes.some(c=>c.needsApproval)
   const leave = () => action.act(async () => {
-    if (!info.setup || !info.computers.some(c=>c.id === id && c.verified)) await call('disconnect',{id})
+    if (id && (!info.setup || !info.computers.some(c=>c.id === id && c.verified))) await call('disconnect',{id})
     await reload()
     flow()
   })
   const apply = () => action.act(async () => {
     if (!plan || !targets) return
-    await call('incoming',{id,targets,overwrite,token:plan.token})
+    await incoming(plan.token)
     await reload()
+    await refreshDraft()
     flow()
     notify(names ? 'Applied and verified on this computer.' : 'Saved the instructions here. No app files changed.')
   })
   return <main className="onboarding pairing-page"><section className="incoming-page stack">
-    <div><h1>{info.setup ? 'Review incoming instructions' : 'Finish setting up ' + name}</h1>
-      {review && <p className="muted">{review.name} shared an update. Nothing here has changed yet.</p>}</div>
-    {error && <Alert>{error} <button className="link" onClick={refresh}>Try again</button></Alert>}
+    <div><h1>{version ? 'Review version '+version : info.setup ? 'Review incoming instructions' : 'Finish setting up ' + name}</h1>
+      {review && <p className="muted">{version ? 'This is the latest shared version. Files outside this version stay here.' : review.name+' shared an update. Nothing here has changed yet.'}</p>}</div>
+    {error && <Alert>{error} <button className="link" disabled={busy || action.busy} onClick={refresh}>Try again</button></Alert>}
+    {busy && <p role="status" className="muted">Checking files…</p>}
+    {version && info.setup?.external && <div className="note-box mini-stack">
+      <strong>Saving updates your existing setup folder</strong>
+      <code>{info.setup.root}</code>
+      <p>Other tools that sync this folder may share the saved changes.</p>
+    </div>}
+    {version && review && <details><summary>Read the shared files ({Object.keys(review.files).length})</summary>
+      {Object.entries(review.files).map(([path,text])=><div key={path}><code>{path}</code><pre className="file-view">{text}</pre></div>)}
+    </details>}
     {review && <div>
       <h2>Which assistant should use your instructions?</h2>
       <hr/>
@@ -293,7 +318,7 @@ function Receive({id,name,info,reload,notify,flow}:Props & {id:string,name:strin
           const change = changes.find(c=>c.kind==='output' && c.id===agent.id)
           return <div className="stack" key={agent.id}>
             <label className="check">
-              <input type="checkbox" disabled={!!agent.problem || busy} checked={targets?.includes(agent.id) ?? false}
+              <input type="checkbox" disabled={!!agent.problem || busy || action.busy} checked={targets?.includes(agent.id) ?? false}
                 onChange={() => setTargets(toggle(targets ?? [],agent.id))}/>
               <span><strong>{agent.name}</strong>
                 <small>{agent.problem || (agent.exists ? agent.managed && agent.verified ? 'Update the managed instructions.' :
@@ -305,7 +330,7 @@ function Receive({id,name,info,reload,notify,flow}:Props & {id:string,name:strin
               <summary>Read what will change</summary><Diff before={change.before} after={change.after}/>
             </details>
             {(change.needsApproval || overwrite.includes(agent.id)) && <label className="check">
-              <input type="checkbox" checked={overwrite.includes(agent.id)} onChange={() => setOverwrite(toggle(overwrite,agent.id))}/>
+              <input type="checkbox" disabled={busy || action.busy} checked={overwrite.includes(agent.id)} onChange={() => setOverwrite(toggle(overwrite,agent.id))}/>
               Back up my existing file and replace it with the reviewed version
             </label>}</>}
           </div>
@@ -321,7 +346,7 @@ function Receive({id,name,info,reload,notify,flow}:Props & {id:string,name:strin
         <Diff before={review.drafts[change.id]} after={change.after}/>
       </div>}
       {(review?.conflicts.includes(change.id) || overwrite.includes(change.id)) && <label className="check">
-        <input type="checkbox" checked={overwrite.includes(change.id)} onChange={() => setOverwrite(toggle(overwrite,change.id))}/>
+        <input type="checkbox" disabled={busy || action.busy} checked={overwrite.includes(change.id)} onChange={() => setOverwrite(toggle(overwrite,change.id))}/>
         Back up this local source and use the incoming version
       </label>}
     </div>)}
@@ -334,7 +359,7 @@ function Receive({id,name,info,reload,notify,flow}:Props & {id:string,name:strin
       <button className="button primary" disabled={!plan || !targets || !!error || action.busy || busy || blocked} onClick={apply}>
         {names ? !info.setup && targets?.length === 1 ? 'Set up '+names+' on this '+info.platform : 'Apply locally' : 'Save instructions here'}
       </button>
-      <button className="button" disabled={action.busy} onClick={leave}>Leave without changes</button>
+      <button className="button" disabled={action.busy} onClick={leave}>{version ? 'Cancel' : 'Leave without changes'}</button>
     </div>
   </section></main>
 }

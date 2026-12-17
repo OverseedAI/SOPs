@@ -175,7 +175,7 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
   if (!info) return <main className="boot"><Mark large />{error ? <>
     <Alert>{error}</Alert><button className="button" onClick={() => task(reload)}>Try again</button>
   </> : <p role="status">Opening SOPs…</p>}</main>
-  const actions = { info, update, reload, flow:navigate, notify, report, reopen }
+  const actions = { info, update, reload, flow:navigate, notify, report, reopen, refreshDraft:draft.refresh }
   const messages = <>
     {error && <div className="toast failure" role="alert"><CircleAlert size={18}/><span>{error}</span>
       <button aria-label="Dismiss message" onClick={() => report('')}><X size={16}/></button></div>}
@@ -229,7 +229,41 @@ function Brand() {
 }
 
 function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
-  const {page,pageTo,show,info,draft,task,review,flow} = useDesk()
+  const {page,pageTo,show,info,draft,task,review,flow,setup,panel:opened} = useDesk()
+  const [latest,setLatest] = useState(0)
+  const device = setup.cloud && !setup.cloud.pending ? setup.cloud.device : null
+  const applied = setup.cloud?.applied ?? 0
+  const syncing = opened?.type === 'cloud'
+  useEffect(() => {
+    if (syncing) return
+    setLatest(0)
+    if (!device) return
+    let active = true
+    let checking = false
+    let last = 0
+    const check = async () => {
+      if (checking || document.hidden || Date.now() - last < 60000) return
+      checking = true
+      last = Date.now()
+      try {
+        const status = await call('cloudStatus')
+        if (active && status.device===device) setLatest(status.head)
+      } catch {
+        last = 0
+      } finally { checking = false }
+    }
+    const interval = window.setInterval(check, 300000)
+    window.addEventListener('focus',check)
+    window.addEventListener('online',check)
+    void check()
+    return () => {
+      active = false
+      window.removeEventListener('focus',check)
+      window.removeEventListener('online',check)
+      window.clearInterval(interval)
+    }
+  },[device,applied,syncing])
+  const cloudUpdate = !!device && latest>applied
   const shortcut = info.system === 'macos' ? '⌘' : 'Ctrl+'
   const active = info.computers.filter(c => c.incoming).length
   function panel(p:Panel) {
@@ -243,12 +277,13 @@ function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
     </nav>
     <div className="end update-controls">
       <UpdateButton updates={updates}/>
-      <Menu label={<>{active > 0 && <span className="badge">{active}</span>}Manage <ChevronDown size={14}/></>} chevron={false}>
+      <Menu label={<>{(active > 0 || cloudUpdate) && <span className="badge">{active + Number(cloudUpdate)}</span>}Manage <ChevronDown size={14}/></>} chevron={false}>
         <button onClick={() => show({type:'search'})}>Search all files <kbd>{shortcut}K</kbd></button>
         <button onClick={() => panel({type:'capture'})}>Quick note <kbd>{shortcut}J</kbd></button>
         <button onClick={() => panel({type:'manageDrafts'})}>Private edits</button>
         <hr/>
         <button onClick={() => panel({type:'agents'})}>Connected apps</button>
+        <button onClick={() => panel({type:'cloud'})}>Private sync {cloudUpdate && <small>Version {latest} ready</small>}</button>
         <button onClick={() => panel({type:'computers'})}>Computers {active ? '('+active+' updates)' : ''}</button>
         <button onClick={() => panel({type:'history'})}>History and recovery</button>
         <button onClick={() => panel({type:'diagnostics'})}>Memory and settings</button>
