@@ -44,11 +44,18 @@
 
 .skills-item {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .12rem;
   width: 100%;
   padding: .55rem .95rem;
   border: 1px solid transparent;
   border-radius: 9px;
+}
+
+.skills-item > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .skills-item:hover {
@@ -186,7 +193,7 @@
 
   .skills-library {
     flex: none;
-    max-height: min(16rem, 36vh);
+    max-height: clamp(12.5rem, 36vh, 16rem);
     border-right: none;
     border-bottom: 1px solid var(--line);
   }

@@ -144,7 +144,8 @@ Review stays available when a blocking item prevents publication. Each blocker o
 
 ### Manage skills
 
-- Inventory shared, host-specific, built-in, local-only, missing, broken and shadowed skills. Show where each resolves on disk. Search names and descriptions. Open the instructions and inspect bundled scripts without running them.
+- Inventory shared, host-specific, built-in, local-only, missing, broken and shadowed skills. Show where each resolves on disk. Open the instructions and inspect bundled scripts without running them.
+- Keep the skill name and status visible. Show at most one line of the description beneath them, with an ellipsis when it overflows. Search the full name and description. Opening the skill shows its full text.
 - Create or import a skill, edit its instructions and assets, rename it, or remove it with an affected-link preview. Preserve a same-name local directory and offer a comparison before replacement. Delete only managed links. Distinguish removing a shared skill everywhere from undoing a draft.
 
 ### Configure agents
