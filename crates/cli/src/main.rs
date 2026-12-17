@@ -1,4 +1,5 @@
 mod args;
+mod cloud;
 mod draft;
 
 use anyhow::{bail, ensure, Context, Result};
@@ -528,6 +529,7 @@ fn run(command: Command, output: &Output) -> Result<()> {
                 },
             )
         }
+        Command::Cloud { command } => cloud::run(&profile, command, output),
         Command::Skills { .. } => {
             let skills = profile.inspect_state()?.skills()?;
             let info: Vec<_> = skills

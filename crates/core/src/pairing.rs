@@ -32,7 +32,7 @@ pub struct Edition {
     pub files: BTreeMap<String, String>,
 }
 
-fn allowed_note(id: &str) -> bool {
+pub(crate) fn allowed_note(id: &str) -> bool {
     valid_source(id)
         && (id == SHARED
             || id.starts_with("agents/")
@@ -40,7 +40,7 @@ fn allowed_note(id: &str) -> bool {
 }
 
 impl Edition {
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         ensure!(
             valid_display(&self.name)
                 && self.files.contains_key(SHARED)
@@ -201,6 +201,12 @@ pub fn computers(profile: &Profile) -> Result<Vec<Computer>> {
 pub fn choices(profile: &Profile) -> Result<Vec<String>> {
     let ws = profile.inspect_state()?;
     ws.writable()?;
+    let mut paths = applied_notes(&ws)?;
+    paths.retain(|path| !ws.state.ledger.received.contains(path));
+    Ok(paths)
+}
+
+pub(crate) fn applied_notes(ws: &Workspace) -> Result<Vec<String>> {
     let mut paths = Vec::new();
     for agent in ws.state.setup.agents.keys() {
         let path = format!("agents/{agent}/extra.md");
@@ -213,7 +219,6 @@ pub fn choices(profile: &Profile) -> Result<Vec<String>> {
             .into_iter()
             .filter(|path| allowed_note(path)),
     );
-    paths.retain(|path| !ws.state.ledger.received.contains(path));
     Ok(paths)
 }
 
@@ -361,98 +366,142 @@ pub fn receive(
         .remove(id)
         .filter(|c| !c.sending)
         .context(NOT_ALLOWED)?;
-    peer.edition.validate()?;
     let mut ws = profile.for_incoming(&peer.local_name)?;
-    let local = ws.state.ledger.clone();
-    ws.state.ledger.drafts.clear();
-    ws.state.ledger.link_drafts.clear();
-    ws.state.ledger.renames.clear();
-    let mut drafts = BTreeMap::new();
-    let apps = ws
-        .state
-        .setup
-        .agents
-        .values()
-        .map(|a| ws.status(a))
-        .collect();
-    let mut conflicts = Vec::new();
-    for (path, text) in &peer.edition.files {
-        let disk = ws.disk(path)?;
-        let expected = local.incoming_hashes.get(path);
-        if disk.as_ref() != Some(text) {
-            if let Some(draft) = local
-                .drafts
-                .get(path)
-                .filter(|d| d.text.as_ref() != Some(text))
-            {
-                drafts.insert(path.clone(), draft.text.clone());
-            }
-            let changed = disk
-                .as_ref()
-                .is_some_and(|value| !value.is_empty() && expected != Some(&hash(value)));
-            if (changed || drafts.contains_key(path)) && !overwrite.contains(path) {
-                conflicts.push(path.clone());
-            }
-        }
-        ws.revise(path, Some(text.clone()), disk)?;
-    }
-    for app in &targets {
-        let agent = ws
-            .state
-            .setup
-            .agents
-            .get_mut(app)
-            .context("Choose a local app.")?;
-        agent.enabled = true;
-        agent.create_dirs = true;
-    }
-    let options = Options {
-        targets,
-        overwrite,
-        ..Options::default()
+    let revision = peer.edition.revision.clone();
+    let update = Delivery {
+        id,
+        source: None,
+        edition: peer.edition,
     };
-    let mut plan = ws.review(options)?;
-    ws.state.ledger = local;
-    plan.token = fingerprint(&(&plan.token, &ws.state, id, &peer.edition.revision))?;
-    let mut receipt = None;
-    if let Some(token) = confirm {
+    let review = update.review(&mut ws, targets, overwrite, confirm, || {
         ensure!(
-            plan.token == token && conflicts.is_empty(),
-            "Review your local changes before continuing."
-        );
-        let current = incoming(profile, id)?;
-        ensure!(
-            current.revision == peer.edition.revision,
+            incoming(profile, id)?.revision == revision,
             "A newer update is ready. Review that edition first."
         );
-        let verified = !plan.outputs.is_empty();
-        receipt = Some(ws.commit_review(plan.clone(), token, Some(&current.files))?);
+        Ok(())
+    })?;
+    if review.1.is_some() {
+        let verified = !review.0.plan.outputs.is_empty();
         edit_book(profile, |peers| {
             let contact = peers.get_mut(id).context(NOT_ALLOWED)?;
-            contact.accepted = Some(peer.edition.revision.clone());
+            contact.accepted = Some(revision.clone());
             contact.state = if verified {
                 CheckState::Verified
             } else {
                 CheckState::Waiting
             };
             if verified {
-                contact.verified = Some(peer.edition.revision.clone());
+                contact.verified = Some(revision.clone());
                 contact.checked = Some(now());
             }
             Ok(())
         })?;
     }
-    Ok((
-        Incoming {
-            plan,
-            name: peer.name,
-            files: peer.edition.files,
-            apps,
-            conflicts,
-            drafts,
-        },
-        receipt,
-    ))
+    Ok(review)
+}
+
+pub(crate) struct Delivery<'a> {
+    pub id: &'a str,
+    pub source: Option<&'a str>,
+    pub edition: Edition,
+}
+
+impl Delivery<'_> {
+    pub fn review(
+        self,
+        ws: &mut Workspace,
+        targets: BTreeSet<String>,
+        overwrite: BTreeSet<String>,
+        confirm: Option<&str>,
+        verify: impl FnOnce() -> Result<()>,
+    ) -> Result<(Incoming, Option<Receipt>)> {
+        self.edition.validate()?;
+        let local = ws.state.ledger.clone();
+        ws.state.ledger.drafts.clear();
+        ws.state.ledger.link_drafts.clear();
+        ws.state.ledger.renames.clear();
+        let mut drafts = BTreeMap::new();
+        let apps = ws
+            .state
+            .setup
+            .agents
+            .values()
+            .map(|a| ws.status(a))
+            .collect();
+        let mut conflicts = Vec::new();
+        for (path, text) in &self.edition.files {
+            let disk = ws.disk(path)?;
+            let expected = local.incoming_hashes.get(path);
+            if disk.as_ref() != Some(text) {
+                if let Some(draft) = local
+                    .drafts
+                    .get(path)
+                    .filter(|d| d.text.as_ref() != Some(text))
+                {
+                    drafts.insert(path.clone(), draft.text.clone());
+                }
+                let changed = disk
+                    .as_ref()
+                    .is_some_and(|value| !value.is_empty() && expected != Some(&hash(value)));
+                if (changed || drafts.contains_key(path)) && !overwrite.contains(path) {
+                    conflicts.push(path.clone());
+                }
+            }
+            ws.revise(path, Some(text.clone()), disk)?;
+        }
+        for app in &targets {
+            let agent = ws
+                .state
+                .setup
+                .agents
+                .get_mut(app)
+                .context("Choose a local app.")?;
+            agent.enabled = true;
+            agent.create_dirs = true;
+        }
+        let options = Options {
+            targets,
+            overwrite,
+            ..Options::default()
+        };
+        let mut plan = ws.review(options)?;
+        ws.state.ledger = local;
+        plan.token = fingerprint(&(
+            &plan.token,
+            &ws.state,
+            self.id,
+            self.source,
+            &self.edition.revision,
+        ))?;
+        let mut receipt = None;
+        if let Some(token) = confirm {
+            ensure!(
+                plan.token == token && conflicts.is_empty(),
+                "Review your local changes before continuing."
+            );
+            verify()?;
+            for path in self.edition.files.keys() {
+                let origins = &mut ws.state.ledger.cloud_origins;
+                if let Some(origin) = self.source {
+                    origins.insert(path.clone(), origin.to_owned());
+                } else {
+                    origins.remove(path);
+                }
+            }
+            receipt = Some(ws.commit_review(plan.clone(), token, Some(&self.edition.files))?);
+        }
+        Ok((
+            Incoming {
+                plan,
+                name: self.edition.name,
+                files: self.edition.files,
+                apps,
+                conflicts,
+                drafts,
+            },
+            receipt,
+        ))
+    }
 }
 
 struct Request {

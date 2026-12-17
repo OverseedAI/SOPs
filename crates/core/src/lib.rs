@@ -1,3 +1,4 @@
+pub mod cloud;
 pub mod documents;
 pub mod history;
 pub mod inspector;

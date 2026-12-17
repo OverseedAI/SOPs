@@ -122,7 +122,7 @@ pub fn likely_sensitive(text: &str) -> bool {
     use std::sync::LazyLock;
     static SENSITIVE: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(
-        r#"(?im)(-----BEGIN [^\n]*PRIVATE KEY-----|(?:sk-[a-zA-Z0-9_-]{12,}|gh[pousr]_[a-zA-Z0-9]{15,}|github_pat_[a-zA-Z0-9_]{15,}|AKIA[A-Z0-9]{16}|xox[baprs]-[a-zA-Z0-9-]{10,})|[a-z]+://[^/\s:@]+:[^/@\s]+@|(?:password|passwd|private[_-]?key|api[_-]?key|authorization|bearer|secret|token)["']?\s*(?:[=:]\s*|\s+)["']?(?:Bearer )?[a-zA-Z0-9+/._=-]{7,})"#
+        r#"(?im)(-----BEGIN [^\n]*PRIVATE KEY-----|(?:SOPS1-[a-zA-Z0-9_-]{32,}|sk-[a-zA-Z0-9_-]{12,}|gh[pousr]_[a-zA-Z0-9]{15,}|github_pat_[a-zA-Z0-9_]{15,}|AKIA[A-Z0-9]{16}|xox[baprs]-[a-zA-Z0-9-]{10,})|[a-z]+://[^/\s:@]+:[^/@\s]+@|(?:password|passwd|private[_-]?key|api[_-]?key|authorization|bearer|secret|token)["']?\s*(?:[=:]\s*|\s+)["']?(?:Bearer )?[a-zA-Z0-9+/._=-]{7,})"#
     ).expect("valid credential pattern")
     });
     SENSITIVE.is_match(text)

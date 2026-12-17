@@ -93,6 +93,7 @@ pub struct Ledger {
     pub copies: BTreeMap<PathBuf, String>,
     pub last_revision: Option<String>,
     pub received: BTreeSet<String>,
+    pub cloud_origins: BTreeMap<String, String>,
     pub incoming_hashes: BTreeMap<String, String>,
 }
 

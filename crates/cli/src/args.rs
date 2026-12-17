@@ -95,6 +95,11 @@ pub enum Command {
         #[command(subcommand)]
         command: Computers,
     },
+    #[command(about = "Manage cloud sharing and review shared versions")]
+    Cloud {
+        #[command(subcommand)]
+        command: crate::cloud::Command,
+    },
 }
 
 #[derive(Subcommand)]
