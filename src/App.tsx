@@ -210,7 +210,7 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
       {updatePanel}
       {setup.readOnly && <div className="global-alert"><Alert>{setup.readOnly} You can inspect and export your work.</Alert></div>}
       {draft.doc?.external || draft.doc?.conflict ? <div className="global-alert warning">
-        This file changed in another editor. Your version is still here.
+        The saved file changed. Your draft is still here.
         <button className="link" onClick={() => show({type:'conflict'})}>Compare versions</button></div> : null}
       <Suspense fallback={<main className="boot" role="status">Opening document…</main>}>
         {page === 'skills' ? <Skills /> : page === 'preview' ? <Combined /> : <Instructions />}

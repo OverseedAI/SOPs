@@ -65,6 +65,12 @@ export function CloudPanel({publish}: {publish?: boolean}) {
         {status.owner && <button className="item" onClick={()=>go('invite')}><UserPlus size={19}/>
           <span className="grow"><strong>Invite a computer</strong><small>Save a single-use invitation</small></span><ChevronRight size={16}/></button>}
       </div>
+      {status.owner && !status.invites.some(i=>i.recovery) && !status.devices.some(d=>d.owner && d.device!==status.device) &&
+        <div className="row top"><KeyRound size={16} className="green"/>
+          <div className="grow mini-stack"><button className="link" onClick={()=>go('recovery')}>Save a recovery file</button>
+            <small>This is the only owner computer. Keep access if you lose it.</small>
+          </div>
+        </div>}
       {incoming && <button className="link" onClick={()=>go('publish')}>Review what’s on this computer for publication</button>}
       <div className="row top"><LockKeyhole size={16} className="green"/>
         <div className="grow mini-stack"><small>End-to-end encrypted · {new URL(status.origin).host}</small>

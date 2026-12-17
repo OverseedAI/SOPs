@@ -108,8 +108,8 @@ export function SetupFlow(props:Props) {
       </div>
     </Intro>
   }
-  if (current.type === 'join') return <Intro title="Join another computer" intro={
-    <>To get a code, open SOPs on the other computer and choose <strong>Manage → Computers → Add a computer</strong>.</>}>
+  if (current.type === 'join') return <Intro title="Join a nearby computer" intro={
+    <>To get a code, open SOPs on the other computer and choose <strong>Manage → Computers → Add nearby computer</strong>.</>}>
     <form className="stack join" onSubmit={e => {e.preventDefault();ask()}}>
       <label className="field">Six-digit code
         <input autoFocus inputMode="numeric" autoComplete="one-time-code" className="pair-code" placeholder="000 000"
@@ -174,11 +174,11 @@ function Invite(props:Props) {
   const message = data?.error || error || cancelError
   return <main className="onboarding pairing-page"><section>
     <button className="back" onClick={cancel}><ChevronLeft size={15}/>Back to SOPs</button>
-    <h1>Add a computer</h1>
+    <h1>Add nearby computer</h1>
     <p className="muted">Both computers need to be on the same network.</p>
     <ol className="instructions-list">
       <li><h3>Open <strong>SOPs</strong> on the other computer</h3><small>It can be a Mac, Windows or Linux computer.</small></li>
-      <li><h3>Choose <strong>Join another computer</strong></h3></li>
+      <li><h3>Choose <strong>Join a nearby computer</strong></h3></li>
       <li><h3>Enter this code</h3>
         <div className="invite-code">
           {data?.code && <b>{data.code.slice(0,3)} {data.code.slice(3)}</b>}

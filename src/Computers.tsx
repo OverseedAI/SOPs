@@ -49,7 +49,7 @@ export function Computers() {
         }}><Monitor size={20}/><span className="grow"><strong>{h}</strong><small>Setup folder · Installation unknown</small></span>
           <span className="link">Preview</span></button>)}
       </div>
-      {!applied?.disk && <div className="note-box">Apply your first shared instructions here before inviting a computer.
+      {!applied?.disk && <div className="note-box">Apply shared instructions here before inviting a nearby computer.
         <div><button className="link" onClick={()=>review()}>Review changes <ArrowRight size={15}/></button></div>
       </div>}
       <button className="link" onClick={()=>flow({type:'join'})}>Join a nearby computer</button>

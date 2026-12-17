@@ -93,7 +93,7 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
       {setup.external && hasChanges && <p className="note-box">This changes your existing setup folder. Other tools that sync it may share these changes.</p>}
       {canPublish && hasChanges && <small>To share with Private sync, apply here first. Then choose Manage → Private sync.</small>}
       {action === 'apply' && !setup.cloud && !hasChanges && !sharing.length && !!setup.lastRevision &&
-        <button className="link" onClick={() => flow({type:'invite'})}>Add another computer</button>}
+        <button className="link" onClick={() => flow({type:'invite'})}>Add nearby computer</button>}
     </>}
   </Dialog>
 }
