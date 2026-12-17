@@ -4,6 +4,8 @@
 
 Use a copy of the sample folder and fictional instructions for this preview. The local builds have no publisher signature. Public distribution is pending publisher signing. A 0.1.0 installation needs one manual upgrade to get the updater.
 
+[What’s new in the 0.3.0-preview.2 local preview](releases/0.3.0-preview.2.md)
+
 ## Update SOPs
 
 Open **Manage → Check for app updates** to see the version, channel and automatic download setting. Mac, Windows and Linux AppImage editions check GitHub at launch and daily while open. A small **Restart to update** button appears after verification. Check the release notes, choose **Later** to keep writing, or let SOPs save your private edits and reopen the same document. The updater sends no notes, setup paths or computer names to GitHub. It never publishes drafts or changes files managed by an agent.
@@ -28,9 +30,9 @@ Choose **Manage → Setup folder… → Open an existing setup folder**. On firs
 
 SOPs uses the files in that folder directly. **Instructions** opens the same document as `agents edit`. Opening the folder leaves the source files alone. Each setup keeps its own drafts, backups and computer connections. Switching setups leaves your previous drafts where they were.
 
-To keep using `agents sync` for distribution, leave **Connected apps** and **Private sync** off. Edit in SOPs, then choose **Review changes → Apply locally**. Check that the review lists only the source files you intend to change. Existing skill links point directly at the source, so an applied skill edit can be visible immediately.
+To keep using `agents sync` for distribution, leave apps disconnected or uncheck them in **Review changes**. Check the source edits and choose **Save setup files**. SOPs keeps the existing app files as they are. Existing skill links point directly at the source, so a saved skill edit can be visible immediately.
 
-Run `agents sync` separately when you’re ready to distribute the change. Check the whole checkout first because that command can commit unrelated changes. SOPs never runs the folder’s setup scripts. If a file changes outside SOPs while you have a draft, compare the two versions before applying.
+Other tools that sync the folder can still distribute saved source edits. Run `agents sync` separately when you’re ready to distribute the change. Check the whole checkout first because that command can commit unrelated changes. SOPs never runs the folder’s setup scripts. If a file changes outside SOPs while you have a draft, compare the two versions before applying.
 
 ### How the pieces fit together
 
@@ -45,7 +47,8 @@ SOPs saves drafts automatically on this computer. Open **Manage → Private edit
 A preview combines shared instructions, app additions, computer additions and finally the app’s additions for that computer. Changing the preview never changes where you type. Open a passage’s source to edit it. A narrower instruction leaves the wider one in place. Warnings can catch repeated rules, competing tool choices and some opposite instructions. Read both passages before deciding what to change.
 
 - **Manage → Connected apps** starts with all apps off in a new setup. Check each destination before connecting it. The built-in choices are Claude Code, Codex, Pi, OpenCode, Antigravity and Hermes. **Add another app** works for apps that read a Markdown file at a known location. For other apps, use **Export a copy**.
-- **Review changes → Apply locally** writes the reviewed sources and selected outputs. Unselected apps retain their files. If someone edited an output, compare the changes and bring individual lines into a draft. Recheck the destination before applying. **Manage → History and recovery** lets you review a restore.
+- **Review changes** lets you uncheck a connected app for this save. If Codex needs a decision, you can also choose **Skip Codex this time**. With multiple apps selected, choose **Skip all apps** to clear the selection. With none selected, **Save setup files** saves your edits to the setup folder and leaves app files as they are.
+- Use the footer link, such as **1 file needs a decision**, to jump to the first issue or file that needs a decision. Compare the changes or choose **Keep individual lines in a draft** to save part of an existing file. To replace it, check **Back up and replace the Codex instructions** before choosing **Apply locally**. SOPs backs up the original first. Find the backup in **Manage → History and recovery**.
 - **Skills** supports editing, importing a folder and choosing which apps receive copies. Review the files before enabling a skill. The preview manages text files and leaves modified local copies in place when unlinking. Renaming a previously applied skill can leave separate removal and creation drafts. Check both entries when discarding the rename.
 
 Compatible [agents-config](https://github.com/OverseedAI/agents-config) setups retain their [source order](specs/desktop.md#where-a-rule-lives). A recognized `shared/coding-memory/instructions.md` policy adds a separate layer for coding apps. In that mode OpenCode gets only the policy and Hermes skips it. **Manage → Memory and settings** shows supported diagnostics. It does not edit memory settings or display saved memories. Some older setups open read-only and can export a new setup containing the shared document.
@@ -71,9 +74,9 @@ Use this if you want shared history or the other computer is usually offline. If
 
 1. Choose **Manage → Private sync → Open invitation…**. On a new computer, choose **Open a private invitation** at launch. An owner file starts the workspace. An invitation from another computer joins an existing one. Check the server with the owner and confirm your computer name. Joining leaves assistant files alone.
 2. If you are the owner, choose **Save a recovery file** and keep the file in a secure place separate from this computer. It grants owner access once and expires in one year. Make a replacement after use or before expiry. To replace a live file, cancel it under **Unused files** first. Losing all owner keys and recovery access can permanently lock you out of administration.
-3. Save your edits with **Review changes → Apply locally**. Return to **Manage → Private sync**. Choose **Publish first version** or **Review and publish**. Check each difference and who can read it before confirming. A failed or interrupted publication can be checked in **Version history** before you retry.
+3. In **Review changes**, choose **Apply locally** or **Save setup files** if no apps are selected. Return to **Manage → Private sync**. Choose **Publish first version** or **Review and publish**. Check each difference and who can read it before confirming. A failed or interrupted publication can be checked in **Version history** before you retry.
 4. To add a computer, choose **Invite a computer** and transfer the single-use file privately. It expires in 15 minutes. On that computer, follow step 1. **Computers and access** lets an owner cancel unused files and remove computers. Removing access leaves existing local copies and keys on that computer.
-5. On the receiving computer, open **Review update**. Read the proposed source changes, choose the apps to update and confirm any replacements. With no app selected, **Save instructions here** only saves the setup sources. If this is an existing folder, check whether another tool distributes those files.
+5. On the receiving computer, open **Review update**. Read the proposed changes and choose the apps to update. Use the footer link to jump to a decision, then approve any replacements you want. With no app selected, **Save instructions here** saves only the setup sources. Other tools can still distribute saved edits in an existing setup folder.
 
 While open, the desktop app checks for new versions periodically and shows a badge on **Manage**. **Check now** refreshes on demand. Each computer applies changes separately. A published version tells you what is available. It makes no claim about the files on another computer.
 
@@ -92,6 +95,10 @@ Open **Computers and access → Disconnect this computer…** to leave. Transfer
 SOPs no longer runs Git commands, reads remotes or schedules pulls. An existing checkout remains an ordinary setup folder. Your drafts, recovery copies and earlier operation records stay available. If a previous push failed, resolve any unpublished local commit with your usual Git tool. No folder, credential or history is uploaded during upgrade. An owner must deliberately publish the first version. Keep external automation in mind when applying incoming files to an existing folder.
 
 ## Verification
+
+### 0.3.0-preview.2
+
+In a disposable Mac setup, saving the shared document left both connected apps’ files unchanged. The next review selected both apps again. A change to the Codex file after approval blocked the write and required a new review. Approving only Codex then saved the exact prior file in History and left Claude Code untouched.
 
 ### 0.3.0-preview.1
 

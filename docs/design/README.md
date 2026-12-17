@@ -36,6 +36,12 @@ Choose **Preview the full result**. The shared testing note and the Mac browser 
 
 [Review what happens when you publish](../specs/desktop.md#review-and-distribute)
 
+## Review changes
+
+If the Codex file needs a decision, choose **Skip Codex this time** or uncheck Codex to keep its current file for this save. With multiple apps selected, **Skip all apps** clears the selection. Choose **Save setup files** when no apps are selected.
+
+Use the footer link to jump to the first issue or file that needs a decision. Open **Compare changes** to see the edits. Expand any folded lines to read the surrounding text. To replace the Codex file, check **Back up and replace the Codex instructions** before choosing **Apply locally**. SOPs saves the original in History first.
+
 ## Private sync
 
 Open **Manage → Private sync**. The top line tells you which version is available. The line below tells you which version last matched this computer. A sole owner can save a recovery file here.

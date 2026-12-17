@@ -15,11 +15,11 @@ The desktop app and optional CLI are available in source. Signed installers will
 1. Choose **Start on this computer** and write your shared instructions. You can work offline without an account.
 2. Choose **Manage → Connected apps** when you’re ready to connect an app. The file path shows where its instructions will go.
 3. Choose **Preview the full result** to see what that app would read.
-4. Open **Review changes** and check the file differences. Choose **Apply locally** to write the selected files. Recovery copies are in **Manage → History and recovery**.
+4. Open **Review changes** and check the file differences. Uncheck any app you want to skip this time. Choose **Apply locally** to update the selected apps or **Save setup files** with every app unchecked. Recovery copies are in **Manage → History and recovery**.
 
-Saving keeps a private draft. Applying updates local files. Sharing through SOPs always requires a separate review.
+Edits start as private drafts. Sharing through SOPs always requires a separate review.
 
-Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-existing-agents-config-folder) and keep your current sync workflow.
+Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-existing-agents-config-folder) and choose **Save setup files** to keep using `agents sync` for distribution.
 
 ## What goes where?
 

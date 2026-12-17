@@ -5,6 +5,7 @@ import type { Flow, ShellActions } from './desk'
 import { Alert, Mark, Select, useAction, useLoad } from './components/Controls'
 import { CloudConnect } from './CloudConnect'
 import { Diff, FileChange } from './components/Diff'
+import { ReviewLink, useReplacements } from './components/ReviewChoices'
 
 type Props = ShellActions & { current: Flow }
 
@@ -265,32 +266,45 @@ function Approve({activity,cancel,done,info}:Props & {activity:Activity,cancel:(
 
 function Receive({id,version,name,info,reload,notify,flow,refreshDraft}:Props & {id?:string,version?:number,name:string}) {
   const [targets,setTargets] = useState<string[] | null>(null)
-  const [overwrite,setOverwrite] = useState<string[]>([])
+  const replacements = useReplacements()
+  const nextDecision = useRef<HTMLDivElement>(null)
   const [all,setAll] = useState(false)
   const action = useAction()
   const incoming = (token?:string) => {
-    const options = {targets:targets ?? [], overwrite, token}
+    const options = {targets:targets ?? [], overwrite:replacements.overwrite, token}
     return version ? call('cloudReceive',{version,...options}) : call('incoming',{id:id!,...options})
   }
-  const {data,error,busy,refresh} = useLoad<Incoming>(() => incoming(),[id,version,targets,overwrite])
+  const {data,error,busy,refresh} = useLoad<Incoming>(async () => {
+    const next = await incoming()
+    replacements.verify(next.review.plan.changes)
+    return next
+  },[id,version,targets,replacements.overwrite])
   const review = data?.review
   useEffect(() => {
     if (!review || targets) return
     setTargets(review.apps.filter(a=>!a.problem && ((a.enabled && a.managed && a.verified) ||
       (!info.setup && a.installed && !a.exists && a.id !== 'hermes'))).map(a=>a.id))
   },[targets,review,info.setup])
-  const plan = review?.plan
+  const plan = error ? undefined : review?.plan
   const changes = plan?.changes ?? []
   const visible = review?.apps.filter(a=>all || a.installed || a.enabled || !!targets?.includes(a.id)) ?? []
   const names = review?.apps.filter(a=>targets?.includes(a.id)).map(a=>a.name).join(', ')
-  const blocked = !!review?.conflicts.length || !!plan?.blocked.length || changes.some(c=>c.needsApproval)
+  const issues = plan?.blocked.length ?? 0
+  const decisions = changes.filter(c=>c.needsApproval || (c.kind === 'source' && review?.conflicts.includes(c.id)))
+  const first = issues ? undefined : decisions[0]
+  const blocked = issues > 0 || decisions.length > 0 || !!review?.conflicts.length
+  const retry = () => {
+    action.setError('')
+    replacements.reset()
+    refresh()
+  }
   const leave = () => action.act(async () => {
     if (id && (!info.setup || !info.computers.some(c=>c.id === id && c.verified))) await call('disconnect',{id})
     await reload()
     flow()
   })
   const apply = () => action.act(async () => {
-    if (!plan || !targets) return
+    if (!plan || !targets || blocked || busy || error || action.error) return
     await incoming(plan.token)
     await reload()
     await refreshDraft()
@@ -300,7 +314,7 @@ function Receive({id,version,name,info,reload,notify,flow,refreshDraft}:Props & 
   return <main className="onboarding pairing-page"><section className="incoming-page stack">
     <div><h1>{version ? 'Review version '+version : info.setup ? 'Review incoming instructions' : 'Finish setting up ' + name}</h1>
       {review && <p className="muted">{version ? 'This is the latest shared version. Files outside this version stay here.' : review.name+' shared an update. Nothing here has changed yet.'}</p>}</div>
-    {error && <Alert>{error} <button className="link" disabled={busy || action.busy} onClick={refresh}>Try again</button></Alert>}
+    {error && <Alert>{error} <button className="link" disabled={busy || action.busy} onClick={retry}>Refresh review</button></Alert>}
     {busy && <p role="status" className="muted">Checking files…</p>}
     {version && info.setup?.external && <div className="note-box mini-stack">
       <strong>Saving updates your existing setup folder</strong>
@@ -316,10 +330,14 @@ function Receive({id,version,name,info,reload,notify,flow,refreshDraft}:Props & 
       <div className="divided">
         {visible.map(agent => {
           const change = changes.find(c=>c.kind==='output' && c.id===agent.id)
-          return <div className="stack" key={agent.id}>
+          return <div className="stack review-target" key={agent.id} role="group" aria-label={agent.name} tabIndex={-1}
+            ref={change && change === first ? nextDecision : null}>
             <label className="check">
               <input type="checkbox" disabled={!!agent.problem || busy || action.busy} checked={targets?.includes(agent.id) ?? false}
-                onChange={() => setTargets(toggle(targets ?? [],agent.id))}/>
+                onChange={() => {
+                  replacements.forget(agent.id)
+                  setTargets(toggle(targets ?? [],agent.id))
+                }}/>
               <span><strong>{agent.name}</strong>
                 <small>{agent.problem || (agent.exists ? agent.managed && agent.verified ? 'Update the managed instructions.' :
                   'Already has personal instructions. Keep unchecked to leave them as they are.' :
@@ -329,34 +347,38 @@ function Receive({id,version,name,info,reload,notify,flow,refreshDraft}:Props & 
             {change && <><details>
               <summary>Read what will change</summary><Diff before={change.before} after={change.after}/>
             </details>
-            {(change.needsApproval || overwrite.includes(agent.id)) && <label className="check">
-              <input type="checkbox" disabled={busy || action.busy} checked={overwrite.includes(agent.id)} onChange={() => setOverwrite(toggle(overwrite,agent.id))}/>
-              Back up my existing file and replace it with the reviewed version
+            {(change.needsApproval || replacements.overwrite.includes(agent.id)) && <label className="check">
+              <input type="checkbox" disabled={busy || action.busy} checked={replacements.overwrite.includes(agent.id)} onChange={() => replacements.toggle(change)}/>
+              Back up and replace the {agent.name} instructions
             </label>}</>}
           </div>
         })}
       </div>
       {!all && visible.length < review.apps.length && <button className="link" onClick={() => setAll(true)}>Show all supported apps</button>}
     </div>}
-    {changes.filter(c=>c.kind!=='output').map(change=><div key={change.path}>
+    {changes.filter(c=>c.kind!=='output').map(change=><div key={change.path} className="review-target" role="group"
+      aria-label={change.id} tabIndex={-1} ref={change === first ? nextDecision : null}>
       <FileChange change={change}/>
       {review && change.id in review.drafts && <div className="stack note-box">
         <h3>You also have a private draft</h3>
         <p>Compare your draft with the incoming text. Your private edit stays here for you to resolve after applying.</p>
         <Diff before={review.drafts[change.id]} after={change.after}/>
       </div>}
-      {(review?.conflicts.includes(change.id) || overwrite.includes(change.id)) && <label className="check">
-        <input type="checkbox" disabled={busy || action.busy} checked={overwrite.includes(change.id)} onChange={() => setOverwrite(toggle(overwrite,change.id))}/>
+      {change.kind === 'source' && (review?.conflicts.includes(change.id) || replacements.overwrite.includes(change.id)) && <label className="check">
+        <input type="checkbox" disabled={busy || action.busy} checked={replacements.overwrite.includes(change.id)} onChange={() => replacements.toggle(change)}/>
         Back up this local source and use the incoming version
       </label>}
     </div>)}
     {plan?.retained.map(folder=><p className="note-box" key={folder}>SOPs will stop managing this changed skill and keep its local folder intact. <code>{folder}</code></p>)}
-    {plan?.blocked.map(v=><Alert key={v}>{v}</Alert>)}
-    {action.error && <Alert>{action.error}</Alert>}
+    {issues > 0 && <div className="stack review-target" role="group" aria-label="Issues to resolve" tabIndex={-1} ref={nextDecision}>
+      {plan?.blocked.map(v=><Alert key={v}>{v}</Alert>)}
+    </div>}
+    {action.error && <Alert>{action.error} <button className="link" disabled={busy || action.busy} onClick={retry}>Refresh review</button></Alert>}
     <hr/>
     <p>{names ? <>Only <strong>{names}</strong> on this {info.platform} will receive these instructions.</> : 'No assistant files will change.'} SOPs keeps a copy of anything it replaces.</p>
     <div className="row wrap end-actions">
-      <button className="button primary" disabled={!plan || !targets || !!error || action.busy || busy || blocked} onClick={apply}>
+      {!error && !action.error && <ReviewLink count={issues || decisions.length} issue={issues > 0} target={nextDecision}/>}
+      <button className="button primary" disabled={!plan || !targets || !!error || !!action.error || action.busy || busy || blocked} onClick={apply}>
         {names ? !info.setup && targets?.length === 1 ? 'Set up '+names+' on this '+info.platform : 'Apply locally' : 'Save instructions here'}
       </button>
       <button className="button" disabled={action.busy} onClick={leave}>{version ? 'Cancel' : 'Leave without changes'}</button>

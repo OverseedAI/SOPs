@@ -121,6 +121,14 @@ fn changed_files_expire_review_and_repair_keeps_the_personal_copy_recoverable() 
     fs::create_dir_all(output.parent().unwrap())?;
     fs::write(&output, "My own notes")?;
     assert!(ws.confirm(here(), &first.token).is_err());
+    let blocked = ws.review(here())?;
+    assert!(!blocked.can_confirm());
+    assert!(ws.confirm(here(), &blocked.token).is_err());
+    let sources = ws.review(Options::default())?;
+    assert!(ws.confirm(Options::default(), &blocked.token).is_err());
+    let saved = ws.confirm(Options::default(), &sources.token)?;
+    assert_eq!(saved.paths, [ws.state.setup.root.join(SHARED)]);
+    assert_eq!(fs::read_to_string(&output)?, "My own notes");
     assert!(!ws.review(here())?.can_confirm());
     let repair = Options {
         overwrite: BTreeSet::from(["codex".into()]),
@@ -137,7 +145,7 @@ fn changed_files_expire_review_and_repair_keeps_the_personal_copy_recoverable() 
     let review = ws.review(restore.clone())?;
     ws.confirm(restore, &review.token)?;
     assert_eq!(fs::read_to_string(output)?, "My own notes");
-    assert_eq!(ws.history()?.len(), 2);
+    assert_eq!(ws.history()?.len(), 3);
     Ok(())
 }
 
