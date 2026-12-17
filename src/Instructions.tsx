@@ -4,20 +4,15 @@ import { call, policy, shared, type Setup, type Section, type RuleHint } from '.
 import { useDesk, useEditorFocus } from './desk'
 import { Alert, Menu, Select, useLoad } from './components/Controls'
 import { MarkdownEditor } from './editor/MarkdownEditor'
+import { computerName, InstructionScopes, scopeException, scopeLabel } from './InstructionScopes'
 
 export function sourceTitle(id:string, setup:Setup, platform:string) {
   if (id === shared) return 'Shared instructions'
-  if (id === policy) return 'Coding memory policy'
-  const parts = id.split('/')
-  const app = (name:string) => setup.agents.find(a => a.id === name)?.name ?? name
-  if (id.startsWith('shared/skills/')) return 'Skill · ' + parts[2].replaceAll('-', ' ') + (parts[3] === 'SKILL.md' ? '' : ' · ' + parts.slice(3).join('/'))
-  if (parts[0] === 'agents') return app(parts[1])
-  if (parts[0] === 'hosts') {
-    const computer = parts[1] === setup.host ? 'this ' + platform : parts[1]
-    return parts[2] === 'host.md' ? computer[0].toUpperCase() + computer.slice(1)
-      : app(parts[2].slice(0,-3)) + ' on ' + computer
+  if (id.startsWith('shared/skills/')) {
+    const parts = id.split('/')
+    return 'Skill · ' + parts[2].replaceAll('-', ' ') + (parts[3] === 'SKILL.md' ? '' : ' · ' + parts.slice(3).join('/'))
   }
-  return id
+  return scopeLabel(id, setup, platform)
 }
 
 export function audience(id:string, setup:Setup, platform:string) {
@@ -29,9 +24,12 @@ export function audience(id:string, setup:Setup, platform:string) {
     return 'Goes to all ' + apps.length + ' connected apps'
   }
   if (id === policy) return 'Used by coding agents with the memory policy'
-  if (id.startsWith('agents/')) return 'Only for ' + sourceTitle(id,setup,platform) + ' on each computer'
-  if (id.endsWith('/host.md')) return 'Only for connected apps on ' + sourceTitle(id,setup,platform)
-  return 'No other agent or computer gets this'
+  if (id.startsWith('agents/')) return 'Follows this app when you switch computers'
+  if (id.endsWith('/host.md')) {
+    const place = computerName(id.split('/')[1], setup, platform)
+    return setup.policy ? 'For connected apps on ' + place + ' except OpenCode' : 'Stays on ' + place + ' when you switch apps'
+  }
+  return 'Only when both the app and computer match'
 }
 
 export function ReviewButton() {
@@ -62,10 +60,12 @@ function Targets() {
 function usePreview() {
   const {agent,host,draft,revision} = useDesk()
   const current = draft.doc
-  const state = useLoad(() => call('preview',{agent,host}), [agent,host,revision,current?.version,current?.id])
-  const sections = state.data?.sections.map(section => section.source === current?.id && current.dirty
+  const state = useLoad(async () => ({agent, host, preview: await call('preview',{agent,host})}),
+    [agent,host,revision,current?.version,current?.id])
+  const data = !state.error && state.data?.agent === agent && state.data.host === host ? state.data.preview : undefined
+  const sections = data?.sections.map(section => section.source === current?.id && current.dirty
     ? {...section,text:current.text} : section)
-  return {...state,sections}
+  return {...state,data,sections}
 }
 
 export function RuleChecks({hints, label, close, incoming}: {hints?: RuleHint[], label?: string, close?:()=>void, incoming?:boolean}) {
@@ -97,14 +97,13 @@ export function RuleChecks({hints, label, close, incoming}: {hints?: RuleHint[],
 }
 
 function PreviewPanel({close,overlay}:{close:()=>void,overlay:boolean}) {
-  const {source,draft,setup,info,pageTo,task,agent,host,show} = useDesk()
+  const {source,draft,setup,task,agent,host,show} = useDesk()
   const {data,sections,error,busy} = usePreview()
   const dismiss = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (overlay) dismiss.current?.focus()
   }, [overlay])
   const selected = setup.agents.find(a => a.id === agent)
-  const accessible = sections?.some(s => s.source === draft.doc?.id)
   return <aside className="preview-panel" aria-label="Instruction preview" onKeyDown={event => {
     if (event.key === 'Escape') close()
   }}>
@@ -113,34 +112,16 @@ function PreviewPanel({close,overlay}:{close:()=>void,overlay:boolean}) {
       <button ref={dismiss} className="button compact" onClick={close}>Hide preview</button>
     </div>
     <Targets/>
-    <p className="hint">This won’t change who gets the document.</p>
+    <p className="hint preview-note">Switching the preview won’t move your edits.</p>
     {error && <Alert>{error}</Alert>}
-    {sections && <div className="layer-list" aria-busy={busy}>
-      {sections.map((section,index) => {
-        const current = section.source === draft.doc?.id
-        const title = sourceTitle(section.source,setup,info.platform)
-        const excerpt = section.text.split(/\r?\n/).find(s => !!s.trim() && !s.startsWith('#'))?.replace(/^\s*[-*]\s*/, '')
-        const isPolicy = section.source === policy
-        const isShared = section.source === shared
-        const heading = isShared || isPolicy ? title : 'Added for ' + (section.source.endsWith('/host.md') && title.startsWith('This ') ? 'this ' + info.platform : title)
-        return <button key={section.source} type="button" aria-current={current ? 'true' : undefined}
-          className={'layer ' + (isShared ? 'first' : isPolicy ? 'policy' : '')}
-          onClick={() => task(async () => {
-            await source(section.source)
-            if (overlay) close()
-          })}>
-          <span>
-            <strong>{heading}</strong>
-            {!isPolicy && <small>{isShared ? 'This document always comes first' : excerpt || (section.text ? 'Open instructions' : 'Add instructions')}</small>}
-          </span>
-          {current ? index > 0 && <small className="green">Editing</small> : <ChevronRight size={16}/>}
-        </button>
-      })}
-    </div>}
-    {!accessible && sections && <p className="hint">The open document doesn’t apply to this preview.</p>}
+    {busy && !data && <p className="hint" role="status">Loading preview…</p>}
+    {sections?.length === 1 && sections[0].source === policy &&
+      <p className="hint">{selected?.name} only reads the coding memory policy.</p>}
+    <InstructionScopes sections={sections ?? []} open={id => task(async () => {
+      await source(id)
+      if (overlay) close()
+    })}/>
     {!busy && !draft.doc?.dirty && <RuleChecks hints={data?.hints} close={overlay ? close : undefined}/>}
-    <p className="hint">Additions are kept separately. They never change the shared instructions.</p>
-    <button className="button full" onClick={() => pageTo('preview')}>Preview the full result</button>
     {host !== setup.host ? <p className="hint">This is the expected result. Installation on {host} is unverified.</p> :
       !selected?.enabled && <p className="hint">{selected?.name} is available for preview. <button className="link" onClick={() => show({type:'agents'})}>Connect an app</button></p>}
   </aside>
@@ -237,18 +218,19 @@ export function Instructions() {
 
 function PreviewSection({section}:{section:Section}) {
   const {setup,info,task,source} = useDesk()
-  const title = sourceTitle(section.source,setup,info.platform)
+  const title = scopeLabel(section.source, setup, info.platform)
+  const exception = scopeException(section, setup)
   const edited = setup.drafts.includes(section.source)
   const headings = useHeadings(section.text)
   const lines = section.text.split(/\r?\n/)
   const fold = headings.length > 1 && section.source === shared
   const [all,setAll] = useState(!fold)
   return <section className="combined-section">
-    <div><h2>{section.source === shared || section.source === policy ? title : 'Added for ' + title.replace(/^This /, 'this ')}</h2>
+    <div><h2>{title}</h2>
+      {exception && <small>{exception}</small>}
       {edited && <small className="green">Private edit</small>}
     </div>
     <div className="prose">
-      {!section.text && <p className="muted">No additions</p>}
       {headings.length === 0 ? <p>{section.text}</p> : <>
         {headings[0].line > 1 && <p>{lines.slice(0,headings[0].line-1).join('\n')}</p>}
         {headings.map((h,i) => <details key={h.line} open={all || i === 0}>
@@ -265,15 +247,16 @@ function PreviewSection({section}:{section:Section}) {
 }
 
 export function Combined() {
-  const {agent,host,setup,info,source,task,notify} = useDesk()
+  const {agent,host,setup,info,pageTo,task,notify} = useDesk()
   const app = setup.agents.find(a => a.id === agent)
-  const {data,sections,error} = usePreview()
+  const {data,sections,error,busy} = usePreview()
+  const included = sections?.filter(s => s.text.trim())
   const [raw,setRaw] = useState(false)
-  const target = host === setup.host ? 'this ' + info.platform : host
+  const target = computerName(host, setup, info.platform)
   return <main className="editor-pane">
     <div className="doc-head">
       <div className="doc-title">
-        <button className="back" onClick={() => task(() => source(shared))}><ChevronLeft size={14}/>Shared instructions</button>
+        <button className="back" onClick={() => pageTo('instructions')}><ChevronLeft size={14}/>Back to editor</button>
         <h1>What {app?.name} would read on {target} <code>{host === setup.host && app?.output}</code></h1>
         <p className="muted">Read-only preview. The original sources stay separate.</p>
       </div>
@@ -285,14 +268,16 @@ export function Combined() {
     <div className="scroll">
       <div className="combined">
         {error && <Alert>{error}</Alert>}
+        {busy && !data && <p role="status">Loading preview…</p>}
         <RuleChecks hints={data?.hints}/>
-        {raw ? <pre className="full-text">{data?.text}</pre> : sections?.map(s => <PreviewSection key={s.source} section={s}/>)}
-        <div className="row wrap end-actions">
+        {raw ? <pre className="full-text">{data?.text}</pre> : included?.map(s => <PreviewSection key={s.source} section={s}/>)}
+        {!raw && included?.length === 0 && <p className="muted">No instructions yet for {app?.name} on {target}.</p>}
+        {data && <div className="row wrap end-actions">
           <button className="button" onClick={() => setRaw(v=>!v)}>{raw ? 'Show sources' : 'Show exact file'}</button>
           <button className="button" onClick={() => task(async () => {
             if(data && await call('export',{text:data.text})) notify('Exported a Markdown copy.')
           })}>Export a copy…</button>
-        </div>
+        </div>}
       </div>
     </div>
   </main>

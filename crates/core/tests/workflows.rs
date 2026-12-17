@@ -83,10 +83,17 @@ fn renderer_preserves_source_bytes_and_isolates_memory_and_target_additions() ->
         .contains("Specific"));
     draft(&mut ws, POLICY, "No memory\n")?;
     assert_eq!(ws.preview("opencode", "laptop", true)?.sections.len(), 1);
-    assert_eq!(
-        ws.preview("codex", "laptop", true)?.sections[1].source,
-        POLICY
-    );
+    let sections = ws.preview("codex", "laptop", true)?.sections;
+    assert_eq!(sections[1].source, POLICY);
+    for id in ws.state.setup.agents.keys() {
+        let preview = ws.preview(id, "laptop", true)?;
+        for section in &sections {
+            assert_eq!(
+                section.apps.contains(id),
+                preview.sections.iter().any(|s| s.source == section.source)
+            );
+        }
+    }
     assert!(!ws
         .preview("hermes", "laptop", true)?
         .text

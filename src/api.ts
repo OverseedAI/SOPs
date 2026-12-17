@@ -105,7 +105,7 @@ export type Source = {
 }
 
 export type Edit = { id: string, version: string, text: string | null, resolve?: boolean }
-export type Section = { source: string, text: string }
+export type Section = { source: string, text: string, apps: string[] }
 export type RuleHint = { repeated:boolean, first:Hit, second:Hit }
 export type Preview = { sections: Section[], text: string, hints: RuleHint[] }
 export type Hit = { id: string, text: string, line: number }

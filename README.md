@@ -8,13 +8,13 @@ Write “Run tests before pushing” once. Give Codex a browser preference that 
 
 The desktop app and optional CLI are available in source. Signed installers will appear on [GitHub Releases](https://github.com/OverseedAI/SOPs/releases) after publisher verification.
 
-[![Paraframe design of the shared Markdown editor and the sources that contribute to Codex on this Mac](docs/design/instructions.jpg)](docs/design/README.md)
+[![SOPs showing which instructions Codex reads on this Mac](docs/design/instructions.jpg)](docs/design/README.md)
 
 ## Start on one computer
 
 1. Choose **Start on this computer** and write your shared instructions. You can work offline without an account.
 2. Choose **Manage → Connected apps** when you’re ready to connect an app. The file path shows where its instructions will go.
-3. Choose **Preview the full result** to see what that app would read.
+3. Pick an app and computer in the sidebar. Choose **Preview instructions** to see what the app would read. When several files have text, the button shows how many you can read together.
 4. Open **Review changes** and check the file differences. Uncheck any app you want to skip this time. Choose **Apply locally** to update the selected apps or **Save setup files** with every app unchecked. Recovery copies are in **Manage → History and recovery**.
 
 Edits start as private drafts. Your setup stays local until you enroll in Private sync or choose to share with a nearby computer.
@@ -26,12 +26,12 @@ Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-
 | To change | Open |
 | --- | --- |
 | Instructions everyone should follow | **Instructions** opens the complete shared Markdown document. |
-| One app or one computer | Choose the matching addition in the preview panel. It opens a separate source. |
+| One app or one computer | Choose a row such as **Codex on this Mac only**. Empty rows open a new draft. |
 | A reusable workflow | **Skills** holds each skill’s instructions and supporting files. Choose the apps that can use it. |
 | Computers on different networks | **Manage → Private sync** lets invited computers publish, compare and restore shared versions. |
 | Nearby computers | **Manage → Computers** lets you pair directly and choose what each computer receives. |
 
-Only the generated instruction file combines the sources. A narrower rule leaves earlier instructions in place. Changing the preview lets you inspect another combination without changing the audience of your edits.
+Choose **Who gets this?** and point to a row to see which apps and computers it covers. The app reads the matching instructions together. Each file stays separate, and switching the preview keeps your edits where you wrote them.
 
 [Walk through setup](docs/design/setup.md) · [Tour the editor](docs/design/README.md) · [Understand drafts, sharing and recovery](docs/preview.md)
 

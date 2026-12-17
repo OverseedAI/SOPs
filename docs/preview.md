@@ -4,7 +4,7 @@
 
 Use a copy of the sample folder and fictional instructions for this preview. The local builds have no publisher signature. Public distribution is pending publisher signing. A 0.1.0 installation needs one manual upgrade to get the updater.
 
-[What’s new in the 0.3.0-preview.4 local preview](releases/0.3.0-preview.4.md)
+[What’s new in the 0.3.0-preview.5 local preview](releases/0.3.0-preview.5.md)
 
 ## Update SOPs
 
@@ -18,7 +18,7 @@ On a Mac, install in Applications. If you launch the downloaded copy again, SOPs
 
 1. Copy [the starter folder](../examples/starter) somewhere you can edit. Open SOPs and choose **Open an existing setup folder**. If you already started, go to **Manage → Setup folder…** first.
 2. Choose the copy. Check that **Use these computer-specific instructions** shows **laptop** and choose **Open setup**. Leave every app disconnected.
-3. **Instructions** opens the whole shared document. In the preview, choose **Codex** on this computer and **Preview the full result**. The Safari preference comes from [the laptop’s Codex addition](../examples/starter/hosts/laptop/codex.md). Switch to **Claude Code**. The laptop instructions remain and the Safari preference disappears.
+3. **Instructions** opens the shared document. In the sidebar, choose **Codex** on this computer and **Read all 4 together**. The Safari preference comes from [the laptop’s Codex addition](../examples/starter/hosts/laptop/codex.md). Switch the preview to **Claude Code**. The laptop instructions still apply and the Safari preference drops out.
 4. Search for **Safari** with ⌘K or Ctrl+K. Open the match, change the browser and return to the shared document. The shared text stays the same. Open **Review changes** to see exactly which source would change. Close the review to keep the draft private.
 5. Open **Skills** and read **meeting-recap** and its `outline.md`. A skill stays in its own folder. Its contents never become part of the shared document.
 
@@ -44,7 +44,11 @@ The setup folder holds Markdown sources. The [local profile](../crates/core/src/
 
 SOPs saves drafts automatically on this computer. Open **Manage → Private edits** to compare or discard them. When moving a selection between sources, Undo restores both drafts while the move is still the latest edit to those files.
 
-A preview combines shared instructions, app additions, computer additions and finally the app’s additions for that computer. Changing the preview never changes where you type. Open a passage’s source to edit it. A narrower instruction leaves the wider one in place. Warnings can catch repeated rules, competing tool choices and some opposite instructions. Read both passages before deciding what to change.
+For Codex on this Mac, the sidebar can show **All apps on all computers**, **Codex on all computers**, **All apps on this Mac** and **Codex on this Mac only**. Choose **Who gets this?** and point to a row or focus it with Tab. Each square matches one app on one computer in the example. The check marks show where the rule would apply. Check **Manage → Computers** for connection status.
+
+Plus signs show which matching text the app reads together. Choose **Read all 4 together** when all four sections have text. The count follows the sections with text. With fewer than two, choose **Preview instructions**. Empty rows still open for editing.
+
+Switching previews leaves the draft in its original file. **Back to editor** returns to that file. Choose a row or open a passage’s source to change what you edit. A narrower instruction leaves the wider one in place. If SOPs flags repeated or conflicting instructions, read both passages before deciding what to change.
 
 - **Manage → Connected apps** starts with all apps off in a new setup. Check each destination before connecting it. The built-in choices are Claude Code, Codex, Pi, OpenCode, Antigravity and Hermes. **Add another app** works for apps that read a Markdown file at a known location. For other apps, use **Export a copy**.
 - **Review changes** lets you uncheck a connected app for this save. If Codex needs a decision, you can also choose **Skip Codex this time**. With multiple apps selected, choose **Skip all apps** to clear the selection. With none selected, **Save setup files** saves your edits to the setup folder and leaves app files as they are.

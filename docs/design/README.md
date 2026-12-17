@@ -2,11 +2,13 @@
 
 [Project overview](../../README.md) · [Setup and pairing](setup.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
 
-The editor designs come from Paraframe. The Private sync screenshots show an earlier desktop preview with fictional data. Select an image to see it at full size.
+The Instructions screenshots show the desktop preview with fictional data. The Skills design comes from Paraframe. Select an image to see it at full size.
 
 ## Instructions
 
-Start typing in the shared file. In this example, “Run tests before pushing” is still a private edit. The line below the title shows who gets this document. The panel on the right shows how Codex on this Mac will use it.
+Start typing in the shared file. In this example, “Run tests before pushing” is still a private edit. The line below the title shows who gets this document. The sidebar shows the sources for the selected app and computer. For Codex on this Mac, the four audience rows are **All apps on all computers**, **Codex on all computers**, **All apps on this Mac** and **Codex on this Mac only**.
+
+The first time you open the sidebar, point to a row or focus it with Tab. The example shows a check beside each app that would read those instructions. Each square in the row matches one app on one computer. Choose **Who gets this?** to show or hide the example.
 
 [![Shared instructions with a draft in the Testing section and a list of the source files used for Codex](instructions.jpg)](instructions.jpg)
 
@@ -26,15 +28,19 @@ The sidebar shows one line of each description. Search includes the entire descr
 
 ## One agent on one computer
 
-Choose **Added for Codex on this Mac** in the preview panel to open a separate file. The title, path and audience all change. The browser preference belongs here. The shared draft stays where you left it.
+Choose **Codex on this Mac only** in the sidebar to open its separate file. Empty rows are editable too. The title, path and audience all change. The browser preference belongs here. The shared draft stays where you left it.
 
 [![Codex on this Mac editing hosts/laptop/codex.md with three browser instructions and a link back to the shared file](mac-addition.jpg)](mac-addition.jpg)
 
 ## Combined preview
 
-Choose **Preview the full result**. The shared testing note and the Mac browser preference now appear in one read-only document. Each **Edit source** link opens the file that owns that text. The memory policy in this example is optional and depends on the connected configuration.
+Plus signs show that the app reads matching text together. Choose **Read all 4 together** when four sources have text. The count follows the number of sources with text. With fewer than two, choose **Preview instructions**.
 
-[![Read-only Codex preview showing the shared draft, managed policy, agent, computer and agent-on-computer additions in order](preview.jpg)](preview.jpg)
+The shared testing note and the Mac browser preference appear together in a read-only document. Choose **Edit source** to open the file that owns a passage. Switch previews as often as you like. **Back to editor** returns to the draft you left.
+
+Some setups include a coding memory policy. When OpenCode receives just the policy, the other rows show **Except OpenCode**. Select OpenCode to see the policy on its own.
+
+[![Read-only Codex preview showing the shared draft followed by the app, computer and combined additions](preview.jpg)](preview.jpg)
 
 [Review what happens when you publish](../specs/desktop.md#review-and-distribute)
 

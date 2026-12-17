@@ -69,7 +69,7 @@ export function Audience() {
     intro={audience(id,setup,info.platform)}
     actions={<><button className="link" onClick={() => show({type:'agents'})}>Choose apps</button>
       <button className="button" onClick={()=>show()}>Done</button></>}>
-    <p>Each app receives one generated file. Shared instructions come first. App, computer and app-on-computer additions follow in that order.</p>
+    <p>Each connected app reads its matching instructions together in one file. This list shows what happens on this computer.</p>
     <div className="boxed">{data?.map(a=><div className="item" key={a.id}>
       <div><strong>{a.name}</strong><small>{a.included ? 'Included when you apply' : 'Skips this source'}</small></div>
       <button className="link" onClick={()=>task(()=>source('hosts/'+setup.host+'/'+a.id+'.md'))}>Edit just for {a.name}</button>

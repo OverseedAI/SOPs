@@ -1,6 +1,6 @@
 # SOPs desktop feature spec
 
-This spec describes the release goals. See the [0.1.0 preview guide](../preview.md) for implemented behavior, verification and remaining work.
+This spec describes the release goals. See the [developer preview guide](../preview.md) for implemented behavior, verification and remaining work.
 
 Someone who has never opened a terminal should be able to install SOPs, write an instruction, see which apps will receive it and safely bring a second computer online. The desktop app is the primary product. The command line is optional.
 
@@ -61,16 +61,18 @@ A rule is a sentence, list item or section in one Markdown file. Preserve headin
 
 | Example | Source in the setup folder | Who receives it |
 | --- | --- | --- |
-| Run tests before pushing. | `shared/core.md` | Every agent using the shared file |
-| Stay inside the workspace. | `agents/codex/extra.md` | Codex on each computer |
-| Use the selected Xcode. | `hosts/laptop/host.md` | Agents using this laptop’s instructions |
-| Check web pages in Chrome. | `hosts/laptop/codex.md` | Codex on this laptop only |
+| Run tests before pushing. | `shared/core.md` | All apps on all computers |
+| Stay inside the workspace. | `agents/codex/extra.md` | Codex on all computers |
+| Use the selected Xcode. | `hosts/laptop/host.md` | All apps on this Mac |
+| Check web pages in Chrome. | `hosts/laptop/codex.md` | Codex on this Mac only |
 
-[Preview Codex on this Mac](../design/README.md#combined-preview). It receives all four passages. Claude Code on the laptop receives the first and third. Codex on another computer receives the first two, plus any additions for that computer.
+Use the audience labels above for the four rows when [previewing Codex on this Mac](../design/README.md#combined-preview). Expand **Who gets this?** on first use without taking focus from the editor. Hovering or focusing a row updates a two-app, two-computer example. The squares in each row match the check marks in the example. Label it as an example even when a second computer is available. Codex on this Mac reads all four passages. Claude Code on this Mac reads the first and third. Codex on the other computer reads the first two, plus any additions for that computer. **Who gets this?** reopens the explanation.
 
-The connected configuration determines the final result. The mockups illustrate a configuration that adds a managed coding memory policy after the shared document and sends only that policy to OpenCode. The public CLI revision linked above has no such policy layer. Show exceptions next to the title when applicable. Calculate recipients by comparing generated output before and after an edit. Distinguish skipped targets from unknown installations.
+The connected configuration determines the final result. Some setups add a managed coding memory policy after the shared document and send only that policy to OpenCode. The public CLI revision linked above has no such policy layer. Show exceptions next to the title when applicable. Calculate recipients by comparing generated output before and after an edit. Distinguish skipped targets from unknown installations.
 
-**Selecting a preview changes what you inspect. Opening a source changes what you edit.** The read-only preview includes private edits and identifies each passage’s source. Conflicts remain visible. A later passage does not automatically override an earlier one.
+Use plus signs to show which matching text the app reads together. With four nonempty sections, show **Read all 4 together**. Adjust the count as the number of nonempty sections changes. With fewer than two, use **Preview instructions**. Keep empty audience rows editable.
+
+Selecting a preview only changes what you inspect. It keeps the edit destination and delivers no files. Opening a row changes what you edit. The read-only preview includes private edits and identifies each passage’s source. **Back to editor** returns to the original draft. Keep conflicts visible. A later passage does not automatically override an earlier one.
 
 ## Everyday behavior
 
@@ -89,7 +91,7 @@ This example uses Private sync. A local-only setup ends after applying to select
 
 1. Add “Run tests before pushing” under **Testing** in shared instructions. Save the draft. No source or generated file changes.
 2. Choose **Codex** and **This Mac** in the preview. Open the browser addition and return. The shared draft and cursor survive.
-3. Choose **Preview the full result**. Confirm the testing rule appears once. Switch to a different computer and confirm the laptop’s browser rule disappears.
+3. Choose **Read all 4 together** in this example with four sources containing text. Confirm the testing rule appears once. Switch to a different computer and confirm the laptop’s browser rule disappears.
 4. Choose **Review changes**. Inspect the source and generated files. Choose **Apply locally**. This saves the source and the selected outputs.
 5. Open **Manage → Private sync**. Choose **Publish first version**. Choose additions and review the files, audience and local app destinations before confirming.
 6. On the other computer, choose **Review update**. Check conflicts and private drafts, then choose which local apps to update. You can save the sources with no apps selected.
@@ -201,7 +203,7 @@ Run these scenarios manually before release. Keep automated coverage focused on 
 11. Start typing in the shared document without first choosing a file or agent. Preview Codex on two machines, then return to the draft. The destination, cursor location and text must be unchanged.
 12. Start a rule that conflicts with the existing browser preference. Confirm that both rules and their overlapping scope are visible before any replacement. Back out without altering the original.
 13. Open a long file with headings, comments, nested lists and code fences. Edit one sentence. Verify that all other bytes survive unchanged and that the combined preview matches the renderer for the proposed sources.
-14. Draft a Codex-on-Mac addition. Confirm it appears exactly once in that preview, never in the shared document or another target. Use a fixture with a policy-only target and show that it skips the shared text.
+14. Draft a Codex-on-Mac addition. Confirm it appears exactly once in that preview, never in the shared document or another target. Open **Who gets this?** again and check that the squares match the example. Check that empty rows stay editable and that the preview button follows the number of sections with text. Use a fixture with a policy-only target and confirm that the sidebar explains the exception and the preview contains only the policy.
 15. Switch to Skills with an unsaved shared edit. Change one skill and return. The shared draft retains its position and content, and the skill text never enters any generated instruction document.
 16. Exercise a single-use invitation, expiry, cancellation, disconnect and an owner recovery file. Confirm the last owner is protected. Ensure revoked computers cannot download or publish.
 17. Check the server for plaintext fixture content and labels. Confirm that anonymous reads fail, competing writers cannot replace history and published versions survive a restart. Test deployment recovery separately from local file recovery.
