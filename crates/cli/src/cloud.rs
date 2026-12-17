@@ -195,8 +195,7 @@ fn join(profile: &Profile, args: Join, output: &Output) -> Result<()> {
     {
         return Ok(());
     }
-    let connection = cloud::join(profile, code, &args.name)
-        .context("Could not join the cloud workspace. Check the invitation, computer name and server availability.")?;
+    let connection = cloud::join(profile, code, &args.name)?;
     output.print(json!(connection), || print_connection(&connection))
 }
 
@@ -249,8 +248,7 @@ fn publish(
     let connection = cloud::local(profile)
         .context("Could not read the saved cloud connection.")?
         .context("Join a cloud workspace with sopsctl cloud join first.")?;
-    let publication = cloud::publish(profile, include.into_iter().collect(), restore, confirm)
-        .context("Could not prepare or publish this version. Check the connection and selected paths, then run with --dry-run to get a fresh review.")?;
+    let publication = cloud::publish(profile, include.into_iter().collect(), restore, confirm)?;
     let before = publication.before.as_ref();
     let after = &publication.after;
     let removed: Vec<_> = before
@@ -327,8 +325,7 @@ fn receive(profile: &Profile, args: Receive, output: &Output) -> Result<()> {
         targets.clone(),
         args.overwrite.into_iter().collect(),
         args.approval.confirm.as_deref(),
-    )
-    .context("Could not review or apply this version. Check cloud status for the current version and run receive with --dry-run to get a fresh review.")?;
+    )?;
     let plan = &incoming.plan;
     let can_confirm = plan.can_confirm() && incoming.conflicts.is_empty();
     let apps: Vec<_> = incoming
@@ -390,7 +387,7 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
         }
         Command::Join(args) => join(profile, args, output),
         Command::Status => {
-            let status = cloud::status(profile).context("Could not read cloud status. Check the connection with sopsctl cloud local and verify that the server is reachable.")?;
+            let status = cloud::status(profile)?;
             output.print(json!(status), || {
                 println!(
                     "Workspace {} at {}",
@@ -436,8 +433,7 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
             output: path,
         } => {
             let destination = std::path::absolute(path)?;
-            let invite = cloud::invite_file(profile, recovery, &destination)
-                .context("Could not save the invitation. Choose a new file in an existing folder and check that you have permission to invite.")?;
+            let invite = cloud::invite_file(profile, recovery, &destination)?;
             output.print(
                 json!({"destination": destination, "invitation": invite}),
                 || {
@@ -470,7 +466,7 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
                 &format!("Revoke {kind} for {}?", terminal_text(&id)),
                 output,
             )? {
-                cloud::revoke(profile, &id, invitation).context("Could not revoke access. Check cloud status for the current IDs and your permissions.")?;
+                cloud::revoke(profile, &id, invitation)?;
                 output.print(
                     json!({"id": id, "invitation": invitation, "revoked": true}),
                     || println!("Revoked {kind}."),
@@ -485,7 +481,7 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
                 "Disconnect this device from its cloud workspace? Local files will stay in place."
             };
             if acknowledge(yes, question, output)? {
-                cloud::leave(profile, forget).context("Could not disconnect this device. Check cloud status. To remove only local credentials, use leave --forget after reviewing its effect.")?;
+                cloud::leave(profile, forget)?;
                 output.print(json!({"left": !forget, "forgot": forget}), || {
                     if forget {
                         println!("Forgot local cloud credentials. Server access remains active.");
@@ -497,9 +493,7 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
             Ok(())
         }
         Command::History { before } => {
-            let history = cloud::history(profile, before).context(
-                "Could not list cloud versions. Check cloud status and the --before value.",
-            )?;
+            let history = cloud::history(profile, before)?;
             output.print(json!(history), || {
                 if history.is_empty() {
                     println!("No cloud versions found.");
@@ -515,9 +509,7 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
             })
         }
         Command::Version { number } => {
-            let edition = cloud::version(profile, number).context(
-                "Could not read this cloud version. Check its number with sopsctl cloud history.",
-            )?;
+            let edition = cloud::version(profile, number)?;
             let mut info = edition_info(&edition, output.show_text);
             info["version"] = json!(number);
             output.print(info, || {
@@ -531,9 +523,7 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
             })
         }
         Command::Choices => {
-            let paths = cloud::choices(profile).context(
-                "Could not list publishable paths. Check the local setup with sopsctl status.",
-            )?;
+            let paths = cloud::choices(profile)?;
             output.print(json!({"paths": paths}), || {
                 if paths.is_empty() {
                     println!("No additional paths are available to share.");
