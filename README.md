@@ -4,7 +4,7 @@
 
 Write “Run tests before pushing” once. Give Codex a browser preference that applies only on your laptop. Preview the exact text Codex would receive and open the source of any passage.
 
-**Developer preview** · [Try an example](docs/preview.md#try-the-example) · [Update SOPs](docs/preview.md#update-sops) · [Build locally](#build-locally) · [Read the verification notes](docs/preview.md#verification)
+**Developer preview** · [Private sync](docs/preview.md#private-sync) · [Try an example](docs/preview.md#try-the-example) · [Update SOPs](docs/preview.md#update-sops) · [Build locally](#build-locally) · [Read the verification notes](docs/preview.md#verification)
 
 The desktop app and optional CLI are available in source. Signed installers will appear on [GitHub Releases](https://github.com/OverseedAI/SOPs/releases) after publisher verification.
 
@@ -17,7 +17,7 @@ The desktop app and optional CLI are available in source. Signed installers will
 3. Choose **Preview the full result** to see what that app would read.
 4. Open **Review changes** and check the file differences. Choose **Apply locally** to write the selected files. Recovery copies are in **Manage → History and recovery**.
 
-Saving keeps a private draft. No instructions are sent to another computer when you save or apply locally.
+Saving keeps a private draft. Applying updates local files. Sharing through SOPs always requires a separate review.
 
 Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-existing-agents-config-folder) and keep your current sync workflow.
 
@@ -28,11 +28,20 @@ Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-
 | Instructions everyone should follow | **Instructions** opens the complete shared Markdown document. |
 | One app or one computer | Choose the matching addition in the preview panel. It opens a separate source. |
 | A reusable workflow | **Skills** holds each skill’s instructions and supporting files. Choose the apps that can use it. |
-| Another computer | **Manage → Computers** lets you invite a computer, review updates and see its last check. |
+| Computers on different networks | **Manage → Private sync** lets invited computers publish, compare and restore shared versions. |
+| Nearby computers | **Manage → Computers** lets you pair directly and choose what each computer receives. |
 
 Only the generated instruction file combines the sources. A narrower rule leaves earlier instructions in place. Changing the preview lets you inspect another combination without changing the audience of your edits.
 
 [Walk through setup](docs/design/setup.md) · [Tour the editor](docs/design/README.md) · [Understand drafts, sharing and recovery](docs/preview.md)
+
+## Private sync
+
+Use **Manage → Private sync → Open invitation…** with an owner file or an invitation from a workspace owner. A new computer can choose **Open a private invitation** at launch. An invitation grants access to all published history. Keep it private.
+
+Review what you save locally. When ready, publish your shared instructions and any selected app additions or skill notes. SOPs encrypts each version on your computer before sending it to the [version service](cloud/README.md). Other computers review changes on their own time, even when the sender is offline. Restoring an older version adds a new entry to history.
+
+This is an invite-only pilot. There is no public signup. You can keep working locally, share directly on your network, or [run your own server](cloud/README.md#local-walkthrough).
 
 ## Build locally
 
@@ -52,7 +61,7 @@ SOPS_PROFILE="$(mktemp -d)" pnpm dev
 
 In PowerShell, set `$env:SOPS_PROFILE` to a new absolute directory before running `pnpm dev`. The [build guide](docs/preview.md#build-the-packages) covers platform installers, Docker and the optional `sopsctl` command.
 
-SOPs can open compatible [agents-config](https://github.com/OverseedAI/agents-config) folders. Git is optional. Keep your setup folder and private data outside this public repository. The CLI name leaves `sops` available for the independent [SOPS secrets tool](https://getsops.io/).
+SOPs can open compatible [agents-config](https://github.com/OverseedAI/agents-config) folders. SOPs never runs Git on your setup folder. Keep your setup folder and private data outside this public repository. The CLI name leaves `sops` available for the independent [SOPS secrets tool](https://getsops.io/).
 
 [Feature spec](docs/specs/desktop.md) · [Platform and CLI](docs/specs/platform.md) · [Engineering rules](AGENTS.md) · [Release checks](docs/specs/desktop.md#release-checks) · [Signing and publishing](docs/maintainers.md)
 

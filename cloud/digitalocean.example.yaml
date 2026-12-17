@@ -1,0 +1,49 @@
+name: sops-pilot
+region: tor
+vpc:
+  id: REPLACE_VPC_ID
+ingress:
+  rules:
+    - component:
+        name: sync
+      match:
+        path:
+          prefix: /
+services:
+  - name: sync
+    image:
+      registry_type: DOCR
+      registry: REPLACE_REGISTRY
+      repository: sops-sync
+      digest: REPLACE_IMAGE_DIGEST
+    http_port: 8080
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    instance_count: 1
+    health_check:
+      http_path: /healthz
+      initial_delay_seconds: 5
+      period_seconds: 15
+      timeout_seconds: 5
+      success_threshold: 1
+      failure_threshold: 3
+    envs:
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        type: GENERAL
+        value: '${postgres.DATABASE_PRIVATE_URL}'
+      - key: DATABASE_CA_CERT
+        scope: RUN_TIME
+        type: GENERAL
+        value: '${postgres.CA_CERT}'
+      - key: SOPS_BOOTSTRAPS
+        scope: RUN_TIME
+        type: SECRET
+        value: '{}'
+databases:
+  - name: postgres
+    engine: PG
+    version: "17"
+    production: true
+    cluster_name: REPLACE_CLUSTER_NAME
+    db_name: sops
+    db_user: sops_service

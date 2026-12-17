@@ -57,6 +57,14 @@ Measure a release build on each supported system using the same example configur
 
 Use the first packaged build as the baseline. Compare subsequent builds on the same hardware. Investigate regressions before release. Keep these manual measurements out of the fast test suite.
 
+## Private sync
+
+Use the [Rust client](../../crates/core/src/cloud/mod.rs) for enrollment, encryption, review, publication and restore. A [Go service and PostgreSQL](../../cloud/README.md) store encrypted whole versions behind an invitation-only API. Local editing remains available while offline. Never route desktop setup or sharing through a shell, a Git remote or a mandatory account.
+
+Keep the shared encryption key and a unique per-computer authorization secret in macOS Keychain, Windows Credential Manager or the Linux Secret Service. Require verified HTTPS. Fail closed when secure storage is unavailable. The disposable test feature permits separate fixture files and loopback HTTP only for explicitly isolated profiles.
+
+Review the current version and audience before publishing. A stale parent or changed membership requires fresh approval. A restore appends a new version. Never silently delete omitted files on the receiving computer. Never treat private workspace access as evidence that an assistant has read a file. Keep the software updater and sync credentials independent.
+
 ## Nearby computers
 
 [Setup](desktop.md#add-a-computer) is a direct connection between two computers. No hosted relay is required. An invitation permits a request only. Discovery must never publish the code or any instructions. Use a maintained, reviewed implementation of a password-authenticated key exchange such as [SPAKE2](https://www.rfc-editor.org/rfc/rfc9382.html), mutual key confirmation, an authenticated encrypted channel and a limit on failed attempts. Do not design a custom protocol.
@@ -83,8 +91,11 @@ These examples use the preview CLI in an interactive terminal. For automation, s
 | Preview the combined result and show each source | `sopsctl preview --agent codex --here --sources` |
 | Review changes without writing | `sopsctl apply --agent codex --here --dry-run` |
 | Confirm the reviewed change on this computer | `sopsctl apply --agent codex --here` |
-| Review a private Git publication | `sopsctl publish --sources-only --dry-run` |
-| Review a private Git update on this computer | `sopsctl update --all --here --dry-run` |
+| Inspect the connected private workspace | `sopsctl cloud status` |
+| Review a private publication | `sopsctl cloud publish --include agents/codex/extra.md --dry-run` |
+| Review a private update here | `sopsctl cloud receive 3 --agent codex --dry-run` |
+| Inspect published history | `sopsctl cloud history` |
+| Review a restore as a new version | `sopsctl cloud publish --restore 1 --dry-run` |
 | List local recovery records | `sopsctl history` |
 
 Make manual changes explicit about their destination. To replace a shared rule, edit its source or narrow its scope. Appending conflicting text cannot guarantee an override. Detect edits made in another editor or terminal and offer a comparison before overwriting them.
@@ -93,6 +104,6 @@ Both clients use the same drafts, locks, validation, file backups and history. A
 
 ## Existing configurations
 
-Treat [agents-config](https://github.com/OverseedAI/agents-config) folders as data. Confirm the selected folder and computer. Read the manifest, validate paths and use supported capabilities only. Preserve the source order and compare generated output against known fixtures. Existing private Git sync remains optional and separate from nearby access.
+Treat [agents-config](https://github.com/OverseedAI/agents-config) folders as data. Confirm the selected folder and computer. Read the manifest, validate paths and use supported capabilities only. Preserve the source order and compare generated output against known fixtures. Existing distribution tools operate independently. SOPs never runs Git on the folder.
 
 Some versions of the external tool [sync on editor exit](https://github.com/OverseedAI/agents-config/blob/9789aed85724205b6cd2941d63763d2c75bfbbb6/apply.sh#L734-L761) and [stage the whole checkout](https://github.com/OverseedAI/agents-config/blob/9789aed85724205b6cd2941d63763d2c75bfbbb6/apply.sh#L798-L823). Even a preview can [prompt to register an unknown computer](https://github.com/OverseedAI/agents-config/blob/9789aed85724205b6cd2941d63763d2c75bfbbb6/apply.sh#L163-L180). Never delegate Save or preview to a command with those side effects. If compatibility is uncertain, allow read-only inspection and export with a clear explanation.

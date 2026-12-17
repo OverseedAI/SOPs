@@ -2,7 +2,7 @@
 
 [Project overview](../../README.md) · [Setup and pairing](setup.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
 
-These are Paraframe mockups with example data. Select an image to inspect it at full size.
+The editor designs come from Paraframe. The Private sync screens show the desktop preview with fictional data. Select an image to see it at full size.
 
 ## Instructions
 
@@ -35,6 +35,22 @@ Choose **Preview the full result**. The shared testing note and the Mac browser 
 [![Read-only Codex preview showing the shared draft, managed policy, agent, computer and agent-on-computer additions in order](preview.jpg)](preview.jpg)
 
 [Review what happens when you publish](../specs/desktop.md#review-and-distribute)
+
+## Private sync
+
+Open **Manage → Private sync**. The top line tells you which version is available. The line below tells you which version last matched this computer. A sole owner can save a recovery file here.
+
+[![Private sync on a local test workspace with version history, computer access, invitations and owner recovery](private-sync.png)](private-sync.png)
+
+If another computer published first, review its changes before replacing them. The review below warns that the next version would leave out a previously shared addition. The older copy remains available in history.
+
+[![Reviewing a new publication with an explicit acknowledgement for an unapplied version](review-version.png)](review-version.png)
+
+On another computer, compare the incoming version with any private edits. If the local draft overlaps, the app keeps it and asks before replacing a saved source.
+
+[![Reviewing a shared update next to a preserved local draft before accepting it](review-update.png)](review-update.png)
+
+[Connect or recover a computer](../preview.md#private-sync)
 
 ## Logo
 

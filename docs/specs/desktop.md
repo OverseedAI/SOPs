@@ -17,15 +17,24 @@ Someone who has never opened a terminal should be able to install SOPs, write an
 Offer a regular installer for [macOS, Windows and Linux](platform.md#installation). One download should get someone to the editor. Never ask them to install developer tools, type a command, edit a path or create a Git repository.
 
 - **Start on this computer** opens a local Markdown document immediately. No account, network, installed agent or second computer is required. Keep an empty installation useful for writing and previewing.
-- **Join another computer** starts [nearby pairing](../design/setup.md#add-a-second-computer). Keep this available after setup in **Manage → Computers**.
+- **Open a private invitation** connects a new setup to an invite-only workspace. Show the server address and editable computer name before making a request.
+- **Join a nearby computer** starts [nearby pairing](../design/setup.md#add-a-second-computer). Keep this available after setup in **Manage → Computers**.
 - **Open an existing setup folder** uses the system folder picker. Check the contents without running scripts. Show the recognized agents, existing instructions and any conflicts before importing.
 
 Detect supported apps locally. Let the user confirm which ones to manage. If a file already contains personal instructions, leave it unchecked. Offer to compare, keep the original or bring selected passages into a draft. Do not copy an existing preference to every agent by default. Back up anything replaced and make the restore action easy to find.
 
 ## Add a computer
 
-1. **On the existing computer**, choose **Manage → Computers → Add a computer**. Show a single-use six-digit code and its expiry. Both apps must be open on the same local network.
-2. **On the new computer**, choose **Join another computer**. Enter or paste the code in one field. Show the proposed computer name and allow renaming. **Ask to join** sends a request.
+### Private sync
+
+An owner can choose **Manage → Private sync → Invite a computer**. Explain that the one-use file expires in 15 minutes and grants read and publish access to the entire version history. Anyone with an unused invitation can join. Transfer it privately. The new computer can connect later while the first one is offline. Use **Open a private invitation** at launch or **Manage → Private sync → Open invitation…** from an existing setup. Show the origin before connecting and allow the user to cancel.
+
+Once connected, offer to review the latest version. Never change app files on enrollment. Let an owner see active computers, cancel outstanding invitations, issue a one-use owner recovery file and remove other computers. Disconnecting stops future access and leaves existing files in place. Warn before forgetting keys while disconnected. See the [pilot walkthrough](../preview.md#private-sync).
+
+### Nearby sharing
+
+1. **On the existing computer**, choose **Manage → Computers → Add nearby computer**. Show a single-use six-digit code and its expiry. Both apps must be open on the same local network.
+2. **On the new computer**, choose **Join a nearby computer**. Enter or paste the code in one field. Show the proposed computer name and allow renaming. **Ask to join** sends a request.
 3. **On the existing computer**, identify the requester and show exactly what it can receive, including future updates. Allow reading the published instructions before approval. Skills start unselected. Decline or approve the named computer. Send no content before approval.
 4. **On the new computer**, preview each local change. Show which files will be created, changed or left alone. Apply only to the selected agents. Confirm success after reading back the result. On failure, offer a retry or restore without duplicate entries.
 
@@ -40,7 +49,7 @@ While both apps are open and reachable, offer new published versions of approved
 
 ## Accessible by default
 
-Use familiar words like “computer”, “app” and “instructions”. Show the audience in plain language. Keep file paths secondary and put Git details and command examples behind optional controls. Say what changed, what stayed untouched and what the user can do next. Always offer a way back without losing work.
+Use familiar words like “computer”, “app” and “instructions”. Show the audience in plain language. Keep file paths secondary and put technical details and command examples behind optional controls. Say what changed, what stayed untouched and what the user can do next. Always offer a way back without losing work.
 
 Target [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) for the interface. Support keyboard-only setup, visible focus, screen reader labels, announced status and errors, high contrast, reduced motion and 200% text zoom. Never require a mouse, a phone, color recognition or a countdown read aloud every second. Allow code paste and renewal.
 
@@ -50,7 +59,7 @@ A rule is a sentence, list item or section in one Markdown file. Preserve headin
 
 **Only the generated copy combines the files.** An addition never changes the shared document. The [public CLI renderer](https://github.com/OverseedAI/agents-config/blob/9789aed85724205b6cd2941d63763d2c75bfbbb6/apply.sh#L245-L256) reads the four sources below in order. It skips missing or empty optional files.
 
-| Example | Source in the configuration repository | Who receives it |
+| Example | Source in the setup folder | Who receives it |
 | --- | --- | --- |
 | Run tests before pushing. | `shared/core.md` | Every agent using the shared file |
 | Stay inside the workspace. | `agents/codex/extra.md` | Codex on each computer |
@@ -68,7 +77,7 @@ The connected configuration determines the final result. The mockups illustrate 
 - Open the shared file after setup. Restore selection, scroll and unsaved text when switching between documents. Jump to a heading or search the current document. Search across files on request. A result opens the matching text in its source.
 - Keep quick capture as a shortcut. A shared note goes into **Quick notes** in `shared/core.md`, like `agents add`. A targeted note belongs only in its chosen file. Show the destination and affected audience before saving. Store each note once.
 - A new addition starts empty with the intended audience visible. Never prefill it with inherited instructions. A scope change moves the original text in one reviewed patch. Do not silently widen its reach.
-- Preserve private drafts across app restarts. Save keeps the draft local. A single-computer setup offers **Review changes** and **Apply locally**. When sharing is configured, **Review and publish** shows every source and destination in the proposed update. Confirmation is required before applying or publishing. Saving in SOPs must never invoke a CLI command that publishes changes.
+- Preserve private drafts across app restarts. Save keeps the draft local. A single-computer setup offers **Review changes** and **Apply locally**. When sharing is configured, show the files and audience in a separate publication review. Confirmation is required before applying or publishing. Saving in SOPs must never invoke a CLI command that publishes changes.
 - Preview reports expected content. Computer status reports what was last verified. A publication confirmation distinguishes the two. Supply technical detail on demand, and surface a blocker only where the user can fix it.
 - Use ⌘F to find, ⌘K to search across sources and ⌘S to save a private draft. Use Ctrl on other platforms. Support keyboard navigation, visible focus and text labels for status. Escape dismisses a menu first. Enter in Markdown adds a new line.
 - In instructions and skills, hover over a green change marker or focus it with Tab to compare **Before** with **Current**. Group adjacent edits, identify removed text even at the end of a file, and highlight changed words in short replacements. Clicking or tapping pins the comparison. Down Arrow focuses it. Escape closes it. Keep the selection and undo history intact.
@@ -76,13 +85,14 @@ The connected configuration determines the final result. The mockups illustrate 
 
 ## A review from start to finish
 
-This example uses a connected private repository. A local-only setup ends after applying to the selected apps. Nearby sharing offers the approved version directly to connected computers.
+This example uses Private sync. A local-only setup ends after applying to selected apps. Nearby sharing offers a separate review for each approved computer.
 
-1. Add “Run tests before pushing” to **Testing** in the shared file. Save the draft. No checkout or generated file changes.
+1. Add “Run tests before pushing” under **Testing** in shared instructions. Save the draft. No source or generated file changes.
 2. Choose **Codex** and **This Mac** in the preview. Open the browser addition and return. The shared draft and cursor survive.
 3. Choose **Preview the full result**. Confirm the testing rule appears once. Switch to a different computer and confirm the laptop’s browser rule disappears.
-4. Choose **Review and publish**. Inspect the source diff, affected outputs and any blocked actions. Closing the review preserves the draft.
-5. Confirm **Publish change**. Show which local steps succeeded and the revision that reached the remote repository. Each other computer stays pending until it reports matching output.
+4. Choose **Review changes**. Inspect the source and generated files. Choose **Apply locally**. This saves the source and the selected outputs.
+5. Open **Manage → Private sync**. Choose **Publish first version** or **Review and publish**. Choose additions, review the changes, then confirm the numbered version.
+6. The other computer sees **Review update**. Show source conflicts, private drafts and app choices. Require approval before replacing changed local files. Apply only here. Keep the shared history available.
 
 ## Status details
 
@@ -93,19 +103,19 @@ Computer details show what is verified. A preview shows what would change. From 
 | External edit detected | Select individual additions. Start with only the affected agent on that machine. Allow separate destinations and preview any wider reach. |
 | Draft saved | Inspect the source patch, continue editing or discard the draft without touching live files. |
 | Applied here | Inspect local output. Indicate whether it differs from the published revision. |
-| Published, awaiting check-in | Show the revision and each host’s next known update method. Offer an explicit refresh. |
-| Verified | Show when the machine last reported that revision and matching outputs. |
+| Published | Identify the latest available version and the version last matched locally. Each recipient must review its own update. |
+| Verified nearby | Show when the nearby computer last reported that revision and matching outputs. |
 | Unknown or unreachable | Show the last observation and when it was made. Preserve it separately from the current state. |
 
 Review stays available when a blocking item prevents publication. Each blocker opens the exact unresolved change. Restoring a generated file saves a recoverable copy first and offers Undo. Selecting a wider scope always requires a deliberate choice.
 
 ## Release requirements
 
-### Connect an existing repository
+### Open an existing setup folder
 
-- Treat the existing [agents-config](https://github.com/OverseedAI/agents-config) format as an optional import and sync path. Offer the discovered folder or let the user choose a different one. Never run scripts from an untrusted folder.
-- Explain missing access, an unrecognized computer, an unfilled template, unsupported features or an unavailable remote separately. Offer to retry or work locally. Missing external tools only affect features that need those tools.
-- Map this machine to one host entry. Preview the hostname and aliases. Prevent duplicate aliases. Offer hourly updates only when the tool supports them. Show the actual scheduler state on return. For repository sync, show whether the other computer uses scheduled updates, manual updates or a separately approved remote apply.
+- Treat [agents-config](https://github.com/OverseedAI/agents-config) folders as data. Offer a folder picker and preview the selected computer before opening. Never run setup scripts or Git. Leave external tools, automation and repositories untouched.
+- Explain missing access, an unknown computer, an unfilled template or unsupported features separately. Offer to retry or work locally. Warn before saving into a folder another tool can distribute.
+- Keep drafts, backup records and sync enrollment separate for each setup. Preserve older recovery records and identify any previously unpublished commit. Let the user handle that commit outside SOPs.
 - When an older registry is detected, offer a read-only inventory and a proposed import. Compare same-name skills and preserve every original until the replacement is verified.
 
 ### Find and edit instructions
@@ -114,17 +124,17 @@ Review stays available when a blocking item prevents publication. Each blocker o
 - Quick capture identifies its source and shows the affected targets before saving. Make the exact path available on review under More options. Support creating, editing, moving and removing a rule, including undo of an unsaved move. A move must remove the old occurrence in the same patch.
 - Offer rendered preview for any supported combination. Let a click on a paragraph open its source line. Use the real renderer and a verified source map. Label offline predictions as previews. Disable publication when the preview cannot be reproduced.
 - Surface exact duplicates separately from potential contradictions. Flag competing rules for review with both excerpts and overlapping scopes. The user decides whether to keep, narrow or remove them. Never silently rewrite instructions. No remote model is required.
-- Keep private drafts outside the checkout until review. Support keyboard search, save, undo, navigation and recovery after closing. Show unsaved, saved locally and published states in words.
+- Keep private drafts outside the setup folder until review. Support keyboard search, save, undo, navigation and recovery after closing. Show unsaved, saved locally and published states in words.
 
 ### Review and distribute
 
-- **Apply locally** under More options writes the reviewed sources and regenerates local files without pushing. Remember which files changed so they can be reviewed for publication later.
-- For private repositories, **Update from remote** in Computers pulls and reapplies published changes. Preserve private drafts. If local changes overlap incoming edits, open a comparison before writing.
-- **Publish change** shows named destinations and the full set of changes. For nearby sharing, offer only the approved content. For a private repository, check for upstream changes, then apply, commit and push the reviewed patch. If a pull changes the preview, return to review. Show effects on skills, settings or installers before confirmation.
-- Before any write, confirm that the reviewed inputs and destinations still match. For Git sync, also check the base commit and upstream. Block a Git push if unreviewed changes would be included. Never imply a per-file publish by invoking whole-repo sync.
-- Preserve a manual edit to generated output before repair. Compare the last known render, the live file and the proposed render. Let users copy individual changes to source or restore from source after review. If the base is unknown, say so and offer a two-way diff.
-- Show one current action and let the user expand its steps. If push fails after a commit, report that local changes are safe and offer to retry the push without duplicating the commit. If an external edit or pull conflicts with a draft, keep both and offer a three-way comparison with their common base. Refresh clean files automatically. A successful push alone cannot mark remote machines current.
-- Keep local operation receipts with revision, changed paths, stage results and timestamps. Revert a published change through a reviewed inverse patch. Never reset shared history.
+- **Apply locally** writes reviewed sources and regenerates selected local files. Keep a receipt with changed paths, results and a timestamp. Back up replaced files before writing.
+- **Private sync** publishes a complete encrypted version of the applied shared file, selected app additions and selected text skill files. Show the names of connected computers and explain future invitee access. Show removed files separately. Removing a file from the next version preserves earlier history and local copies.
+- Bind publication approval to the reviewed files, workspace, current computer, connected computers and latest version. If any change, request a fresh review. If this computer has not applied the latest version, require acknowledgement before publishing a different local version.
+- **Review update** checks that the version is still current. Show differences and require separate approval for conflicting local sources or unrecognized generated files. Preserve private drafts. Include a choice to save the setup sources without updating any app.
+- **Version history** opens full, read-only files. **Review restore** compares an earlier version against the latest. Confirm to publish a new version. A separate local review brings that version onto the computer. Preserve every prior version.
+- **Computers** supports direct sharing with a chosen nearby recipient. Only share the approved scope and show when that computer last confirmed its files. Neither method grants remote write access.
+- Preserve a manual edit to generated output before repair. Compare the last known render, live file and proposed render. Let users copy individual changes to source or restore from source after review. If the base is unknown, say so and offer a two-way diff.
 
 ### Manage skills
 
@@ -159,7 +169,7 @@ Follow the [project instructions](../../AGENTS.md). Write self-documenting code 
 
 ## Release checks
 
-Run these scenarios manually before release. Keep automated coverage focused on distinct, fast checks. Use disposable profiles, fictional data and a temporary Git remote where needed. Never exercise recovery on a real profile.
+Run these scenarios manually before release. Keep automated coverage focused on distinct, fast checks. Use disposable profiles, fictional data and a disposable private workspace. Never exercise recovery on a real profile.
 
 ### Setup and accessibility
 
@@ -174,15 +184,17 @@ Run these scenarios manually before release. Keep automated coverage focused on 
 1. Create a machine-specific Codex rule. Exactly one supported render changes. Move it to shared and verify the additional recipients before publishing.
 2. Modify a generated file externally. Rescue only one paragraph, verify the original is recoverable and ensure no generated header enters source.
 3. Edit a source externally while a draft is open. Close and reopen the app. Both edits remain available.
-4. Add an unrelated file between preview and publish. Publication stops and no unrelated content enters Git.
-5. Simulate an offline laptop and a failed push. A retry produces one commit. The laptop remains pending until verified.
+4. Add an unrelated file and verify that it stays out of the shared version. Change a reviewed file, the active membership or the latest version and verify that publication stops.
+5. Publish while a laptop is offline. Reconnect, compare an overlapping draft, cancel, then accept a reviewed version. Restore a previous version and verify that history grows by one.
 6. Import a locally shadowed skill. Cancel replacement and verify the local directory survives. Then complete the import, edit and remove it with an intact backup.
 7. Compare two hosts with different memory capabilities. A coding policy change never touches a personal assistant’s profile or memory files.
 8. Seed a fake credential in a settings fixture. Confirm it never enters search, logs, receipts, clipboard exports or screenshots.
-9. Open an existing folder with a missing remote and an unknown computer. Work offline without losing drafts or writing registration files.
+9. Open an existing folder with an unknown computer. Work offline without losing drafts or writing registration files.
 10. Complete the edit, review and publish flow using only the keyboard. Check a small laptop window, larger text and status indicators without color.
 11. Start typing in the shared document without first choosing a file or agent. Preview Codex on two machines, then return to the draft. The destination, cursor location and text must be unchanged.
 12. Start a rule that conflicts with the existing browser preference. Confirm that both rules and their overlapping scope are visible before any replacement. Back out without altering the original.
 13. Open a long file with headings, comments, nested lists and code fences. Edit one sentence. Verify that all other bytes survive unchanged and that the combined preview matches the renderer for the proposed sources.
 14. Draft a Codex-on-Mac addition. Confirm it appears exactly once in that preview, never in the shared document or another target. Use a fixture with a policy-only target and show that it skips the shared text.
 15. Switch to Skills with an unsaved shared edit. Change one skill and return. The shared draft retains its position and content, and the skill text never enters any generated instruction document.
+16. Exercise a single-use invitation, expiry, cancellation, disconnect and an owner recovery file. Confirm the last owner is protected. Ensure revoked computers cannot download or publish.
+17. Check the server for plaintext fixture content and labels. Confirm that anonymous reads fail, competing writers cannot replace history and published versions survive a restart. Test deployment recovery separately from local file recovery.

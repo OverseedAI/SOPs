@@ -28,7 +28,7 @@ Choose **Manage → Setup folder… → Open an existing setup folder**. On firs
 
 SOPs uses the files in that folder directly. **Instructions** opens the same document as `agents edit`. Opening the folder leaves the source files alone. Each setup keeps its own drafts, backups and computer connections. Switching setups leaves your previous drafts where they were.
 
-To keep using `agents sync` for distribution, leave **Connected apps** and SOPs’ Git connection off. Edit in SOPs, then choose **Review changes → Apply locally**. Check that the review lists only the source files you intend to change. Existing skill links point directly at the source, so an applied skill edit can be visible immediately.
+To keep using `agents sync` for distribution, leave **Connected apps** and **Private sync** off. Edit in SOPs, then choose **Review changes → Apply locally**. Check that the review lists only the source files you intend to change. Existing skill links point directly at the source, so an applied skill edit can be visible immediately.
 
 Run `agents sync` separately when you’re ready to distribute the change. Check the whole checkout first because that command can commit unrelated changes. SOPs never runs the folder’s setup scripts. If a file changes outside SOPs while you have a draft, compare the two versions before applying.
 
@@ -36,7 +36,7 @@ Run `agents sync` separately when you’re ready to distribute the change. Check
 
 The [Tauri desktop app](../src-tauri/src/commands.rs) and [sopsctl](../crates/cli/src/main.rs) both call [one Rust library](../crates/core/src/lib.rs). The React editor sends requests directly to Rust. Local editing needs no server or account.
 
-The setup folder holds Markdown sources. The [local profile](../crates/core/src/profile.rs) holds private state outside that folder. The [renderer](../crates/core/src/documents.rs) combines sources for a selected app and computer. [Review](../crates/core/src/review.rs) checks for changes since the preview before writing approved files. Optional [Git publishing](#optional-private-git-repository) and [nearby sharing](#add-a-computer) each require a separate decision.
+The setup folder holds Markdown sources. The [local profile](../crates/core/src/profile.rs) holds private state outside that folder. The [renderer](../crates/core/src/documents.rs) combines sources for a selected app and computer. [Review](../crates/core/src/review.rs) checks for changes since the preview before writing approved files. Optional [Private sync](#private-sync) and [nearby sharing](#add-a-computer) each require a separate decision.
 
 ## How edits reach an app
 
@@ -54,8 +54,8 @@ Compatible [agents-config](https://github.com/OverseedAI/agents-config) setups r
 
 Keep both apps open on the same local network. Pairing needs local discovery and the operating system’s credential store.
 
-1. On the first computer, apply the shared instructions locally. Choose **Manage → Computers → Add a computer**. The six-digit code expires in ten minutes.
-2. On the second computer, choose **Join another computer**. Check its name, enter the code and choose **Ask to join**.
+1. On the first computer, apply the shared instructions locally. Choose **Manage → Computers → Add nearby computer**. The six-digit code expires in ten minutes.
+2. On the second computer, choose **Join a nearby computer**. Check its name, enter the code and choose **Ask to join**.
 3. On the first computer, check the requester’s name and read the proposed files. The applied shared document is included. Choose any app additions and individual skill notes to share. Skills can include `SKILL.md` and selected Markdown or plain-text companions. Private drafts, host files and scripts are excluded.
 4. On the second computer, inspect the incoming changes. Choose which local apps to update. Leave an app unchecked to keep its existing instructions.
 
@@ -63,13 +63,47 @@ For subsequent changes, apply locally on the first computer and open the recipie
 
 **Disconnect** removes the local connection immediately. A receiver also tries to notify the publisher in the background. If either app closes or goes offline, the other computer may still show its record. Remove the record on the publisher to revoke access there. Each computer keeps files already applied.
 
-### Optional private Git repository
+## Private sync
 
-For an existing checkout you trust, open **Manage → Computers → Private repository**. Confirm its Git configuration and remote before connecting. **Update from remote** and **Review and publish** have separate reviews. Git review contacts the remote and can refresh tracking information, even in a dry run. Publishing applies the reviewed changes locally and pushes the reviewed sources. A failed push can be retried using the saved commit. A push gives no evidence that another computer applied the change.
+Use this if you want shared history or the other computer is usually offline. If you want to send different instructions to different computers, use [nearby sharing](#add-a-computer) instead. All members of a private workspace can read **every published version** and publish changes.
 
-The preview runs Git without interactive prompts, hooks or configured credential helpers. Use a remote that works with those restrictions. A repository that relies on an interactive login may still work for local editing.
+### Connect and share
+
+1. Choose **Manage → Private sync → Open invitation…**. On a new computer, choose **Open a private invitation** at launch. An owner file starts the workspace. An invitation from another computer joins an existing one. Check the server with the owner and confirm your computer name. Joining leaves assistant files alone.
+2. If you are the owner, choose **Save a recovery file** and keep the file in a secure place separate from this computer. It grants owner access once and expires in one year. Make a replacement after use or before expiry. To replace a live file, cancel it under **Unused files** first. Losing all owner keys and recovery access can permanently lock you out of administration.
+3. Save your edits with **Review changes → Apply locally**. Return to **Manage → Private sync**. Choose **Publish first version** or **Review and publish**. Check each difference and who can read it before confirming. A failed or interrupted publication can be checked in **Version history** before you retry.
+4. To add a computer, choose **Invite a computer** and transfer the single-use file privately. It expires in 15 minutes. On that computer, follow step 1. **Computers and access** lets an owner cancel unused files and remove computers. Removing access leaves existing local copies and keys on that computer.
+5. On the receiving computer, open **Review update**. Read the proposed source changes, choose the apps to update and confirm any replacements. With no app selected, **Save instructions here** only saves the setup sources. If this is an existing folder, check whether another tool distributes those files.
+
+While open, the desktop app checks for new versions periodically and shows a badge on **Manage**. **Check now** refreshes on demand. Each computer applies changes separately. A published version tells you what is available. It makes no claim about the files on another computer.
+
+### What is included
+
+Each version contains `shared/core.md`. Choose any additional `agents/<app>/extra.md` and shared skill notes (`.md` or `.txt` with their `SKILL.md`). Recheck the selection each time. Leaving a file out of a later version preserves its history and copies already saved elsewhere. Computer-specific files, separate memory policies, skill scripts, private drafts, local backups, app settings and secret stores stay local. Review the text itself for sensitive information. Automatic checks can miss it.
+
+### Restore or disconnect
+
+Choose **Version history**, open an older version, then choose **Review restore**. Publishing the restore adds a new numbered version. Choose **Review update** to bring it to this computer. For a local mistake use **Manage → History and recovery**. Keep an independent backup of your setup folder and recovery files. The server stores only the history you chose to publish.
+
+Open **Computers and access → Disconnect this computer…** to leave. Transfer ownership with a recovery file before disconnecting the only owner. If enrollment was interrupted, retry using the same file and name. After an owner removes this computer, use **Connection options** to forget its saved connection. Forgetting keys locally cannot revoke server access.
+
+### Moving from earlier previews
+
+SOPs no longer runs Git commands, reads remotes or schedules pulls. An existing checkout remains an ordinary setup folder. Your drafts, recovery copies and earlier operation records stay available. If a previous push failed, resolve any unpublished local commit with your usual Git tool. No folder, credential or history is uploaded during upgrade. An owner must deliberately publish the first version. Keep external automation in mind when applying incoming files to an existing folder.
 
 ## Verification
+
+### 0.3.0-preview.1
+
+The private pilot used disposable profiles and fictional files. Desktop checks on macOS covered joining, history, restoration, a changed draft, a conflict, explicit approval, disconnect and 200% zoom. They used the native webview with a test invitation in place of the system file picker. The CLI and desktop exercised a hosted PostgreSQL 17 service. An isolated macOS Keychain check enrolled another test computer, decrypted three versions and disconnected. Checks included two writers, membership changes, single-use invitations, revocation, owner recovery, stale approvals, private drafts and history across a service restart.
+
+| Private build | Checks completed |
+| --- | --- |
+| Universal macOS DMG | Verified the disk image, mounted it read-only, verified the local signature and checked Intel and Apple silicon slices. |
+| Windows x64 | Built the per-user NSIS installer and checked the architecture of the desktop and CLI executables. |
+| Linux x86-64 and ARM64 | Verified both AppImage headers, DEB and RPM architectures and preview versions. Ran both CLIs and opened the x86-64 AppImage in an isolated Ubuntu desktop. |
+
+The [operator guide](../cloud/README.md) covers local Docker setup, data limits and backup recovery. Use a private test workspace for multi-computer checks. Windows and Linux credential-store prompts, desktop walkthroughs on those systems and production signing still require release checks.
 
 ### 0.2.0-preview.1
 
@@ -102,7 +136,7 @@ The following results cover the [preview application source](https://github.com/
 - **Automated checks** passed for TypeScript, formatting, Clippy and the frontend build. The 12 fast Rust tests took about one second with a warm build. Six cover local workflows and six cover the in-memory transport.
 - **Mac desktop** checks covered keyboard navigation, 200% zoom, reopening after quit, switching setups, search, moving and undoing a passage, conflict warnings, skill edits, review and recovery. A generated instruction file matched the CLI preview byte for byte.
 - **Nearby** checks on one Mac covered approval, stale reviews, retained personal files, cancelled requests, verification after drift and disconnect. Two early low-level handshake failures did not recur in the full workflow. Two Linux containers completed pairing twice using separate session keyrings. Both processes restarted, reconnected with the saved identities, reviewed an update and disconnected while still running.
-- **Private Git** checks used disposable local repositories. They covered publishing, retrying a rejected push, updating another checkout, keeping unrelated drafts and stopping on overlapping edits.
+- **Retired Git integration** checks used disposable local repositories. They covered publishing, retrying a rejected push, updating another checkout, keeping unrelated drafts and stopping on overlapping edits.
 
 On one M3 Max Mac running macOS 27.2.1 with WebKit 22625.2.8.11.9, two idle samples of release-mode development builds measured **366–368 MiB** after a minute idle. Both used a short document in a 1280 × 820 window at 2× scale. The larger sample included about 250 MiB in the WebKit graphics process, 81 MiB in web content, 33 MiB in SOPs and 5 MiB in networking. This is a starting measurement on one display configuration. Startup, long-document use and Windows and Linux memory still need measurement.
 
@@ -152,3 +186,21 @@ sopsctl apply --agent codex --here --confirm "$review_id"
 ```
 
 For scripted edits, read `version` from `sopsctl edit --shared --dry-run --json` and pass it to `sopsctl edit --shared --stdin --confirm "$version" < draft.md`. Changed inputs invalidate earlier confirmations. See [more commands](specs/platform.md#optional-cli) or use `sopsctl --help`.
+
+
+### Private sync commands
+
+Run `sopsctl cloud --help` for the full list. Start from an initialized setup. The invitation stays in a file or a private prompt. Verify the exact origin with the owner. Use an absolute path to a new file outside the setup when saving an invitation.
+
+```sh
+sopsctl cloud join --server https://sync.example.com --name Laptop --code-file ./Owner.sops-invite
+sopsctl cloud status
+sopsctl cloud invite --output "$HOME/Laptop.sops-invite"
+sopsctl cloud publish --include agents/codex/extra.md --dry-run --show-text
+sopsctl cloud history
+sopsctl cloud version 1 --show-text
+sopsctl cloud receive 1 --agent codex --dry-run --show-text
+sopsctl cloud publish --restore 1 --dry-run --show-text
+```
+
+For publish and receive, repeat the exact selection with `--confirm "$review_id"` in place of `--dry-run` after review. The CLI includes the shared file and only the extra paths named with `--include` for each new publication. An omitted path can disappear from the next version. Review `removedPaths`. Without `--agent`, receive saves only the setup files. A restore needs a version older than the latest. `cloud local` works offline.
