@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { ChevronDown, Search } from 'lucide-react'
+import { Check, ChevronDown, Search } from 'lucide-react'
 import { call, skillFile, skillOf, toggle, type Skill } from './api'
 import { Alert, Dialog, Menu, Select, useAction, useLoad } from './components/Controls'
 import { Diff } from './components/Diff'
@@ -54,8 +54,28 @@ function assetName(id: string) {
   return id.split('/').slice(3).join('/')
 }
 
+type SkillCopy = Skill['copies'][number]
+
+function copyConflict(copy: SkillCopy) {
+  return copy.status === 'Local copy' || copy.status === 'Linked or unavailable' ||
+    copy.status === 'Changed outside SOPs' || copy.status === 'Missing SKILL.md'
+}
+
 function localConflict(skill: Skill) {
-  return skill.shared && skill.copies.some(copy => copy.status === 'Local copy' || copy.status === 'Linked or unavailable')
+  return skill.shared && skill.copies.some(copyConflict)
+}
+
+function copyLabel(copy: SkillCopy | undefined, selected: boolean) {
+  if (copy && copyConflict(copy)) return copy.status
+  if (copy?.status === 'Managed copy') return selected ? 'Available now' : 'Available until the copy is removed'
+  return selected ? 'Available after you apply the change' : 'No copy'
+}
+
+function availability(skill: Skill) {
+  if (skill.removed) return 'Skill settings'
+  const count = skill.availableApps.length
+  if (!count) return skill.apps.length ? 'Review agent links' : 'Choose agents'
+  return count === 1 ? 'Available to 1 agent' : `Available to ${count} agents`
 }
 
 function skillStatus(skill: Skill) {
@@ -142,7 +162,7 @@ export function Skills() {
         </div>
         <div className="doc-buttons">
           {chosen?.shared && <button className="button quiet" onClick={() => show({ type: 'skillSettings' })}>
-            {chosen.removed ? 'Skill settings' : 'Available to ' + chosen.apps.length + (chosen.apps.length === 1 ? ' agent' : ' agents')}
+            {availability(chosen)}
             <ChevronDown size={14} aria-hidden="true"/>
           </button>}
           <ReviewButton/>
@@ -245,7 +265,7 @@ function CompareCopy({skill, path}: {skill: Skill, path:string}) {
 function Locations({ skill }: { skill: Skill }) {
   const [open,setOpen] = useState('')
   return <div className="stack skills-locations">
-    {localConflict(skill) && <Alert>A local copy may block this link. Keep the existing copy by leaving its app unlinked, or choose another skill name.</Alert>}
+    {localConflict(skill) && <Alert>Some locations have a different copy or a link SOPs can’t verify. Check them below before linking this skill.</Alert>}
     {skill.shared && <div className="mini-stack"><strong>Shared skill folder</strong><code>{skill.path}</code></div>}
     {skill.copies.map(copy => <div className="mini-stack" key={copy.location + copy.path}>
       <strong>{copy.location}</strong><code>{copy.path}</code><small>{copy.status}</small>
@@ -326,7 +346,10 @@ function renamedId(name: string) {
 function EditSkill({ skill }: { skill: Skill }) {
   const { draft, reload, setup, show, source, notify } = useDesk()
   const { act, busy, error } = useAction()
-  const [links, setLinks] = useState(skill.apps)
+  const shared = skill.copies.filter(copy => copy.status === 'Shared link')
+  const direct = new Set(shared.map(copy => copy.app))
+  const managed = skill.apps.filter(id => !direct.has(id))
+  const [links, setLinks] = useState(managed)
   const [rename, setRename] = useState('')
   const [file, setFile] = useState('')
   const [confirm, setConfirm] = useState<'remove' | 'undo' | 'file'>()
@@ -334,7 +357,8 @@ function EditSkill({ skill }: { skill: Skill }) {
   const readOnly = Boolean(setup.readOnly)
   const changed = links.length !== skill.apps.length || links.some(id => !skill.apps.includes(id))
   const main = skillFile(skill.id)
-  const apps = setup.agents.filter(app => (app.enabled && app.skills) || links.includes(app.id) || skill.apps.includes(app.id))
+  const apps = setup.agents.filter(app => !direct.has(app.id) &&
+    ((app.enabled && app.skills) || managed.includes(app.id) || skill.availableApps.includes(app.id)))
 
   function modify(work: () => Promise<void>) {
     act(async () => {
@@ -362,21 +386,34 @@ function EditSkill({ skill }: { skill: Skill }) {
 
   return <Dialog title={skill.name} close={close} error={error} actions={<>
     <button className="button" onClick={close} disabled={busy}>Close</button>
-    {!readOnly && !skill.removed && <button className="button primary" disabled={busy || !changed}
+    {!readOnly && !skill.removed && (apps.length > 0 || changed) && <button className="button primary" disabled={busy || !changed}
       onClick={() => modify(async () => {
         await call('linkSkill', { id: skill.id, apps: links })
         notify('Links saved to the private draft.')
       })}>Save link draft</button>}
   </>}>
-    {!skill.removed && <fieldset className="skills-link-options" disabled={busy || readOnly}>
-      <legend>Link to agents</legend>
-      {apps.length ? apps.map(app => <label key={app.id} className="check">
-        <input type="checkbox" checked={links.includes(app.id)} disabled={!links.includes(app.id) && (!app.enabled || !app.skills)}
-          onChange={() => setLinks(current => toggle(current, app.id))}/>
-        <span><strong>{app.name}</strong>{app.skills && <small>{app.skills}</small>}</span>
-      </label>) : <p className="muted">Connect an app with a skills folder to link this skill.</p>}
+    {shared.length > 0 && <section className="note-box mini-stack">
+      <h3>Already linked</h3>
+      <ul className="skills-linked-agents">
+        {shared.map(copy => <li key={copy.app}><Check size={16} aria-hidden="true"/>{copy.location}</li>)}
+      </ul>
+      <p>Applying changes updates the shared files for everyone listed here. SOPs leaves existing links in place.</p>
+    </section>}
+    {managed.length !== skill.apps.length && <p className="hint">Save the link draft to clear duplicate selections. Existing links will stay in place.</p>}
+    {!skill.removed && (apps.length > 0 || !shared.length) && <fieldset className="skills-link-options" disabled={busy || readOnly}>
+      <legend>Copies managed by SOPs</legend>
+      {apps.length ? apps.map(app => {
+        const copy = skill.copies.find(item => item.app === app.id)
+        const selected = links.includes(app.id)
+        const blocked = copy && copyConflict(copy)
+        return <label key={app.id} className="check">
+          <input type="checkbox" checked={selected} disabled={!selected && (!app.enabled || !app.skills || blocked)}
+            onChange={() => setLinks(current => toggle(current, app.id))}/>
+          <span><strong>{app.name}</strong><small>{copyLabel(copy, selected)}</small></span>
+        </label>
+      }) : <p className="muted">Connect an app with a skills folder to link this skill.</p>}
     </fieldset>}
-    <section className="stack"><h3>Locations</h3><Locations skill={skill}/></section>
+    <details open={localConflict(skill)}><summary>File locations</summary><Locations skill={skill}/></details>
     {!readOnly && !skill.removed && <>
       <form className="row wrap skills-panel-form" onSubmit={event => { event.preventDefault(); addFile() }}>
         <label className="field grow">New text file path<input required disabled={busy} value={file}
@@ -407,6 +444,7 @@ function EditSkill({ skill }: { skill: Skill }) {
       }}>
         <label className="field grow">New skill name<input required disabled={busy} value={rename}
           onChange={event => setRename(event.target.value)}/></label>
+        {rename.trim() && shared.length > 0 && <p className="hint">Renaming this skill will break the existing links. SOPs can’t move links managed elsewhere.</p>}
         <button className="button" disabled={busy || !rename.trim()}>Draft rename</button>
       </form>
     </>}
@@ -416,8 +454,9 @@ function EditSkill({ skill }: { skill: Skill }) {
         {skill.edited && <button className="button" disabled={busy} onClick={() => setConfirm('undo')}>{skill.renameOrigin ? 'Undo rename' : 'Undo private edits'}</button>}
       </div>
       {confirm === 'remove' && <div className="mini-stack">
-        <p>{skill.apps.length ? 'Review will include removing links to ' + skill.apps.map(id =>
+        <p>{managed.length ? 'Review will include removing links to ' + managed.map(id =>
           setup.agents.find(app => app.id === id)?.name ?? id).join(', ') + '.' : 'Review will include removing the shared skill and its files.'}</p>
+        {shared.length > 0 && <p>The agents listed under Already linked will lose access to this skill. Their links will stay in place.</p>}
         <button className="button danger" disabled={busy} onClick={() => modify(async () => {
           await call('changeSkill', { id: skill.id })
           await source(main)

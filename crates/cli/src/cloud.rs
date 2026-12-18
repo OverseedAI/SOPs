@@ -1,6 +1,6 @@
 use crate::{
-    change_info, interactive, print_change, read_prompt, receipt_info, terminal_text, Approval,
-    Output,
+    change_info, interactive, print_change, print_skill_links, read_prompt, receipt_info,
+    terminal_text, Approval, Output,
 };
 use anyhow::{ensure, Context, Result};
 use clap::{Args, Subcommand, ValueEnum};
@@ -394,7 +394,7 @@ fn receive(profile: &Profile, args: Receive, output: &Output) -> Result<()> {
             "paths": incoming.files.keys().collect::<Vec<_>>(), "fileCount": incoming.files.len(),
             "conflicts": incoming.conflicts, "draftPaths": incoming.drafts.keys().collect::<Vec<_>>(),
             "changes": plan.changes.iter().map(|change| change_info(change, output.show_text)).collect::<Vec<_>>(),
-            "links": plan.links, "retainedFolders": plan.retained,
+            "links": plan.links, "sharedLinks": plan.shared_links, "retainedFolders": plan.retained,
             "apps": apps, "receipt": receipt.as_ref().map(receipt_info),
         }),
         || {
@@ -409,9 +409,7 @@ fn receive(profile: &Profile, args: Receive, output: &Output) -> Result<()> {
             for change in &plan.changes {
                 print_change(change, output.show_text);
             }
-            for link in &plan.links {
-                println!("Skill {} available to {:?} (previously {:?})", terminal_text(&link.skill), link.after, link.before);
-            }
+            print_skill_links(plan);
             for folder in &plan.retained {
                 println!("Keep the local folder unmanaged: {}", terminal_text(&folder.to_string_lossy()));
             }

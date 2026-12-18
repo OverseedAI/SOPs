@@ -1,4 +1,4 @@
-use crate::{profile::Workspace, rules::RuleHint, storage::*};
+use crate::{documents::skill_id, profile::Workspace, rules::RuleHint, storage::*};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -59,6 +59,8 @@ pub struct Review {
     pub options: Options,
     pub changes: Vec<Change>,
     pub links: Vec<LinkChange>,
+    #[serde(default)]
+    pub shared_links: BTreeMap<String, BTreeSet<String>>,
     pub retained: BTreeSet<PathBuf>,
     pub hints: BTreeMap<String, Vec<RuleHint>>,
     pub blocked: Vec<String>,
@@ -161,7 +163,8 @@ impl Review {
                 continue;
             };
             if !ws.link_targets(skill).contains(*app)
-                && read(path)?.is_none_or(|text| hash(text) != *recorded)
+                && (ws.has_shared_link(ws.agent(app)?, skill)
+                    || read(path)?.is_none_or(|text| hash(text) != *recorded))
             {
                 self.retained.insert(dir.join(skill));
             }
@@ -288,6 +291,25 @@ impl Review {
     }
 
     fn seal(&mut self, ws: &Workspace) -> Result<()> {
+        let skills = self
+            .changes
+            .iter()
+            .filter(|change| change.kind == Kind::Source)
+            .filter_map(|change| skill_id(&change.id))
+            .collect::<BTreeSet<_>>();
+        for id in skills {
+            let apps = ws
+                .state
+                .setup
+                .agents
+                .values()
+                .filter(|agent| ws.has_shared_link(agent, id))
+                .map(|agent| agent.id.clone())
+                .collect::<BTreeSet<_>>();
+            if !apps.is_empty() {
+                self.shared_links.insert(id.into(), apps);
+            }
+        }
         for (i, c) in self.changes.iter().enumerate() {
             check_path(&c.path)?;
             ensure!(
@@ -327,6 +349,7 @@ impl Workspace {
             auto_share: vec![],
             changes: vec![],
             links: vec![],
+            shared_links: BTreeMap::new(),
             retained: BTreeSet::new(),
             hints: BTreeMap::new(),
             blocked: vec![],

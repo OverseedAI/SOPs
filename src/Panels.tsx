@@ -134,7 +134,7 @@ function History() {
     {!selected && !!data?.length && <div className="boxed">{data.map(r=>
       <button key={r.id} className="item" onClick={()=>select(r)}>
         <span><strong>{date(r.at)} · {r.paths.length} {r.paths.length === 1 ? 'file' : 'files'}</strong>
-        <small>{r.links.length > 0 && 'Skill availability changed. '}{r.result}</small></span><ChevronRight size={16}/>
+        <small>{r.links.length > 0 && 'Skill copy settings changed. '}{r.result}</small></span><ChevronRight size={16}/>
       </button>)}</div>}
     {selected && <><div className="note-box"><h3>{date(selected.at)}</h3><p>{selected.result}</p>
       <code>{selected.commit ? 'Commit ' + selected.commit.slice(0,10) : 'Revision ' + selected.revision.slice(0,10)}</code></div>

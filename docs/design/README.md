@@ -2,7 +2,7 @@
 
 [Project overview](../../README.md) · [Setup and pairing](setup.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
 
-The Instructions screenshots show the desktop preview with fictional data. The Skills design comes from Paraframe. Select an image to see it at full size.
+The Instructions and Skills screenshots show the desktop preview with fictional data. Select an image to see it at full size.
 
 ## Instructions
 
@@ -22,9 +22,15 @@ Use **Manage → Check for app updates** for the version, release channel and do
 
 A pull request review is a repeatable task. Put the steps in a skill and choose which agents can use it. Its full text stays out of the shared instructions.
 
-The sidebar shows one line of each description. Search includes the entire description, even the words past the ellipsis. Select a skill to read it in full.
+The sidebar shows one line of each description. Search includes the entire description, even the words past the ellipsis. Select a skill to read it in full. Agent-filtered search includes apps with detected links to the skill.
+
+**Available to 4 agents** means SOPs found the skill in four app folders. Each app counts once, whether it links to the shared folder or has a verified copy. A selection in a draft only counts after the copy is in place.
 
 [![Skills library with Pull request review selected, showing when to use it and the review steps](skills.jpg)](skills.jpg)
+
+Choose **Available to 4 agents** to see their names. The agents under **Already linked** read the same files. Applying edits updates the skill for all of them, even when you skip their app updates. SOPs leaves these links in place. If other apps can receive a copy, choose them under **Copies managed by SOPs**.
+
+[![Skill settings showing existing links for Antigravity, Claude Code, Codex and Pi](skill-links.jpg)](skill-links.jpg)
 
 ## One agent on one computer
 

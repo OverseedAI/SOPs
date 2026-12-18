@@ -314,6 +314,7 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
     draft(&mut ws, SHARED, "Write simply.")?;
     let id = ws.new_skill("Review a change", "Before merging", None)?;
     ws.set_links(&id, BTreeSet::from(["codex".into()]))?;
+    assert!(ws.skills()?[0].available_apps.is_empty());
     let mut filter = SearchFilter {
         agent: Some("codex".into()),
         host: Some("laptop".into()),
@@ -335,11 +336,13 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
         .all(|change| change.path.starts_with(&ws.state.setup.root)));
     ws.confirm(Options::default(), &sources.token)?;
     assert!(!copy.exists());
+    assert!(ws.skills()?[0].available_apps.is_empty());
     assert_eq!(ws.search("Before merging", &filter)?.len(), 1);
     filter.agent = Some("claude".into());
     assert!(ws.search("Before merging", &filter)?.is_empty());
     let review = ws.review(here())?;
     ws.confirm(here(), &review.token)?;
+    assert_eq!(ws.skills()?[0].available_apps, here().targets);
     assert_eq!(ws.preview("codex", "laptop", false)?.text, "Write simply.");
     assert_eq!(
         fs::read_to_string(&copy)?,
@@ -355,6 +358,9 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
     assert_eq!(unlink.links.len(), 1);
     let unlinked = ws.confirm(Options::default(), &unlink.token)?;
     assert!(ws.link_targets(&id).is_empty() && copy.exists());
+    assert_eq!(ws.skills()?[0].available_apps, here().targets);
+    filter.agent = Some("codex".into());
+    assert_eq!(ws.search("Before merging", &filter)?.len(), 1);
     let restore = Options {
         action: Action::Restore,
         receipt: Some(unlinked.id),
@@ -365,6 +371,7 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
     ws.confirm(restore, &undo.token)?;
     assert!(ws.link_targets(&id).contains("codex"));
     fs::write(&copy, "Local changes")?;
+    assert!(ws.skills()?[0].available_apps.is_empty());
     let folder = copy.parent().unwrap();
     let compared = ws.compare_skill(&id, folder, "SKILL.md")?;
     assert_eq!(compared.local.as_deref(), Some("Local changes"));
@@ -382,6 +389,80 @@ fn linked_skills_do_not_enter_instructions_or_overwrite_local_copies() -> Result
     assert!(!ws.state.ledger.copies.contains_key(&copy));
     assert!(ws.review(here())?.can_confirm());
     assert_eq!(fs::read_to_string(copy)?, "Local changes");
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn existing_skill_links_are_visible_without_becoming_managed_copies() -> Result<()> {
+    use sops_core::skills::CopyStatus;
+    use std::os::unix::fs::symlink;
+
+    let (dir, mut ws) = local()?;
+    let id = "recap";
+    let shared = ws.state.setup.root.join("shared/skills/recap");
+    fs::create_dir_all(&shared)?;
+    fs::write(shared.join("SKILL.md"), "Summarize a meeting")?;
+    let other = dir.path().join("other/recap");
+    fs::create_dir_all(&other)?;
+    fs::write(other.join("SKILL.md"), "Summarize a meeting")?;
+    let link = |app: &str| -> Result<_> {
+        let folder = ws.agent(app)?.skills.as_ref().unwrap();
+        fs::create_dir_all(folder)?;
+        Ok(folder.join(id))
+    };
+    let codex = link("codex")?;
+    symlink(&shared, &codex)?;
+    symlink(
+        "../../../data/workspace/shared/skills/recap",
+        link("claude")?,
+    )?;
+    symlink(&other, link("pi")?)?;
+    symlink(dir.path().join("missing"), link("antigravity")?)?;
+
+    let skill = &ws.skills()?[0];
+    assert_eq!(
+        skill.available_apps,
+        BTreeSet::from(["claude".into(), "codex".into()])
+    );
+    assert!(skill.apps.is_empty() && !skill.edited);
+    assert_eq!(skill.copies.len(), 4);
+    for copy in &skill.copies {
+        let expected = match copy.app.as_deref() {
+            Some("codex" | "claude") => CopyStatus::SharedLink,
+            _ => CopyStatus::Unavailable,
+        };
+        assert_eq!(copy.status, expected);
+    }
+    let mut filter = SearchFilter {
+        agent: Some("claude".into()),
+        ..Default::default()
+    };
+    assert_eq!(ws.search("meeting", &filter)?.len(), 1);
+    filter.agent = Some("pi".into());
+    assert!(ws.search("meeting", &filter)?.is_empty());
+    assert!(ws.set_links(id, here().targets).is_err());
+    draft(&mut ws, &skill_path(id), "Write a short recap")?;
+    let plan = ws.review(Options::default())?;
+    assert_eq!(plan.shared_links[id], skill.available_apps);
+    fs::remove_file(&codex)?;
+    symlink(&other, &codex)?;
+    assert!(ws.confirm(Options::default(), &plan.token).is_err());
+    fs::remove_file(&codex)?;
+    symlink(&shared, &codex)?;
+    let plan = ws.review(here())?;
+    assert!(plan.links.is_empty() && plan.changes.len() == 1);
+    ws.confirm(here(), &plan.token)?;
+    assert!(ws.state.ledger.copies.is_empty() && ws.state.ledger.links.is_empty());
+    assert_eq!(fs::read_link(&codex)?, shared);
+    assert_eq!(
+        fs::read_to_string(codex.join("SKILL.md"))?,
+        "Write a short recap"
+    );
+    assert_eq!(
+        fs::read_to_string(other.join("SKILL.md"))?,
+        "Summarize a meeting"
+    );
     Ok(())
 }
 

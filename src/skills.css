@@ -173,6 +173,21 @@
   font-weight: 620;
 }
 
+.skills-linked-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1rem;
+  list-style: none;
+  color: var(--leaf);
+  font-weight: 570;
+}
+
+.skills-linked-agents li {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+}
+
 .skills-locations {
   gap: .6rem;
 }

@@ -148,6 +148,8 @@ Review stays available when a blocking item prevents publication. Each blocker o
 
 - Inventory shared, host-specific, built-in, local-only, missing, broken and shadowed skills. Show where each resolves on disk. Open the instructions and inspect bundled scripts without running them.
 - Keep the skill name and status visible. Show at most one line of the description beneath them, with an ellipsis when it overflows. Search the full name and description. Opening the skill shows its full text.
+- Recognize existing app skill folder links that resolve to the exact shared skill, even when instruction management is off. Count each app once if it has a matching link or a verified SOPs-managed copy. Exclude pending selections and unrelated or broken links, and keep those link issues visible. Include detected links in agent-filtered search.
+- In skill settings, distinguish links managed outside SOPs from editable SOPs selections. Preserve external links and show that saving the shared file affects all apps pointing to it.
 - Create or import a skill, edit its instructions and assets, rename it, or remove it with an affected-link preview. Preserve a same-name local directory and offer a comparison before replacement. Delete only managed links. Distinguish removing a shared skill everywhere from undoing a draft.
 
 ### Configure agents
@@ -207,6 +209,7 @@ Run these scenarios manually before release. Keep automated coverage focused on 
 15. Switch to Skills with an unsaved shared edit. Change one skill and return. The shared draft retains its position and content, and the skill text never enters any generated instruction document.
 16. Exercise a single-use invitation, expiry, cancellation, disconnect and an owner recovery file. Confirm the last owner is protected. Ensure revoked computers cannot download or publish.
 17. Check the server for plaintext fixture content and labels. Confirm that anonymous reads fail, competing writers cannot replace history and published versions survive a restart. Test deployment recovery separately from local file recovery.
+18. Open a skill with two existing folder links. Verify the count, apply an edit with all apps skipped and confirm the links still point to the updated source. Add a managed copy for a third agent and verify the count changes after applying.
 
 ### Automatic Private sync
 

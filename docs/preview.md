@@ -4,7 +4,7 @@
 
 Use a copy of the sample folder and fictional instructions for this preview. The local builds have no publisher signature. Public distribution is pending publisher signing. A 0.1.0 installation needs one manual upgrade to get the updater.
 
-[What’s new in the 0.3.0-preview.5 local preview](releases/0.3.0-preview.5.md)
+[What’s new in the 0.3.0-preview.6 local preview](releases/0.3.0-preview.6.md)
 
 ## Update SOPs
 
@@ -30,7 +30,7 @@ Choose **Manage → Setup folder… → Open an existing setup folder**. On firs
 
 SOPs uses the files in that folder directly. **Instructions** opens the same document as `agents edit`. Opening the folder leaves the source files alone. Each setup keeps its own drafts, backups and computer connections. Switching setups leaves your previous drafts where they were.
 
-To use `agents sync` for distribution, leave apps disconnected or uncheck them in **Review changes**. Check the source edits and choose **Save setup files**. SOPs keeps the existing app files as they are. Existing skill links point directly at the source, so a saved skill edit can be visible immediately. If this setup also uses Private sync, turn **Automatic sync** off there to keep these saves out of automatic publication.
+To use `agents sync` for distribution, leave apps disconnected or uncheck them in **Review changes**. Check the source edits and choose **Save setup files**. SOPs keeps the existing app files as they are. Saving a shared skill file affects every app whose skill folder links to that skill. SOPs leaves those links in place. If this setup also uses Private sync, turn **Automatic sync** off there to keep these saves out of automatic publication.
 
 Other tools that sync the folder can still distribute saved source edits. Run `agents sync` separately when you’re ready to distribute the change. Check the whole checkout first because that command can commit unrelated changes. SOPs never runs the folder’s setup scripts. If a file changes outside SOPs while you have a draft, compare the two versions before applying.
 
@@ -53,6 +53,7 @@ Switching previews leaves the draft in its original file. **Back to editor** ret
 - **Manage → Connected apps** starts with all apps off in a new setup. Check each destination before connecting it. The built-in choices are Claude Code, Codex, Pi, OpenCode, Antigravity and Hermes. **Add another app** works for apps that read a Markdown file at a known location. For other apps, use **Export a copy**.
 - **Review changes** lets you uncheck a connected app for this save. If Codex needs a decision, you can also choose **Skip Codex this time**. With multiple apps selected, choose **Skip all apps** to clear the selection. With none selected, **Save setup files** saves your edits to the setup folder and leaves app files as they are.
 - Use the footer link, such as **1 file needs a decision**, to jump to the first issue or file that needs a decision. Compare the changes or choose **Keep individual lines in a draft** to save part of an existing file. To replace it, check **Back up and replace the Codex instructions** before choosing **Apply locally**. SOPs backs up the original first. Find the backup in **Manage → History and recovery**.
+- **Skills** detects links to the exact shared skill even when SOPs does not manage an app’s instructions. **Available to N agents** counts apps with a matching link or a verified SOPs-managed copy once each. Pending selections do not count. Unrelated or broken links still need attention and are excluded. Agent-filtered search includes the detected links.
 - **Skills** supports editing, importing a folder and choosing which apps receive copies. Review the files before enabling a skill. The preview manages text files and leaves modified local copies in place when unlinking. Renaming a previously applied skill can leave separate removal and creation drafts. Check both entries when discarding the rename.
 
 Compatible [agents-config](https://github.com/OverseedAI/agents-config) setups retain their [source order](specs/desktop.md#where-a-rule-lives). A recognized `shared/coding-memory/instructions.md` policy adds a separate layer for coding apps. In that mode OpenCode gets only the policy and Hermes skips it. **Manage → Memory and settings** shows supported diagnostics. It does not edit memory settings or display saved memories. Some older setups open read-only and can export a new setup containing the shared document.
@@ -203,6 +204,8 @@ sopsctl edit --shared
 sopsctl preview --agent codex --here --sources --show-text
 sopsctl apply --agent codex --here --dry-run --json
 ```
+
+Use `sopsctl skills list --json` to see which agents have a skill on this computer. `availableApps` lists verified links and copies. `apps` keeps the SOPs copy selection, including pending edits. In a review, `sharedLinks` lists the agents that read each changed skill directly.
 
 JSON omits instruction text unless you explicitly add `--show-text`. Treat paths, names and any displayed text as private. After reviewing the plan, repeat the same target with its returned `reviewId`.
 

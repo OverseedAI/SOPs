@@ -128,6 +128,7 @@ export type Review = {
   options: Options
   changes: Change[]
   links: LinkChange[]
+  sharedLinks: Record<string, string[]>
   hints: Record<string, RuleHint[]>
   retained: string[]
   blocked: string[]
@@ -152,10 +153,17 @@ export type Skill = {
   path: string
   files: string[]
   apps: string[]
+  availableApps: string[]
   edited: boolean
   renameOrigin: string | null
   removed: boolean
-  copies: { location: string, path: string, status: string }[]
+  copies: {
+    app: string | null
+    location: string
+    path: string
+    status: 'Shared link' | 'Linked or unavailable' | 'Missing SKILL.md' | 'Managed copy' |
+      'Changed outside SOPs' | 'Local copy' | 'Local only' | 'Planned' | 'Missing'
+  }[]
   shared: boolean
 }
 export type Activity = {

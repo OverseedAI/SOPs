@@ -27,7 +27,7 @@ Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-
 | --- | --- |
 | Instructions everyone should follow | **Instructions** opens the complete shared Markdown document. |
 | One app or one computer | Choose a row such as **Codex on this Mac only**. Empty rows open a new draft. |
-| A reusable workflow | **Skills** holds each skill’s instructions and supporting files. Choose the apps that can use it. |
+| A reusable workflow | **Skills** holds each skill’s instructions and supporting files. See which apps already use it and choose where SOPs should manage copies. |
 | Computers on different networks | **Manage → Private sync** lets invited computers publish, compare and restore shared versions. |
 | Nearby computers | **Manage → Computers** lets you pair directly and choose what each computer receives. |
 

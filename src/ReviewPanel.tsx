@@ -3,7 +3,7 @@ import { diffLines } from 'diff'
 import { call, shared, toggle, type Action, type Change, type Options } from './api'
 import { Alert, Dialog, Select, useAction, useLoad } from './components/Controls'
 import { Diff, FileChange } from './components/Diff'
-import { ReviewLink, useReplacements } from './components/ReviewChoices'
+import { ReviewLink, SharedSkillLinks, useReplacements } from './components/ReviewChoices'
 import { useDesk } from './desk'
 import { RuleChecks, sourceTitle } from './Instructions'
 
@@ -54,7 +54,7 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
     await draft.refresh()
     show()
     notify(plan.autoShare.length ? 'Saved here. Changes are queued for private sync.' :
-      action === 'apply' && !targets.length ? 'Saved locally. SOPs left your app files unchanged.' : result.result)
+      action === 'apply' && !targets.length ? 'Saved the setup files locally.' : result.result)
   })
   const canPublish = setup.cloud && !setup.cloud.pending && action === 'apply'
   const hasChanges = !!plan && (plan.changes.length > 0 || plan.links.length > 0 || plan.retained.length > 0)
@@ -94,11 +94,12 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
       <div className="row wrap app-options">
         {enabled.map(a=><label key={a.id} className="check">
           <input type="checkbox" disabled={locked} checked={targets.includes(a.id)} onChange={() => changeTarget(a.id)}/>{a.name}</label>)}
-        {targets.length === 0 && <p className="muted" role="status">Only setup files will be saved. SOPs won’t update any apps this time.</p>}
+        {targets.length === 0 && <p className="muted" role="status">Only setup files will be saved.</p>}
       </div>
     </div>}
     {busy && <p role="status" className={plan ? 'sr' : undefined}>Checking files…</p>}
     {plan && !error && <>
+      <SharedSkillLinks plan={plan} agents={setup.agents}/>
       {issues > 0 && <div className="stack review-target" tabIndex={-1} ref={nextDecision} role="group" aria-label="Issues to resolve">
         {plan.blocked.map((note,i)=><Alert key={i}>{note}</Alert>)}
         <div className="row wrap">
@@ -124,7 +125,7 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
         <code>{folder}</code>
       </div>)}
       {plan.links.length > 0 && <div className="stack note-box">
-        <h3>Skill availability</h3>
+        <h3>Copies managed by SOPs</h3>
         {plan.links.map(link => <p key={link.skill}><strong>{link.skill}</strong> · {link.before.join(', ') || 'No apps'} → {link.after.join(', ') || 'No apps'}</p>)}
         {showApps && <small>Unchecked apps keep their current files.</small>}
       </div>}

@@ -1,6 +1,6 @@
 use crate::{
     documents::{likely_sensitive, skill_id, supported_asset, valid_source, SourceMap},
-    profile::{slug, Rename, Workspace},
+    profile::{slug, Agent, Rename, Workspace},
     storage::*,
 };
 use anyhow::{ensure, Context, Result};
@@ -21,6 +21,7 @@ pub struct Skill {
     pub path: PathBuf,
     pub files: Vec<String>,
     pub apps: BTreeSet<String>,
+    pub available_apps: BTreeSet<String>,
     pub edited: bool,
     pub rename_origin: Option<String>,
     pub removed: bool,
@@ -30,9 +31,36 @@ pub struct Skill {
 
 #[derive(Serialize)]
 pub struct CopyInfo {
+    pub app: Option<String>,
     pub location: String,
     pub path: PathBuf,
-    pub status: String,
+    pub status: CopyStatus,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub enum CopyStatus {
+    #[serde(rename = "Shared link")]
+    SharedLink,
+    #[serde(rename = "Linked or unavailable")]
+    Unavailable,
+    #[serde(rename = "Missing SKILL.md")]
+    MissingFile,
+    #[serde(rename = "Managed copy")]
+    Managed,
+    #[serde(rename = "Changed outside SOPs")]
+    Changed,
+    #[serde(rename = "Local copy")]
+    LocalCopy,
+    #[serde(rename = "Local only")]
+    LocalOnly,
+    Planned,
+    Missing,
+}
+
+struct SkillLocation<'a> {
+    agent: Option<&'a Agent>,
+    name: String,
+    folder: PathBuf,
 }
 
 #[derive(Serialize)]
@@ -192,16 +220,102 @@ impl Workspace {
         Ok(files.into_iter().collect())
     }
 
-    fn skill_locations(&self) -> Vec<(String, PathBuf)> {
+    pub(crate) fn has_shared_link(&self, agent: &Agent, id: &str) -> bool {
+        let Some(folder) = &agent.skills else {
+            return false;
+        };
+        let link = folder.join(id);
+        if !link.is_symlink() || check_path(folder).is_err() {
+            return false;
+        }
+        let shared = self.state.setup.root.join("shared/skills").join(id);
+        let file = shared.join("SKILL.md");
+        if check_path(&file).is_err() || !file.is_file() {
+            return false;
+        }
+        matches!(
+            (fs::canonicalize(link), fs::canonicalize(shared)),
+            (Ok(target), Ok(source)) if target == source
+        )
+    }
+
+    fn ensure_separate_copy(&self, agent: &Agent, id: &str) -> Result<()> {
+        ensure!(
+            !self.has_shared_link(agent, id),
+            "{} already reads {id} directly. Open skill settings and clear the duplicate selection.",
+            agent.name
+        );
+        Ok(())
+    }
+
+    fn managed_copy_status(&self, file: &Path) -> Option<CopyStatus> {
+        let recorded = self.state.ledger.copies.get(file)?;
+        let matches = read(file)
+            .ok()
+            .flatten()
+            .is_some_and(|text| hash(text) == *recorded);
+        Some(if matches {
+            CopyStatus::Managed
+        } else {
+            CopyStatus::Changed
+        })
+    }
+
+    pub(crate) fn skill_matches_agent(&self, agent: &Agent, id: &str) -> bool {
+        self.link_targets(id).contains(&agent.id)
+            || self.has_shared_link(agent, id)
+            || agent.skills.as_ref().is_some_and(|folder| {
+                self.managed_copy_status(&folder.join(id).join("SKILL.md"))
+                    == Some(CopyStatus::Managed)
+            })
+    }
+
+    fn inspect_copy(&self, location: &SkillLocation<'_>, id: &str, shared: bool) -> CopyInfo {
+        let path = location.folder.join(id);
+        let file = path.join("SKILL.md");
+        let status = if location
+            .agent
+            .is_some_and(|agent| self.has_shared_link(agent, id))
+        {
+            CopyStatus::SharedLink
+        } else if path.is_symlink() || check_path(&file).is_err() {
+            CopyStatus::Unavailable
+        } else if !file.is_file() {
+            CopyStatus::MissingFile
+        } else if let Some(status) = self.managed_copy_status(&file) {
+            status
+        } else if shared {
+            CopyStatus::LocalCopy
+        } else {
+            CopyStatus::LocalOnly
+        };
+        CopyInfo {
+            app: location.agent.map(|a| a.id.clone()),
+            location: location.name.clone(),
+            path,
+            status,
+        }
+    }
+
+    fn skill_locations(&self) -> Vec<SkillLocation<'_>> {
         let setup = &self.state.setup;
-        let mut locations = vec![(
-            "This computer".to_owned(),
-            setup.root.join("hosts").join(&setup.host).join("skills"),
-        )];
+        let mut locations = vec![SkillLocation {
+            agent: None,
+            name: "This computer".to_owned(),
+            folder: setup.root.join("hosts").join(&setup.host).join("skills"),
+        }];
         for agent in setup.agents.values() {
             if let Some(folder) = &agent.skills {
-                locations.push((agent.name.clone(), folder.clone()));
-                locations.push((format!("{} built-in", agent.name), folder.join(".system")));
+                locations.push(SkillLocation {
+                    agent: Some(agent),
+                    name: agent.name.clone(),
+                    folder: folder.clone(),
+                });
+                locations.push(SkillLocation {
+                    agent: None,
+                    name: format!("{} built-in", agent.name),
+                    folder: folder.join(".system"),
+                });
             }
         }
         locations
@@ -212,7 +326,7 @@ impl Workspace {
         let local_root = self
             .skill_locations()
             .into_iter()
-            .map(|(_, folder)| folder.join(id))
+            .map(|location| location.folder.join(id))
             .find(|folder| folder == path)
             .context("Choose a known local skill.")?;
         let mut files = assets(&local_root, false)?
@@ -254,34 +368,10 @@ impl Workspace {
         );
         names.extend(ledger.links.keys().cloned());
         let mut copies = BTreeMap::<String, Vec<CopyInfo>>::new();
-        for (location, folder) in self.skill_locations() {
-            for id in folders(&folder).unwrap_or_default() {
-                let path = folder.join(&id);
-                let file = path.join("SKILL.md");
-                let status = if path.is_symlink() || check_path(&file).is_err() {
-                    "Linked or unavailable"
-                } else if !file.is_file() {
-                    "Missing SKILL.md"
-                } else if let Some(recorded) = ledger.copies.get(&file) {
-                    if read(&file)
-                        .ok()
-                        .flatten()
-                        .is_some_and(|text| hash(text) == *recorded)
-                    {
-                        "Managed copy"
-                    } else {
-                        "Changed outside SOPs"
-                    }
-                } else if names.contains(&id) {
-                    "Local copy"
-                } else {
-                    "Local only"
-                };
-                copies.entry(id).or_default().push(CopyInfo {
-                    location: location.clone(),
-                    path,
-                    status: status.to_owned(),
-                });
+        for location in self.skill_locations() {
+            for id in folders(&location.folder).unwrap_or_default() {
+                let copy = self.inspect_copy(&location, &id, names.contains(&id));
+                copies.entry(id).or_default().push(copy);
             }
         }
         names.extend(copies.keys().cloned());
@@ -295,13 +385,25 @@ impl Workspace {
             let edited = ledger.drafts.keys().any(|p| skill_id(p) == Some(&id))
                 || ledger.link_drafts.contains_key(&id);
             let mut local = copies.remove(&id).unwrap_or_default();
-            for app in self.link_targets(&id) {
-                if let Some(path) = self.agent(&app)?.skills.as_ref().map(|dir| dir.join(&id)) {
+            let apps = self.link_targets(&id);
+            let available_apps = local
+                .iter()
+                .filter(|copy| matches!(copy.status, CopyStatus::SharedLink | CopyStatus::Managed))
+                .filter_map(|copy| copy.app.clone())
+                .collect();
+            for app in &apps {
+                let agent = self.agent(app)?;
+                if let Some(path) = agent.skills.as_ref().map(|dir| dir.join(&id)) {
                     if !local.iter().any(|c| c.path == path) {
                         local.push(CopyInfo {
-                            location: self.agent(&app)?.name.clone(),
+                            app: Some(app.clone()),
+                            location: agent.name.clone(),
                             path,
-                            status: if edited { "Planned" } else { "Missing" }.into(),
+                            status: if ledger.link_drafts.contains_key(&id) {
+                                CopyStatus::Planned
+                            } else {
+                                CopyStatus::Missing
+                            },
                         });
                     }
                 }
@@ -317,7 +419,8 @@ impl Workspace {
                 name,
                 description,
                 files,
-                apps: self.link_targets(&id),
+                apps,
+                available_apps,
                 edited,
                 rename_origin: self.rename_original(&id).map(str::to_string),
                 removed,
@@ -342,6 +445,7 @@ impl Workspace {
                 agent.skills.is_some() && agent.enabled,
                 "Connect this app and its skills folder first."
             );
+            self.ensure_separate_copy(agent, id)?;
         }
         if self.state.ledger.links.get(id).cloned().unwrap_or_default() == apps {
             self.state.ledger.link_drafts.remove(id);
@@ -543,6 +647,7 @@ impl Workspace {
             );
             for app in apps {
                 let agent = self.agent(&app)?;
+                self.ensure_separate_copy(agent, id)?;
                 let dir = agent
                     .skills
                     .as_ref()

@@ -11,7 +11,7 @@ use sops_core::{
     history::Receipt,
     pairing,
     profile::{device_name, valid_display, Profile, Workspace},
-    review::{Action, Change, Options},
+    review::{Action, Change, Options, Review},
 };
 use std::{
     io::{self, IsTerminal, Write},
@@ -252,6 +252,24 @@ fn change_info(change: &Change, show_text: bool) -> Value {
     value
 }
 
+fn print_skill_links(plan: &Review) {
+    for (skill, apps) in &plan.shared_links {
+        println!(
+            "{} uses shared files directly in {}",
+            terminal_text(skill),
+            apps.iter().cloned().collect::<Vec<_>>().join(", ")
+        );
+    }
+    for link in &plan.links {
+        println!(
+            "SOPs copy selection for {}: {:?} (previously {:?})",
+            terminal_text(&link.skill),
+            link.after,
+            link.before
+        );
+    }
+}
+
 fn print_change(change: &Change, show_text: bool) {
     let info = change_info(change, false);
     println!(
@@ -300,6 +318,7 @@ fn reviewed(
             "reviewId": plan.token,
             "canConfirm": can_confirm,
             "links": plan.links,
+            "sharedLinks": plan.shared_links,
             "retainedFolders": plan.retained,
             "ruleHintCount": plan.hints.values().map(Vec::len).sum::<usize>(),
             "blockedCount": plan.blocked.len(),
@@ -313,9 +332,7 @@ fn reviewed(
             for path in &plan.auto_share {
                 println!("Queue to share when confirmed: {}", terminal_text(path));
             }
-            for link in &plan.links {
-                println!("Skill {} available to {:?} (previously {:?})", terminal_text(&link.skill), link.after, link.before);
-            }
+            print_skill_links(&plan);
             for folder in &plan.retained {
                 println!("Keep the local folder unmanaged: {}",terminal_text(&folder.to_string_lossy()));
             }
@@ -540,7 +557,8 @@ fn run(command: Command, output: &Output) -> Result<()> {
                 .iter()
                 .map(|skill| {
                     json!({
-                        "id": skill.id, "apps": skill.apps, "fileCount": skill.files.len(),
+                        "id": skill.id, "apps": skill.apps, "availableApps": skill.available_apps,
+                        "fileCount": skill.files.len(),
                         "edited": skill.edited, "removed": skill.removed, "shared": skill.shared,
                     })
                 })
@@ -551,9 +569,19 @@ fn run(command: Command, output: &Output) -> Result<()> {
                 }
                 for skill in &skills {
                     println!(
-                        "{} — {}",
+                        "{} — {} (available to {})",
                         terminal_text(&skill.id),
-                        terminal_text(&skill.name)
+                        terminal_text(&skill.name),
+                        if skill.available_apps.is_empty() {
+                            "no verified agents".to_owned()
+                        } else {
+                            skill
+                                .available_apps
+                                .iter()
+                                .cloned()
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        }
                     );
                 }
             })

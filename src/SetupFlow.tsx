@@ -5,7 +5,7 @@ import type { Flow, ShellActions } from './desk'
 import { Alert, Mark, Select, useAction, useLoad } from './components/Controls'
 import { CloudConnect } from './CloudConnect'
 import { Diff, FileChange } from './components/Diff'
-import { ReviewLink, useReplacements } from './components/ReviewChoices'
+import { ReviewLink, SharedSkillLinks, useReplacements } from './components/ReviewChoices'
 
 type Props = ShellActions & { current: Flow }
 
@@ -365,6 +365,7 @@ function Receive({id,version,name,info,reload,notify,flow,refreshDraft}:Props & 
       </div>
       {!all && visible.length < review.apps.length && <button className="link" onClick={() => setAll(true)}>Show all supported apps</button>}
     </div>}
+    {review && plan && <SharedSkillLinks plan={plan} agents={review.apps}/>}
     {changes.filter(c=>c.kind!=='output').map(change=><div key={change.path} className="review-target" role="group"
       aria-label={change.id} tabIndex={-1} ref={change === first ? nextDecision : null}>
       <FileChange change={change}/>

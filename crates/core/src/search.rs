@@ -4,7 +4,7 @@ use crate::{
 };
 use anyhow::{ensure, Result};
 use serde::Deserialize;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -46,8 +46,13 @@ fn skill_note(path: &str) -> bool {
 impl Workspace {
     fn searchable(&self, filter: &SearchFilter) -> Result<Vec<String>> {
         let setup = &self.state.setup;
-        let agents = match filter.agent.as_deref() {
-            Some(id) => vec![self.agent(id)?.id.as_str()],
+        let selected = filter
+            .agent
+            .as_deref()
+            .map(|id| self.agent(id))
+            .transpose()?;
+        let agents = match selected {
+            Some(agent) => vec![agent.id.as_str()],
             None => setup.agents.keys().map(String::as_str).collect(),
         };
         let mut computers = hosts(&setup.root, &setup.host)?;
@@ -86,15 +91,17 @@ impl Workspace {
                     .filter(|id| skill_id(id).is_some())
                     .cloned(),
             );
+            let mut included = BTreeMap::new();
             paths.extend(files.into_iter().filter(|id| {
                 let Some(skill) = skill_id(id) else {
                     return false;
                 };
                 skill_note(id)
-                    && filter
-                        .agent
-                        .as_ref()
-                        .is_none_or(|app| self.link_targets(skill).contains(app))
+                    && selected.is_none_or(|agent| {
+                        *included
+                            .entry(skill.to_owned())
+                            .or_insert_with(|| self.skill_matches_agent(agent, skill))
+                    })
             }));
         }
         Ok(paths)

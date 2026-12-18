@@ -1,6 +1,21 @@
 import { useMemo, useState, type RefObject } from 'react'
 import { CircleAlert } from 'lucide-react'
-import type { Change } from '../api'
+import { skillFile, type Agent, type Change, type Review } from '../api'
+
+export function SharedSkillLinks({ plan, agents }: { plan: Review, agents: Agent[] }) {
+  const links = Object.entries(plan.sharedLinks)
+  if (!links.length) return null
+  return <section className="note-box mini-stack">
+    <h3>Agents using shared files directly</h3>
+    {links.map(([skill, ids]) => {
+      const names = ids.map(id => agents.find(agent => agent.id === id)?.name ?? id)
+      const removed = plan.changes.some(change => change.id === skillFile(skill) && change.after === null)
+      return <p key={skill}><strong>{skill}</strong> · {names.join(', ')}
+        {removed && ' will lose access to this skill.'}</p>
+    })}
+    <small>Saving the shared files affects these agents even if you skip their app updates. SOPs leaves the links in place.</small>
+  </section>
+}
 
 export function useReplacements() {
   const [approved, setApproved] = useState<Change[]>([])
