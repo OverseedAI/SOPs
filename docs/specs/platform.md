@@ -6,7 +6,7 @@ The tables describe release targets. The [developer preview](../preview.md) list
 
 ## Decision
 
-Use **Tauri 2 with Rust** for macOS, Windows and Linux. Build the editor with React and TypeScript. A single Rust library handles instructions, skills, previews, permissions, changes, backups, pairing and recovery. The desktop UI calls typed Rust operations directly. The optional CLI calls the same operations without loading a webview.
+Use **Tauri 2 with Rust** for macOS, Windows and Linux. Build the editor with React and TypeScript. A single Rust library handles instructions, skills, prompts, previews, permissions, changes, backups, pairing and recovery. The desktop UI calls typed Rust operations directly. The optional CLI calls the same operations without loading a webview.
 
 [Tauri uses the operating system’s webview](https://v2.tauri.app/reference/webview-versions/). This fits our small-download goal. [Electron includes Chromium and Node.js](https://www.electronjs.org/docs/latest/). Its consistent browser engine would be worth reconsidering if webview differences prevented accessible editing on a supported platform. Tauri still needs real measurements for memory and startup.
 
@@ -41,6 +41,10 @@ Keep drafts, recovery copies and device records in the per-user [application dat
 | macOS | `~/Library/Application Support` |
 | Windows | The Local AppData known folder, normally `%LOCALAPPDATA%` |
 | Linux | `$XDG_DATA_HOME` or `~/.local/share` |
+
+Store [saved prompts](desktop.md#saved-prompts), Trash and the unfinished edit in `prompts.json` under the active setup’s local data directory. This is a plain text file outside the setup’s source tree. Use the shared lock, check the library version and replace the file atomically. Exclude it from the renderer and all sharing operations.
+
+For **Open in**, check the registered handler again at launch. Use only the known draft link for that app. Encode the body as a single query value. Reject likely credentials and oversized links without exposing the text in logs or errors. Keep the clipboard action independent of installed apps.
 
 Keep a user-selected setup folder separate from this private state. Resolve each agent’s instruction file using its local integration or an explicit user selection. Never copy the sender’s absolute path to another computer. Check for path collisions, permission failures and links that escape the chosen destination. If there is no verified path, offer a file picker or export and leave the filesystem untouched until confirmed.
 
@@ -89,6 +93,8 @@ These examples use the preview CLI in an interactive terminal. For automation, s
 | --- | --- |
 | Inspect this computer without changing it | `sopsctl status` |
 | List connected computers | `sopsctl computers list` |
+| Find a saved prompt by a phrase | `sopsctl prompts list "timecodes" --show-text` |
+| Read a saved prompt | `sopsctl prompts show <id> --show-text` |
 | Join using a private interactive prompt | `sopsctl computers join` |
 | Edit shared instructions as a draft | `sopsctl edit --shared` |
 | Edit only the Codex addition on this computer | `sopsctl edit --agent codex --here` |

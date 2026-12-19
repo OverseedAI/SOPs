@@ -4,7 +4,7 @@
 
 Use a copy of the sample folder and fictional instructions for this preview. The local builds have no publisher signature. Public distribution is pending publisher signing. A 0.1.0 installation needs one manual upgrade to get the updater.
 
-[What’s new in the 0.3.0-preview.7 local preview](releases/0.3.0-preview.7.md)
+[What’s new in the 0.3.0-preview.8 local preview](releases/0.3.0-preview.8.md)
 
 ## Update SOPs
 
@@ -22,7 +22,19 @@ On a Mac, install in Applications. If you launch the downloaded copy again, SOPs
 4. Search for **Safari** with ⌘K or Ctrl+K. Open the match, change the browser and return to the shared document. The shared text stays the same. Open **Review changes** to see exactly which source would change. Close the review to keep the draft private.
 5. Open **Skills** and read **meeting-recap** and its `outline.md`. A skill stays in its own folder. Its contents never become part of the shared document.
 
-Use Command on macOS or Ctrl elsewhere with **F** to find in a document, **K** to search all sources, **J** to add a quick note, **S** to save privately, **1** for Instructions and **2** for Skills.
+Use Command on macOS or Ctrl elsewhere with **F** to find, **K** to search SOPs, **J** to add a quick note, **S** to save, **1** for Instructions, **2** for Skills and **3** for Prompts.
+
+## Saved prompts
+
+For a task you do occasionally, open [**Prompts**](design/README.md#prompts). Choose **New prompt**, give it a title and paste the text. The empty library also offers **Try a YouTube Shorts prompt**. You can change the example before saving it.
+
+1. Find a prompt by its title or any phrase. Use the arrow keys in the search field and press Enter to choose a result.
+2. If needed, choose **Add details for this use**. Paste a transcript, a link or a request. SOPs appends it after a blank line for this use and clears it when you leave the prompt.
+3. Choose **Copy prompt** for any app. **Open in** appears when SOPs recognizes a supported desktop app. It opens a draft in [T3 Code](https://t3.codes/docs/prompt-links), [Claude or Claude Code](https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link), or [ChatGPT](https://learn.chatgpt.com/docs/app/commands). Check the destination and text before sending. For long prompts, copy and paste instead.
+
+Use **Edit** to update the saved text. Press Command or Ctrl with **N** for a new prompt and with **Enter** to save an edit. Reopen Prompts after quitting mid-edit to resume. Use **… → Move to Trash** to remove a prompt. Open **Trash** to restore it or confirm permanent deletion.
+
+Prompts are plain text in this setup’s local SOPs data. Keep credentials out of them. Saving never writes to a skill, agent file, shared folder or Private sync. **Open in** hands the text to the selected app through a local app link, where that app’s own data settings apply.
 
 ## Use an existing agents-config folder
 
@@ -117,7 +129,7 @@ To switch to manual updates, turn **Automatic sync** off under **Manage → Priv
 
 ### What is included
 
-Each version contains `shared/core.md`. When publishing manually, choose any additional `agents/<app>/extra.md` and shared skill notes (`.md` or `.txt` with their `SKILL.md`). Review the selection and the text for sensitive information. Leaving a file out of a later version preserves its history and copies already saved elsewhere. Automatic publication uses the existing file list and skips arbitrary external edits, new paths, local restores and newly linked apps. Private drafts, computer-specific files, separate memory policies, skill scripts, local backups, app settings and secret stores stay local.
+Each version contains `shared/core.md`. When publishing manually, choose any additional `agents/<app>/extra.md` and shared skill notes (`.md` or `.txt` with their `SKILL.md`). Review the selection and the text for sensitive information. Leaving a file out of a later version preserves its history and copies already saved elsewhere. Automatic publication uses the existing file list and skips arbitrary external edits, new paths, local restores and newly linked apps. Saved prompts, private drafts, computer-specific files, separate memory policies, skill scripts, local backups, app settings and secret stores stay local.
 
 ### Restore or disconnect
 
@@ -130,6 +142,12 @@ Open **Computers and access → Disconnect this computer…** to leave. Transfer
 SOPs no longer runs Git commands, reads remotes or schedules pulls. An existing checkout remains an ordinary setup folder. Your drafts, recovery copies and earlier operation records stay available. If a previous push failed, resolve any unpublished local commit with your usual Git tool. Upgrading leaves local files and published history untouched. In an enrolled setup, use **Publish first version** or **Review update** to start automatic sync on this computer. Keep external automation in mind when applying incoming files to an existing folder.
 
 ## Verification
+
+### 0.3.0-preview.8
+
+The 22 Rust tests ran in 1.48 seconds after compilation. TypeScript, Clippy, formatting, the universal Mac app build and Linux ARM64 and Windows x64 compile checks passed.
+
+The disposable Mac walkthrough covered keyboard search, adding and editing, one-use details, copying with a simulated clipboard, clipboard denial, empty and populated libraries, pinning, Trash, recovery after quit and 200% zoom. A pending instruction stayed unchanged. Native app discovery found four destinations on the test Mac. The walkthrough blocked external launches. Live handoff and Windows and Linux desktop interaction remain manual checks.
 
 ### 0.3.0-preview.3
 
@@ -226,6 +244,8 @@ sopsctl apply --agent codex --here --dry-run --json
 ```
 
 Use `sopsctl skills list --json` to see which agents have a skill on this computer. `availableApps` lists verified links and copies. `appliedApps` lists the last saved selection for managed copies. `apps` includes pending selections. In a review, `sharedLinks` lists the agents that read each changed skill directly.
+
+For a read-only prompt lookup, use `sopsctl prompts list "transcript" --show-text` to find titles and `sopsctl prompts show <id> --show-text` for one prompt. Omit `--show-text` from the list to keep titles private. Add `--json` to get the original text with line endings preserved. Drafts and Trash stay out of both commands.
 
 JSON omits instruction text unless you explicitly add `--show-text`. Treat paths, names and any displayed text as private. After reviewing the plan, repeat the same target with its returned `reviewId`.
 

@@ -11,6 +11,7 @@ Someone who has never opened a terminal should be able to install SOPs, write an
 1. **[Edit shared instructions](../design/README.md#instructions).** Open the full shared document after setup. In an existing `agents-config` folder, that’s `shared/core.md`, the same file as `agents edit`. Start typing without first choosing an agent. Show the file’s audience even when the preview is closed.
 2. **[Manage skills](../design/README.md#skills).** Keep a searchable library one click away. Edit each skill’s purpose, `SKILL.md` and supporting files together. Linking a skill makes it available without inserting its text into the shared file.
 3. **[Customize one agent or computer](../design/README.md#one-agent-on-one-computer).** Open an addition in the same editor. The title, path and audience change together. Return to the shared draft in one click. Keep connections, computer status, memory and history under **Manage**.
+4. **[Reuse an occasional prompt](../design/README.md#prompts).** Keep a request handy without installing a skill. Find it by a phrase, add details for one use and copy it or open an unsent draft.
 
 ## First launch
 
@@ -156,6 +157,15 @@ Review stays available when a blocking item prevents publication. Each blocker o
 - Keep **Share skill availability** off until explicitly enabled on each computer. Limit reports to app identifiers, display names and availability for approved skills whose applied `SKILL.md` still matches. Never include paths, contents or draft selections. Label reports from earlier versions or at least 15 minutes old **Last known**. Hide reports after seven days. Expire reports and requests in open windows even when offline.
 - Bind requests to the current version and expire them after 24 hours. Target computers can decline or stage a change. A review alone never marks an app available. When the selected skill only has copy changes, offer **Review skill copies** in the header and sidebar, even with unrelated drafts. Limit writes to that skill and the affected apps. Leave all other drafts, instruction files and shared content untouched.
 
+### Saved prompts
+
+- Put **Prompts** beside Instructions and Skills. Start with an empty library, **New prompt** and an optional YouTube Shorts example. Save the example only on request.
+- Show a title and one line of text per entry. Search the whole prompt. Pin favorites first and sort each group by title. Keep prompts out of agent and computer filters. In **Search SOPs**, show the title of a matching prompt and open its reader.
+- Show the saved text as selectable plain text. **Copy prompt** excludes the title. **Add details for this use** appends a blank line and the temporary text to either action. Clear it when switching prompts. Keep it out of storage and recovery.
+- Offer **Open in** only for recognized desktop handlers. Open a new draft in the selected app. Never submit, execute a command, infer a project or send the text to a website. Offer copying for unsupported or oversized drafts. Never truncate.
+- Open a separate editor for New, Edit and Duplicate. Restore unfinished work when Prompts reopens. Confirm discarding changes. Move to Trash reversibly and confirm permanent deletion there.
+- Keep prompts local to the active setup. Exclude them from instructions, skills, agent discovery, Apply, History, nearby sharing and Private sync.
+
 ### Configure agents
 
 - Let people choose a detected app or **Add another app**. For an unrecognized app, let them select a supported instruction file with the system picker, preview how it will be used and undo the connection. Support exporting or copying text when the app has no compatible file or integration. Never promise that an arbitrary app reads the result.
@@ -175,6 +185,7 @@ Review stays available when a blocking item prevents publication. Each blocker o
 1. **Install, write and share.** Package the desktop app for all three platforms. Start locally, write shared instructions, preview, apply, recover and add a second computer. Build the shared Rust operations and optional CLI alongside this flow.
 2. **Skills.** Find, edit, create and import skills. Review linked destinations, conflicting copies and removals before applying changes.
 3. **Specific agents and computers.** Add targeted editing, advanced connections, remote checks, comparisons, memory inspection and migration.
+4. **Saved prompts.** Find, copy and reuse occasional prompts on demand.
 
 ## Engineering requirements
 
@@ -214,6 +225,7 @@ Run these scenarios manually before release. Keep automated coverage focused on 
 16. Exercise a single-use invitation, expiry, cancellation, disconnect and an owner recovery file. Confirm the last owner is protected. Ensure revoked computers cannot download or publish.
 17. Check the server for plaintext fixture content and labels. Confirm that anonymous reads fail, competing writers cannot replace history and published versions survive a restart. Test deployment recovery separately from local file recovery.
 18. Open a skill with two existing folder links. Verify the count, apply an edit with all apps skipped and confirm the links still point to the updated source. Add a managed copy for a third agent and verify the count changes after applying.
+19. Save a prompt while an instruction draft is pending. Find a phrase past the first line and add temporary details. Confirm Copy and the selected app draft preserve punctuation and line breaks. Check the no-handler and clipboard-denied paths. Quit mid-edit, resume, restore from Trash and confirm that the setup folder, agent files and sync selections remain unchanged.
 
 ### Automatic Private sync
 

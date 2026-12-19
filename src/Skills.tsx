@@ -8,6 +8,7 @@ import { MarkdownEditor, type EditorHandle } from './editor/MarkdownEditor'
 import { ReviewButton } from './Instructions'
 import type { Draft } from './useDraft'
 import { SkillAvailability, SkillReach } from './SkillAvailability'
+import './library.css'
 import './skills.css'
 
 function scalar(token: string): string | undefined {
@@ -125,14 +126,14 @@ export function Skills() {
   }
 
   return <main className="workspace skills-workspace">
-    <aside className="skills-library" aria-label="Skill library">
-      <div className="row between skills-library-head">
+    <aside className="library-sidebar" aria-label="Skill library">
+      <div className="row between library-head">
         <h2>Your skills</h2>
-        {!setup.readOnly && <Menu label="Add" className="skills-add">
+        {!setup.readOnly && <Menu label="Add" className="library-add">
           <button onClick={() => show({ type: 'newSkill' })}>Create or import a skill</button>
         </Menu>}
       </div>
-      <label className="skills-search">
+      <label className="library-search">
         <Search size={17} aria-hidden="true"/>
         <span className="sr">Find a skill</span>
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find a skill"/>
@@ -143,18 +144,18 @@ export function Skills() {
         setQuery('')
         setVisible(true)
       })}>{sync.skills.incoming.length === 1 ? 'Review skill request' : 'Review '+sync.skills.incoming.length+' skill requests'}</button>}
-      <div className="skills-list">
-        {inventory.error && <div className="stack skills-list-message">
+      <div className="library-list">
+        {inventory.error && <div className="stack library-list-message">
           <Alert>{inventory.error}</Alert>
           <button className="button" onClick={inventory.refresh}>Try again</button>
         </div>}
-        {!inventory.data && inventory.busy && <p className="skills-list-message" role="status">Loading skills…</p>}
-        {inventory.data && matches.length === 0 && <p className="muted skills-list-message" role="status">
+        {!inventory.data && inventory.busy && <p className="library-list-message" role="status">Loading skills…</p>}
+        {inventory.data && matches.length === 0 && <p className="muted library-list-message" role="status">
           {search ? 'No skills match your search.' : 'No skills in this library yet.'}
         </p>}
-        {matches.map(skill => <button key={skill.id} className="skills-item" disabled={navigation.busy}
+        {matches.map(skill => <button key={skill.id} className="library-item" disabled={navigation.busy}
           aria-current={chosen?.id === skill.id ? 'true' : undefined} onClick={() => openSkill(skill)}>
-          <span className="skills-item-title"><strong>{skill.name}</strong><small>{sync.skills.incoming.some(r=>r.skill===skill.id) ? 'Request' : skillStatus(skill)}</small></span>
+          <span className="library-item-title"><strong>{skill.name}</strong><small>{sync.skills.incoming.some(r=>r.skill===skill.id) ? 'Request' : skillStatus(skill)}</small></span>
           {skill.description && <small>{skill.description}</small>}
         </button>)}
       </div>

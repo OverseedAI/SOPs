@@ -13,6 +13,7 @@ import wordmark from './wordmark.svg'
 const Instructions = lazy(() => import('./Instructions').then(module => ({default:module.Instructions})))
 const Combined = lazy(() => import('./Instructions').then(module => ({default:module.Combined})))
 const Skills = lazy(() => import('./Skills').then(module => ({default:module.Skills})))
+const Prompts = lazy(() => import('./Prompts'))
 const Panels = lazy(() => import('./Panels').then(module => ({default:module.Panels})))
 
 export function App() {
@@ -58,6 +59,8 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
   }, [])
   const draft = useDraft(saved,report)
   const [page,setPage] = useState<Page>('instructions')
+  const [promptId, setPromptId] = useState<string>()
+  const [promptVisit, setPromptVisit] = useState(0)
   const [panel,show] = useState<Panel>()
   const [agent,setAgent] = useState('codex')
   const [host,setHost] = useState('')
@@ -115,7 +118,10 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
         if (setup.hosts.includes(position.host)) setHost(position.host)
         try {
           await source(position.id)
-          if (position.page === 'skills' || position.page === 'preview') setPage(position.page)
+          if (position.page === 'skills' || position.page === 'preview' || position.page === 'prompts') {
+            setPromptId(position.promptId)
+            setPage(position.page)
+          }
         } catch {
           await source(shared)
           notify('Your previous document couldn’t be reopened. Showing shared instructions.')
@@ -127,7 +133,7 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
   useEffect(() => {
     if (!setup || flow || panel || updates.open) return
     const key = (e:KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey) return
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.defaultPrevented || document.querySelector('dialog[open]')) return
       switch (e.key.toLowerCase()) {
         case 'f':
           if (!editor.current) return
@@ -140,6 +146,7 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
           break
         case 's':
           e.preventDefault()
+          if (page === 'prompts') return
           task(async () => { await draft.save(); notify('Saved privately on this computer.') })
           break
         case 'j':
@@ -148,13 +155,14 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
           break
         case '1':
         case '2':
+        case '3':
           e.preventDefault()
-          pageTo(e.key === '1' ? 'instructions' : 'skills')
+          pageTo(e.key === '1' ? 'instructions' : e.key === '2' ? 'skills' : 'prompts')
       }
     }
     window.addEventListener('keydown',key)
     return () => window.removeEventListener('keydown',key)
-  },[setup,flow,panel,task,draft.save,pageTo,updates.open])
+  },[setup,flow,panel,task,draft.save,pageTo,page,updates.open])
 
   const receivers = info?.computers.filter(c => !c.sending).map(c => c.id).join(',') ?? ''
   useEffect(() => {
@@ -188,7 +196,7 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
   </>
   const os = 'shell ' + info.system
   const updatePanel = <AppUpdates updates={updates} install={() => {
-    const position = setup && draft.doc ? {root:setup.root, id:draft.doc.id, page, agent, host} : undefined
+    const position = setup && draft.doc ? {root:setup.root, id:draft.doc.id, page, agent, host, promptId} : undefined
     void updates.install(draft.leave, position)
   }}/>
   if (!setup || flow) return <div className={os}>
@@ -205,6 +213,11 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
     ...(draft.doc?.dirty ? [draft.doc.id] : [])]).size
   const context:Desk = {
     ...actions, setup, sync, page, pageTo, panel, show, source, editor, focusRequest, draft,
+    openPrompt: id => {
+      setPromptId(id)
+      setPromptVisit(v => v + 1)
+      pageTo('prompts')
+    },
     agent, host: host || setup.host, target: (a,h) => {setAgent(a);setHost(h)},
     changes,revision, review: (action = 'apply',copiesFor) => task(async () => {
       await draft.save()
@@ -220,7 +233,8 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
         The saved file changed. Your draft is still here.
         <button className="link" onClick={() => show({type:'conflict'})}>Compare versions</button></div> : null}
       <Suspense fallback={<main className="boot" role="status">Opening document…</main>}>
-        {page === 'skills' ? <Skills /> : page === 'preview' ? <Combined /> : <Instructions />}
+        {page === 'prompts' ? <Prompts key={promptVisit} selected={promptId} select={setPromptId} /> :
+          page === 'skills' ? <Skills /> : page === 'preview' ? <Combined /> : <Instructions />}
       </Suspense>
       {panel && <Suspense fallback={null}><Panels key={panel.type}/></Suspense>}
       {messages}
@@ -246,16 +260,17 @@ function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
   return <header className="bar" data-tauri-drag-region="">
     <Brand/>
     <nav aria-label="Workspace" className="tabs">
-      <button aria-current={page !== 'skills' ? 'page' : undefined} onClick={() => pageTo('instructions')}>Instructions</button>
+      <button aria-current={page === 'instructions' || page === 'preview' ? 'page' : undefined} onClick={() => pageTo('instructions')}>Instructions</button>
       <button aria-current={page === 'skills' ? 'page' : undefined} onClick={() => pageTo('skills')}>Skills
         {sync.skills.incoming.length > 0 && <> <span className="badge">{sync.skills.incoming.length}
           <span className="sr">{sync.skills.incoming.length===1 ? ' skill request' : ' skill requests'}</span></span></>}
       </button>
+      <button aria-current={page === 'prompts' ? 'page' : undefined} onClick={() => pageTo('prompts')}>Prompts</button>
     </nav>
     <div className="end update-controls">
       <UpdateButton updates={updates}/>
       <Menu label={<>{(active > 0 || cloudUpdate) && <span className="badge">{active + Number(cloudUpdate)}</span>}Manage <ChevronDown size={14}/></>} chevron={false}>
-        <button onClick={() => show({type:'search'})}>Search all files <kbd>{shortcut}K</kbd></button>
+        <button onClick={() => show({type:'search'})}>Search SOPs <kbd>{shortcut}K</kbd></button>
         <button onClick={() => panel({type:'capture'})}>Quick note <kbd>{shortcut}J</kbd></button>
         <button onClick={() => panel({type:'manageDrafts'})}>Private edits</button>
         <hr/>

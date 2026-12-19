@@ -3,6 +3,7 @@
 #[cfg(target_os = "macos")]
 mod applications;
 mod commands;
+mod prompt_apps;
 mod updates;
 
 use commands::{Desktop, Operation};

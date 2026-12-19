@@ -347,11 +347,13 @@ button.item:hover { background: var(--side); }
   .combined .mini-stack { flex-direction: row; gap: .7rem; }
   .doc-buttons .menu:first-of-type .popover { left: 0; right: auto; }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .tabs { position: static; transform: none; margin-left: auto; }
   .tabs button { width: auto; padding-inline: .75rem; }
   .wordmark { display: none; }
   .bar { gap: .6rem; }
+}
+@media (max-width: 760px) {
   .doc-buttons { justify-content: flex-start; width: 100%; }
   .doc-buttons .menu .popover { left: 0; right: auto; }
   .review-actions { margin-left: auto; gap: .5rem; }
@@ -363,13 +365,15 @@ button.item:hover { background: var(--side); }
   .onboarding { padding-top: 2rem; }
   .intro .secondary { margin-top: 2rem; }
 }
-@media (max-width: 540px) {
+@media (max-width: 600px) {
   .bar { flex-wrap: wrap; }
   .tabs { order: 3; width: 100%; }
   .tabs button { flex: 1; }
   .wordmark { display: block; }
   .macos .bar:has(.tabs) { padding-left: .75rem; }
   .macos .bar:has(.tabs) .brand { margin-left: 78px; }
+}
+@media (max-width: 540px) {
   .doc-buttons .jump { display: none; }
   .doc-head { max-height: 41vh; overflow: auto; }
   .doc-title code { display: block; margin-left: 0; }

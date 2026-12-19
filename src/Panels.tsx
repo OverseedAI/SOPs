@@ -179,13 +179,14 @@ function Diagnostics() {
         <div className="stack">
           <p>Use {info.system === 'macos' ? 'Command' : 'Ctrl'} with the keys below.</p>
           <p><kbd>+</kbd> Zoom in · <kbd>−</kbd> Zoom out · <kbd>0</kbd> Reset zoom</p>
-          <p><kbd>F</kbd> Find in this file · <kbd>K</kbd> Search all files · <kbd>S</kbd> Save private draft</p>
-          <p><kbd>J</kbd> Quick note · <kbd>1</kbd> Instructions · <kbd>2</kbd> Skills</p>
+          <p><kbd>F</kbd> Find · <kbd>K</kbd> Search SOPs · <kbd>S</kbd> Save</p>
+          <p><kbd>J</kbd> Quick note · <kbd>1</kbd> Instructions · <kbd>2</kbd> Skills · <kbd>3</kbd> Prompts</p>
+          <p>In Prompts, use <kbd>N</kbd> to start a new prompt and <kbd>Enter</kbd> to save an edit.</p>
         </div>
       </details>
       <details><summary>Files and security</summary><div className="stack">
         <div><h3>Setup folder</h3><code>{setup.root}</code></div>
-        <div><h3>Private drafts, history and backups</h3><code>{data.data}</code></div>
+        <div><h3>Private drafts, prompts, history and backups</h3><code>{data.data}</code></div>
         <p>{data.encryption ? 'Encrypted setup detected. ' + (data.hasKeyFile ? 'Local key file present. Enrollment is unverified.' : 'No local age key file was found.') : 'No encrypted setup detected.'}
           {data.encryption && ' Use the existing secure workflow to make sensitive changes.'}</p>
         <p>SOPs encryption tool · {data.hasSops ? 'Available' : 'Not detected'}</p>

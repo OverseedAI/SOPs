@@ -7,7 +7,7 @@ import { Alert, Dialog, Select, useAction, useLoad } from './components/Controls
 import { Diff } from './components/Diff'
 
 export function SearchPanel() {
-  const {show,source,draft,info,setup} = useDesk()
+  const {show,source,draft,info,setup,openPrompt} = useDesk()
   const [query,setQuery] = useState('')
   const [input, setInput] = useState('')
   const [agent,setAgent] = useState('')
@@ -19,37 +19,52 @@ export function SearchPanel() {
     return () => window.clearTimeout(timer)
   },[input])
   const {data,error,busy} = useLoad(async () => {
-    if (!query) return []
+    if (!query) return
     await draft.save()
-    return call('search',{query,filter:{agent:agent || undefined,host:host || undefined,scope}})
+    const includePrompts = scope === 'prompts' || (scope === 'all' && !agent && !host)
+    const [files,prompts] = await Promise.all([
+      scope === 'prompts' ? [] : call('search',{query,filter:{agent:agent || undefined,host:host || undefined,scope}}),
+      includePrompts ? call('findPrompts',{query}).catch(() => null) : [],
+    ])
+    return {files,prompts}
   },[query,agent,host,scope])
   const searching = busy || input.trim() !== query
-  return <Dialog title="Search all files" close={() => show()} error={error || actionError}>
+  const count = (data?.files.length ?? 0) + (data?.prompts?.length ?? 0)
+  return <Dialog title="Search SOPs" close={() => show()} error={error || actionError}>
     <label className="search-field">
       <Search size={17}/>
-      <input aria-label="Search instructions and skills" data-focus maxLength={400} value={input} placeholder="Search instructions and skills"
+      <input aria-label="Search instructions, skills and prompts" data-focus maxLength={400} value={input} placeholder="Search instructions, skills and prompts"
         onChange={e=>setInput(e.target.value)}/>
     </label>
     <details>
       <summary>Filter results{(agent || host || scope !== 'all') && ' · Filters on'}</summary>
       <div className="row wrap">
-        <Select label="Filter by app" value={agent} onChange={setAgent}>
+        <Select label="Filter by app" value={agent} onChange={setAgent} disabled={scope === 'prompts'}>
           <option value="">All apps</option>{setup.agents.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
-        <Select label="Filter by computer" value={host} onChange={setHost}>
+        <Select label="Filter by computer" value={host} onChange={setHost} disabled={scope === 'prompts'}>
           <option value="">All computers</option>{setup.hosts.map(h=><option key={h} value={h}>{h === setup.host ? 'This '+ info.platform : h}</option>)}
         </Select>
-        <Select label="Filter by scope" value={scope} onChange={setScope}>
+        <Select label="Filter by scope" value={scope} onChange={next => {
+          if (next === 'prompts') { setAgent(''); setHost('') }
+          setScope(next)
+        }}>
           <option value="all">All sources</option><option value="shared">Shared instructions</option>
           <option value="additions">Additions</option><option value="skills">Skills</option>
+          <option value="prompts">Prompts</option>
         </Select>
       </div>
-      <p className="hint">App and computer filters include the instructions they inherit. Skill links are known only on this computer.</p>
+      <p className="hint">App and computer filters include inherited instructions and local skill links. Saved prompts have no app or computer assignments.</p>
     </details>
-    {query && !searching && data?.length === 0 && <p role="status" className="muted">No matches. Try another phrase or change the filters.</p>}
-    {!query && <p className="muted">Find a sentence and open the file it comes from.</p>}
-    {query && !searching && !!data?.length && <p className="hint" role="status">{data.length === 80 ? 'Showing the first 80 matches' : data.length + (data.length === 1 ? ' match' : ' matches')}</p>}
-    {!searching && !!data?.length && <div className="boxed">{data.map(hit=>
+    {query && !searching && data?.prompts === null && <Alert>Couldn’t search your prompts. Open Prompts to try again.</Alert>}
+    {query && !searching && data?.prompts && !count && <p role="status" className="muted">No matches. Try another phrase or change the filters.</p>}
+    {!query && <p className="muted">Find a sentence or title and open it.</p>}
+    {query && !searching && !!count && <p className="hint" role="status">{data?.files.length === 80 || data?.prompts?.length === 80 ? 'Showing the first matches' : count + (count === 1 ? ' match' : ' matches')}</p>}
+    {!searching && !!count && <div className="boxed">
+      {data?.prompts?.map(hit=><button key={hit.id} className="item" onClick={() => openPrompt(hit.id)}>
+        <span><strong>{hit.title}</strong><small>Prompt</small></span><ArrowRight size={16}/>
+      </button>)}
+      {data?.files.map(hit=>
       <button key={hit.id+'-'+hit.line} className="item" onClick={() => act(() => source(hit.id,hit.line))}>
         <span><strong>{sourceTitle(hit.id,setup,info.platform)}</strong> · Line {hit.line}
           <small>{hit.text}</small></span><ArrowRight size={16}/>

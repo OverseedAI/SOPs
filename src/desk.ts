@@ -10,7 +10,7 @@ export type Panel =
   | { type: 'cloud', publish?: boolean }
   | { type: 'publish', id: string }
 
-export type Page = 'instructions' | 'skills' | 'preview'
+export type Page = 'instructions' | 'skills' | 'prompts' | 'preview'
 export type Flow = { type: 'welcome' | 'cloudJoin' | 'invite' | 'join' | 'import' | 'folders' } | { type: 'incoming', id: string } | { type: 'cloudIncoming', version: number }
 
 export type ShellActions = {
@@ -29,6 +29,7 @@ export type Desk = ShellActions & {
   setup: Setup
   page: Page
   pageTo: (page:Page) => void
+  openPrompt: (id: string) => void
   panel?: Panel
   show: (panel?: Panel) => void
   source: (id: string, line?: number) => Promise<void>

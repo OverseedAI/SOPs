@@ -12,6 +12,7 @@ export function useDraft(onSave: (doc: Source) => void, report: (message: string
   const saveTimer = useRef<number | null>(null)
   const requestId = useRef(0)
   const leaving = useRef(false)
+  const beforeLeave = useRef<(() => Promise<void>) | null>(null)
 
   const present = useCallback((next: Draft) => {
     active.current = next
@@ -92,6 +93,7 @@ export function useDraft(onSave: (doc: Source) => void, report: (message: string
     if (leaving.current) return
     leaving.current = true
     try {
+      await beforeLeave.current?.()
       await save()
       await finishChanges()
       await save()
@@ -124,5 +126,5 @@ export function useDraft(onSave: (doc: Source) => void, report: (message: string
     }
   }, [refresh,save,report,leave])
 
-  return {doc, change, load, save, saving, replace, refresh, leave}
+  return {doc, change, load, save, saving, replace, refresh, leave, beforeLeave}
 }

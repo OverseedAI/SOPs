@@ -225,6 +225,16 @@ export type Diagnostics = {
 }
 
 type Id = { id: string }
+export type PromptItem = Id & { title: string, text: string, pinned: boolean, trashed: boolean }
+export type PromptEdit = { id: string | null, title: string, text: string }
+export type PromptLibrary = { version: string, items: PromptItem[], draft: PromptEdit | null }
+export type PromptApp = 't3Code' | 'claudeCode' | 'chatGpt' | 'claude'
+export type PromptChange =
+  | { kind: 'checkpoint', edit: PromptEdit | null }
+  | { kind: 'save', edit: PromptEdit }
+  | { kind: 'pin', id: string, pinned: boolean }
+  | { kind: 'trash' | 'restore' | 'delete', id: string }
+
 type Commands = {
   summary: [void, Summary]
   pick: [{ kind: 'file' | 'folder' | 'destination' }, string | null]
@@ -243,6 +253,11 @@ type Commands = {
   backup: [Id, Change[]]
   setAgent: [{ agent: Agent }, void]
   removeAgent: [Id, void]
+  prompts: [void, PromptLibrary]
+  changePrompt: [{ version: string, change: PromptChange }, PromptLibrary]
+  findPrompts: [{ query: string }, Pick<PromptItem, 'id' | 'title'>[]]
+  promptApps: [void, PromptApp[]]
+  openPrompt: [Id & { version: string, target: PromptApp, details: string }, void]
   skills: [void, Skill[]]
   compareSkill: [Id & { path:string, file:string }, { files:string[], local:string|null, shared:string|null }]
   linkSkill: [Id & { apps: string[], expected: string[] }, void]
@@ -288,7 +303,7 @@ const writes = new Set<keyof Commands>([
   'start', 'save', 'movePassage', 'undoMove', 'discard', 'apply', 'setAgent', 'removeAgent',
   'cloudJoin', 'cloudInvite', 'cloudRevoke', 'cloudLeave', 'cloudPublish', 'cloudReceive', 'cloudAutomatic', 'cloudSync',
   'linkSkill', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
-  'skillReporting', 'requestSkill', 'resolveSkillRequest',
+  'skillReporting', 'requestSkill', 'resolveSkillRequest', 'changePrompt',
 ])
 
 export async function finishChanges() {

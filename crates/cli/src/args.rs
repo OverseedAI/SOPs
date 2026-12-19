@@ -6,7 +6,11 @@ use std::path::PathBuf;
 pub struct Cli {
     #[arg(long, global = true, help = "Return redacted JSON")]
     pub json: bool,
-    #[arg(long, global = true, help = "Include instruction and review text")]
+    #[arg(
+        long,
+        global = true,
+        help = "Include private text in the requested output"
+    )]
     pub show_text: bool,
     #[command(subcommand)]
     pub command: Command,
@@ -90,6 +94,11 @@ pub enum Command {
         #[command(subcommand)]
         command: List,
     },
+    #[command(about = "Find saved prompts on this computer")]
+    Prompts {
+        #[command(subcommand)]
+        command: Prompts,
+    },
     #[command(about = "List or join nearby computers")]
     Computers {
         #[command(subcommand)]
@@ -105,6 +114,14 @@ pub enum Command {
 #[derive(Subcommand)]
 pub enum List {
     List,
+}
+
+#[derive(Subcommand)]
+pub enum Prompts {
+    #[command(about = "List saved prompts, optionally matching a phrase")]
+    List { query: Option<String> },
+    #[command(about = "Read one saved prompt with --show-text")]
+    Show { id: String },
 }
 
 #[derive(Subcommand)]

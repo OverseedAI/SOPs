@@ -4,6 +4,7 @@ pub mod history;
 pub mod inspector;
 pub mod pairing;
 pub mod profile;
+pub mod prompts;
 pub mod review;
 pub mod rules;
 pub mod search;

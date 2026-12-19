@@ -1,8 +1,8 @@
 # A tour of SOPs
 
-[Project overview](../../README.md) · [Setup and pairing](setup.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
+[Project overview](../../README.md) · [Setup and pairing](setup.md) · [Feature spec](../specs/desktop.md) · [Instructions](#instructions) · [Skills](#skills) · [Prompts](#prompts) · [One agent on one computer](#one-agent-on-one-computer) · [Combined preview](#combined-preview)
 
-The Instructions and Skills screenshots show the desktop preview with fictional data. Select an image to see it at full size.
+The screenshots use fictional data. Select an image to see it at full size.
 
 ## Instructions
 
@@ -39,6 +39,16 @@ Turn on [Share skill availability](../preview.md#skill-availability) on each com
 You can request that another computer add or remove a managed copy. Review is required on that computer before any app files can change. The request carries no skill files, leaves workspace access intact and makes no file changes on its own.
 
 [![Office can decline Cedar’s request or add it to a draft for local review](skill-request.jpg)](skill-request.jpg)
+
+## Prompts
+
+Keep the prompts you reach for occasionally here. The same compact list as Skills shows a title and one line of text. A pin keeps a favorite at the top. Search works across the entire prompt.
+
+[![A saved video editing prompt with Copy prompt, Open in and Add details for this use](prompts.jpg)](prompts.jpg)
+
+Select a prompt to read it. **Add details for this use** lets you include today’s transcript while keeping the saved version reusable. **Copy prompt** copies the text without the title. **Open in** offers supported apps on this computer and prepares a draft for you to send.
+
+Use **Edit** to change the saved prompt. The **…** menu holds Pin, Duplicate and Move to Trash. See [where prompts are stored](../preview.md#saved-prompts).
 
 ## One agent on one computer
 

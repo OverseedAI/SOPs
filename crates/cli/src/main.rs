@@ -3,7 +3,7 @@ mod cloud;
 mod draft;
 
 use anyhow::{bail, ensure, Context, Result};
-use args::{Approval, Cli, Command, Computers, Targets};
+use args::{Approval, Cli, Command, Computers, Prompts, Targets};
 use clap::Parser;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -76,6 +76,55 @@ fn read_prompt(prompt: &str) -> Result<String> {
     let mut answer = String::new();
     io::stdin().read_line(&mut answer)?;
     Ok(answer.trim().to_owned())
+}
+
+fn prompts(profile: &Profile, command: Prompts, output: &Output) -> Result<()> {
+    let snapshot = profile.inspect_state()?.prompts()?;
+    let library = snapshot.library;
+    match command {
+        Prompts::List { query } => {
+            let items = library.search(query.as_deref().unwrap_or_default());
+            let rows: Vec<_> = items
+                .iter()
+                .map(|item| {
+                    let mut row = json!({"id": item.id, "pinned": item.pinned});
+                    if output.show_text {
+                        row["title"] = json!(item.title);
+                    }
+                    row
+                })
+                .collect();
+            output.print(json!(rows), || {
+                if items.is_empty() {
+                    println!("No matching prompts.");
+                }
+                for item in items {
+                    if output.show_text {
+                        println!("{} — {}", item.id, terminal_text(&item.title));
+                    } else {
+                        println!("{}", item.id);
+                    }
+                }
+            })
+        }
+        Prompts::Show { id } => {
+            ensure!(
+                output.show_text,
+                "Include --show-text to display this private prompt."
+            );
+            let item = library
+                .items
+                .iter()
+                .find(|item| item.id == id && !item.trashed)
+                .context("Choose a saved prompt from sopsctl prompts list.")?;
+            output.print(
+                json!({"id":item.id, "title": item.title, "text":item.text}),
+                || {
+                    print!("{}", terminal_text(&item.text));
+                },
+            )
+        }
+    }
 }
 
 fn status(profile: &Profile, output: &Output) -> Result<()> {
@@ -556,6 +605,7 @@ fn run(command: Command, output: &Output) -> Result<()> {
             )
         }
         Command::Cloud { command } => cloud::run(&profile, command, output),
+        Command::Prompts { command } => prompts(&profile, command, output),
         Command::Skills { .. } => {
             let skills = profile.inspect_state()?.skills()?;
             let info: Vec<_> = skills

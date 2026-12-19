@@ -551,3 +551,84 @@ fn nearby_shares_only_explicit_applied_notes_and_rejects_unsafe_inputs() -> Resu
     }
     Ok(())
 }
+
+#[test]
+fn prompts_survive_reopening_without_becoming_agent_or_sync_files() -> Result<()> {
+    use sops_core::prompts::{PromptChange::*, PromptEdit};
+
+    let (_dir, ws) = local()?;
+    let profile = ws.profile.clone();
+    let original = fs::read(profile.path())?;
+    let available = pairing::choices(&profile)?;
+    let before = ws.prompts()?;
+    let edit = PromptEdit {
+        id: None,
+        title: "  Trim a recording  ".into(),
+        text: "🎬 Keep the jump cut. \n\nUse A & B + C?\n".into(),
+    };
+    ws.change_prompt(
+        &before.version,
+        Checkpoint {
+            edit: Some(edit.clone()),
+        },
+    )?;
+    drop(ws);
+
+    let ws = profile.open()?;
+    let recovered = ws.prompts()?;
+    assert_eq!(recovered.library.draft.as_ref().unwrap().text, edit.text);
+    assert!(recovered.library.matches("jump cut").is_empty());
+    let saved = ws.change_prompt(&recovered.version, Save { edit: edit.clone() })?;
+    assert!(saved.library.draft.is_none());
+    let hit = &saved.library.matches("JUMP CUT")[0];
+    assert_eq!(hit.title, "Trim a recording");
+    let id = hit.id.to_string();
+    assert_eq!(saved.compose(&saved.version, &id, "  ")?, edit.text);
+    let once = saved.compose(&saved.version, &id, "Clip 42")?;
+    assert_eq!(once, format!("{}\n\nClip 42", edit.text));
+    assert!(saved.compose(&before.version, &id, "other").is_err());
+    assert!(ws
+        .change_prompt(&before.version, Trash { id: id.clone() })
+        .is_err());
+    assert!(ws
+        .change_prompt(&saved.version, Delete { id: id.clone() })
+        .is_err());
+    let pinned = ws.change_prompt(
+        &saved.version,
+        Pin {
+            id: id.clone(),
+            pinned: true,
+        },
+    )?;
+    let mut revised = edit;
+    revised.id = Some(id.clone());
+    revised.title = "Rough cut".into();
+    let updated = ws.change_prompt(&pinned.version, Save { edit: revised })?;
+    assert!(updated.library.find(&id)?.pinned);
+    assert_eq!(updated.library.items.len(), 1);
+    assert!(ws.search("jump cut", &SearchFilter::default())?.is_empty());
+    assert!(ws.applied_skill_files()?.is_empty());
+    assert!(ws.review(Options::default())?.changes.is_empty());
+    assert_eq!(pairing::choices(&profile)?, available);
+    assert_eq!(fs::read(profile.path())?, original);
+    assert!(!fs::read_to_string(profile.data.join("prompts.json"))?.contains("Clip 42"));
+
+    let trash = ws.change_prompt(&updated.version, Trash { id: id.clone() })?;
+    assert!(trash.library.matches("cut").is_empty());
+    assert!(trash.compose(&trash.version, &id, "").is_err());
+    let restored = ws.change_prompt(&trash.version, Restore { id: id.clone() })?;
+    assert_eq!(restored.library.matches("cut")[0].id, id);
+    let trash = ws.change_prompt(&restored.version, Trash { id: id.clone() })?;
+    let empty = ws.change_prompt(&trash.version, Delete { id })?;
+    assert!(empty.library.items.is_empty());
+    let path = profile.data.join("prompts.json");
+    let invalid = serde_json::to_vec(&serde_json::json!({
+        "items": [&saved.library.items[0], &saved.library.items[0]], "draft":null
+    }))?;
+    fs::write(&path, &invalid)?;
+    assert!(ws
+        .change_prompt(&empty.version, Checkpoint { edit: None })
+        .is_err());
+    assert_eq!(fs::read(path)?, invalid);
+    Ok(())
+}

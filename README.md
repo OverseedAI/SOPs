@@ -1,6 +1,6 @@
 # <img src="docs/brand/sops-logo.svg" width="169" height="48" alt="SOPs">
 
-**Standard Operating Prompts** is a desktop editor for the instructions and skills you share across AI agents on macOS, Windows and Linux.
+**Standard Operating Prompts** is a desktop app for managing agent instructions, shared skills and personal prompts on macOS, Windows and Linux.
 
 Write “Run tests before pushing” once. Give Codex a browser preference that applies only on your laptop. Preview the exact text Codex would receive and open the source of any passage.
 
@@ -28,6 +28,7 @@ Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-
 | Instructions everyone should follow | **Instructions** opens the complete shared Markdown document. |
 | One app or one computer | Choose a row such as **Codex on this Mac only**. Empty rows open a new draft. |
 | A reusable workflow | In **Skills**, select the agent count to see which apps use a skill on this computer and [compare another computer](docs/preview.md#skill-availability). |
+| A request you use occasionally | Save it in [**Prompts**](docs/preview.md#saved-prompts). Copy it or open a draft when you need it. It stays out of your agents’ skills and instructions. |
 | Computers on different networks | **Manage → Private sync** lets invited computers publish, compare and restore shared versions. |
 | Nearby computers | **Manage → Computers** lets you pair directly and choose what each computer receives. |
 

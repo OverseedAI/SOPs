@@ -14,7 +14,7 @@ type AppVersion = {
   location?: Location
 }
 type Release = { version: string, notes: string }
-type Position = { root: string, id: string, page: Page, agent: string, host: string }
+type Position = { root: string, id: string, page: Page, agent: string, host: string, promptId?: string }
 type Updates = ReturnType<typeof useAppUpdates>
 const returnTo = 'sops.reopen'
 const day = 24 * 60 * 60 * 1000

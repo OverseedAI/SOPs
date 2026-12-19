@@ -1,3 +1,4 @@
+use crate::prompt_apps::{self, PromptApp};
 use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -6,6 +7,7 @@ use sops_core::{
     documents::Edit,
     pairing::{self, Hub},
     profile::{device_name, hosts, platform_name, Agent, Profile, POLICY},
+    prompts::PromptChange,
     review::Options,
     search::SearchFilter,
 };
@@ -162,6 +164,21 @@ pub enum Operation {
     },
     RemoveAgent {
         id: String,
+    },
+    Prompts,
+    FindPrompts {
+        query: String,
+    },
+    ChangePrompt {
+        version: String,
+        change: PromptChange,
+    },
+    PromptApps,
+    OpenPrompt {
+        id: String,
+        version: String,
+        target: PromptApp,
+        details: String,
     },
     Skills,
     CompareSkill {
@@ -395,6 +412,25 @@ impl ActiveSetup {
             Backup { id } => json!(read()?.backup(&id)?.changes),
             SetAgent { agent } => json!(open()?.set_agent(agent)?),
             RemoveAgent { id } => json!(open()?.remove_agent(&id)?),
+            Prompts => json!(read()?.prompts()?),
+            FindPrompts { query } => json!(read()?.prompts()?.library.matches(&query)),
+            ChangePrompt { version, change } => json!(open()?.change_prompt(&version, change)?),
+            PromptApps => json!(prompt_apps::available()),
+            OpenPrompt {
+                id,
+                version,
+                target,
+                details,
+            } => {
+                ensure!(
+                    !profile.disposable,
+                    "External apps are disabled in a test setup."
+                );
+                let prompts = read()?.prompts()?;
+                let text = prompts.compose(&version, &id, &details)?;
+                target.open(&text)?;
+                Value::Null
+            }
             Skills => json!(read()?.skills()?),
             CompareSkill { id, path, file } => json!(read()?.compare_skill(&id, &path, &file)?),
             LinkSkill { id, apps, expected } => {
