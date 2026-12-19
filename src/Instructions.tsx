@@ -32,14 +32,14 @@ export function audience(id:string, setup:Setup, platform:string) {
   return 'Only when both the app and computer match'
 }
 
-export function ReviewButton() {
+export function ReviewButton({copiesFor}:{copiesFor?:string}) {
   const {changes, draft, review, show} = useDesk()
   return <div className="review-actions">
     {draft.saving ? <span className="muted" role="status">Saving…</span> :
       changes > 0 && <button className="draft-count muted" title="Saved privately on this computer" onClick={() => show({type:'manageDrafts'})}>
         {changes} private {changes === 1 ? 'edit' : 'edits'}</button>}
-    <button className="button primary" onClick={() => review()}>
-      Review changes
+    <button className="button primary" onClick={() => review('apply',copiesFor)}>
+      {copiesFor ? 'Review skill copies' : 'Review changes'}
     </button>
   </div>
 }

@@ -28,7 +28,7 @@ The count in the Skills header shows availability on this computer, for example 
 
 [![Skills library with Scene builder selected and its shot list open](skills.jpg)](skills.jpg)
 
-Select the count to open **Where it’s available**. Select a local app to see its shared link or managed copy. You can stage adding or removing an eligible managed copy in a local draft. Review and apply the draft to change app files. SOPs keeps external links intact. Saving edits to a shared skill updates the files those links point to.
+Select the count to open **Where it’s available**. Select a local app to see its shared link or managed copy. You can stage adding or removing an eligible managed copy in a local draft. When the only edits to this skill are copy changes, the header and sidebar both offer **Review skill copies**. Other drafts stay out of that review. Choose **Apply locally** to update the listed apps. SOPs keeps external links intact. Saving edits to a shared skill updates the files those links point to.
 
 Open **Manage files** to rename the skill, add or remove a file, or see file locations. Skill contents stay together in their own folder.
 

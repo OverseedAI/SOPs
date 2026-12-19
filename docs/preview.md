@@ -60,7 +60,7 @@ The count in the Skills header shows availability on this computer, for example 
 
 Select the count or **Choose agents** to open **Where it’s available**. A check means the app has the skill, a plus means you can add a copy, and a clock means a change is pending. Select an app to see how it gets the skill. **Show file locations** reveals the folders on this computer.
 
-For a managed copy, choose **Add to draft** or **Draft removal**. You can undo either change before applying it. Choose **Review changes** in the sidebar to review just that skill’s copy changes. If you’ve edited the skill itself, review the edits together. **Apply locally** backs up the affected files. Existing links stay in place and read edits directly from the shared skill folder.
+For a managed copy, choose **Add to draft** or **Draft removal**. You can undo either change before applying it. Choose **Review skill copies** in the header or sidebar. You’ll see just this skill’s copy changes, even if you have other drafts. If you also edited a file in this skill, choose **Review changes** to review those edits together. **Apply locally** backs up the affected files. Existing links stay in place and read edits directly from the shared skill folder.
 
 Open **Manage files** to rename the skill, add or remove a file, or see file locations. Skill contents stay together in their own folder.
 
@@ -99,7 +99,7 @@ Use Private sync for shared history and computers on different networks. Your se
 2. On each computer you want others to see, open **Manage → Private sync** and turn on **Share skill availability**. It starts off. Workspace members can see app names and availability for shared skills. Reports exclude file locations, file contents, private skills and draft selections.
 3. In **Skills**, select the agent count. Choose the other computer by name below the second screen. **Unknown** means there’s no usable report for this skill. **Last known** marks an older version or a report at least 15 minutes old. Reports older than seven days disappear. Automatic sync refreshes reports while SOPs is open. Use **Refresh availability** for a manual check.
 4. Select an app on the other computer and choose **Request a copy…** or **Request removal…**. Check the app, computer and version, then choose **Send request**. Requests expire after 24 hours or when the workspace version changes. The sender can cancel a pending request.
-5. On the receiving computer, open **Skills → Review skill request**. Choose **Decline** or **Add to draft**. Review the changes and choose **Apply locally**. Only a fresh report confirms the new availability. A request carries no skill files and grants no workspace access.
+5. On the receiving computer, open **Skills → Review skill request**. Choose **Decline** or **Add to draft**. To accept, choose **Review skill copies**, check the files, then choose **Apply locally**. Only a fresh report confirms the new availability. A request carries no skill files and grants no workspace access.
 
 Turn off reporting to withdraw this computer’s report and requests. If offline, reporting stops here immediately. Automatic sync retries the withdrawal on reconnect. You can also choose **Retry withdrawal** in Private sync.
 

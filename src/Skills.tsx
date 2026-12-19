@@ -98,6 +98,8 @@ export function Skills() {
   const available = chosen?.availableApps.length ?? 0
   const request = sync.skills.incoming[0]
   const canInspect = chosen?.shared && !chosen.removed
+  const copiesFor = canInspect && setup.linkDrafts.includes(chosen.id) &&
+    !doc?.dirty && !setup.drafts.some(path=>skillOf(path)===chosen.id) ? chosen.id : undefined
   const search = query.trim().toLowerCase()
   const matches = inventory.data?.filter(skill =>
     [skill.name, skill.id, skill.description].some(value => value.toLowerCase().includes(search))) ?? []
@@ -169,7 +171,7 @@ export function Skills() {
             {available ? available + (available === 1 ? ' agent on this ' : ' agents on this ') + info.platform : 'Choose agents'}
             <ChevronDown size={14} aria-hidden="true"/>
           </button>}
-          <ReviewButton/>
+          <ReviewButton copiesFor={copiesFor}/>
         </div>
       </header>
       {navigation.error && <Alert>{navigation.error}</Alert>}
@@ -197,7 +199,7 @@ export function Skills() {
           {inventory.busy ? 'Loading skill…' : chosen ? 'This file is no longer available.' : 'Select a skill to open it.'}
         </div>}
       </div>
-      {visible && canInspect && <SkillAvailability key={chosen.id} skill={chosen} close={closeAvailability}/>}
+      {visible && canInspect && <SkillAvailability key={chosen.id} skill={chosen} copiesFor={copiesFor} close={closeAvailability}/>}
       </div>
     </section>
   </main>

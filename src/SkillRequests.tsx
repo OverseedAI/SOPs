@@ -14,7 +14,7 @@ function useRequest() {
       await call('resolveSkillRequest', {device,id:request.id,proof:request.proof,decision})
       if (decision==='draft') {
         await reload()
-        notify('Added to your private draft. Review changes to apply it.')
+        notify('Added to your private draft. Choose Review skill copies to apply it.')
       }
       await refresh()
     })

@@ -53,7 +53,7 @@ function AppButton({cell,active,choose}:{cell:Cell,active:boolean,choose:()=>voi
   </button>
 }
 
-function LocalCopy({cell,skill,openFiles,openReview}:{cell:Cell,skill:Skill,openFiles:()=>void,openReview:()=>void}) {
+function LocalCopy({cell,skill,openFiles,reviewAction}:{cell:Cell,skill:Skill,openFiles:()=>void,reviewAction:ReactNode}) {
   const {info,setup,draft,reload,notify} = useDesk()
   const {act,busy,error} = useAction()
   const copy = skill.copies.find(c=>c.app===cell.id)
@@ -91,8 +91,7 @@ function LocalCopy({cell,skill,openFiles,openReview}:{cell:Cell,skill:Skill,open
     </div>}
     {canChange && <div className="row wrap">
       <button className="button compact" disabled={busy} onClick={()=>save(toggle(skill.apps,cell.id))}>{action}</button>
-      {(cell.pending || copy?.status==='Missing' || (managed && !selected)) &&
-        <button className="link" onClick={openReview}>Review changes</button>}
+      {(cell.pending || copy?.status==='Missing' || (managed && !selected)) && reviewAction}
     </div>}
     {blocked ? <button className="link" onClick={openFiles}>Check file locations</button> :
       <details>
@@ -151,7 +150,7 @@ function RemoteScreen({computer,children,select,stale,otherCount}:{
   </div>
 }
 
-export function SkillAvailability({skill,close}:{skill:Skill,close:()=>void}) {
+export function SkillAvailability({skill,copiesFor,close}:{skill:Skill,copiesFor?:string,close:()=>void}) {
   const {sync,setup,info,show,reload,review} = useDesk()
   const {data,device,refresh,error,busy,incoming} = sync.skills
   const [peer,setPeer] = useState('')
@@ -164,7 +163,7 @@ export function SkillAvailability({skill,close}:{skill:Skill,close:()=>void}) {
   const local = localCells(skill,setup.agents)
   const pending = new Set(data?.requests.filter(r=>r.target===computer?.device && r.skill===skill.id && r.decision==='pending').map(r=>r.app))
   const remote = computer && shared ? remoteCells(skill.id,computer,pending) : []
-  const stale = !!error || !!computer?.stale || !computer?.updated || Date.now()/1000 - computer.updated >= 900
+  const stale = !!error || !!computer?.stale || !computer?.updated
   const here = 'this ' + info.platform
   const viewingRemote = selection?.device && selection.device===computer?.device
   const current = viewingRemote ? remote.find(c=>c.id===selection.app) : local.find(c=>!selection?.device && c.id===selection?.app)
@@ -175,10 +174,7 @@ export function SkillAvailability({skill,close}:{skill:Skill,close:()=>void}) {
   const reviewingRequest = !remoteSelected && requests.some(r=>r.app===selected?.id)
   const settings = (type:'agents'|'skillSettings'|'cloud'|'review') => {
     if (window.matchMedia('(max-width: 66rem)').matches) close()
-    if (type==='review') {
-      const single = setup.linkDrafts.includes(skill.id) && !setup.drafts.some(p=>p.startsWith('shared/skills/'+skill.id+'/'))
-      review('apply',single ? skill.id : undefined)
-    }
+    if (type==='review') review('apply',copiesFor)
     else show({type})
   }
 
@@ -235,7 +231,10 @@ export function SkillAvailability({skill,close}:{skill:Skill,close:()=>void}) {
       {remoteSelected && computer ?
         <RemoteCopy key={computer.device+selected.id} skill={skill.id} app={selected.id} name={selected.name}
           computer={computer} state={selected.state} stale={stale}/> :
-        <LocalCopy key={selected.id} cell={selected} skill={skill} openFiles={()=>settings('skillSettings')} openReview={()=>settings('review')}/>}
+        <LocalCopy key={selected.id} cell={selected} skill={skill} openFiles={()=>settings('skillSettings')}
+          reviewAction={<button className="link" onClick={()=>settings('review')}>
+            {copiesFor ? 'Review skill copies' : 'Review changes'}
+          </button>}/>}
     </div>}
     {busy && <small role="status">Checking other computers…</small>}
     {(error || check.error) && <Alert>{error || check.error}</Alert>}
