@@ -46,6 +46,16 @@ export function CloudPanel({publish}: {publish?: boolean}) {
     await reload()
     setResult(next.enabled ? 'Automatic sync is on.' : 'Automatic sync is off. Saved edits stay here until you publish them.')
   })
+  const setReporting = (enabled:boolean) => operation.act(async () => {
+    setResult('')
+    try {
+      await call('skillReporting',{device:connection.device,enabled})
+      setResult(enabled ? 'This computer is reporting skill availability.' : 'This computer’s report and requests were withdrawn.')
+      await sync.skills.refresh()
+    } finally {
+      await reload()
+    }
+  })
   const check = () => operation.act(async () => {
     setResult('')
     if (automatic && preferences.ready) {
@@ -76,6 +86,18 @@ export function CloudPanel({publish}: {publish?: boolean}) {
           !preferences.ready ? 'Review a version here first. Then SOPs syncs approved files while the app is open.' :
           'While open, SOPs shares approved saves and applies updates. Private drafts stay here. Conflicts wait for review.'}</small></span>
       </label>
+      {connection.withdrawingSkillReport ? <div className="mini-stack">
+        <small>Reporting is off here. The last report and requests still need to be withdrawn.</small>
+        <button className="link" disabled={waiting} onClick={()=>setReporting(false)}>Retry withdrawal</button>
+      </div> : (connection.skillReporting || status?.skills && preferences.ready && preferences.files.some(p=>p.startsWith('shared/skills/') && p.endsWith('/SKILL.md'))) &&
+        <label className="check">
+          <input type="checkbox" checked={connection.skillReporting} disabled={waiting} onChange={e=>setReporting(e.target.checked)}/>
+          <span><strong>Share skill availability</strong><small>
+            Share app names and the status of skills already shared with this workspace. {automatic ?
+              'Reports refresh with automatic sync.' : 'Refresh reports manually in Skills.'}
+            {connection.skillReporting && ' Turning this off withdraws this computer’s report and requests.'}
+          </small></span>
+        </label>}
       {automatic && preferences.ready && <details>
         <summary>{preferences.files.length} shared {preferences.files.length === 1 ? 'file' : 'files'} · {apps.length ? apps.join(', ') : 'Setup files only'}</summary>
         {preferences.files.map(path=><div key={path}><code>{path}</code></div>)}

@@ -9,8 +9,9 @@ import (
 
 func checkSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	_, err := pool.Exec(ctx, `
-        SELECT w.head,d.token_hash,i.wrapped,v.payload
-        FROM sops_workspaces w, sops_devices d, sops_invites i, sops_versions v
+        SELECT w.head,d.token_hash,i.wrapped,v.payload,r.updated,q.decision
+        FROM sops_workspaces w, sops_devices d, sops_invites i, sops_versions v,
+             sops_skill_reports r, sops_skill_requests q
         WHERE false
     `)
 	if err != nil {

@@ -110,7 +110,7 @@ impl Tracking {
             })
     }
 
-    fn ready(&self, connection: &Connection) -> bool {
+    pub(super) fn ready(&self, connection: &Connection) -> bool {
         !connection.pending
             && self.device == connection.device
             && self.version.is_some()
@@ -126,6 +126,23 @@ impl Tracking {
             files: self.files.keys().cloned().collect(),
             targets: self.targets.keys().cloned().collect(),
         }
+    }
+
+    pub(super) fn skill_ids(&self, ws: &Workspace, connection: &Connection) -> BTreeSet<String> {
+        if !self.ready(connection) || ws.state.setup.read_only.is_some() {
+            return BTreeSet::new();
+        }
+        self.files
+            .iter()
+            .filter_map(|(path, approved)| {
+                let skill = crate::documents::skill_id(path)?;
+                if *path != crate::skills::skill_path(skill) {
+                    return None;
+                }
+                let text = ws.disk(path).ok()??;
+                (hash(text) == *approved).then(|| skill.to_owned())
+            })
+            .collect()
     }
 
     fn save(self, ws: &mut Workspace) -> Result<()> {
@@ -240,7 +257,7 @@ pub fn preferences(profile: &Profile) -> Result<Preferences> {
     Ok(Tracking::load(&ws, &connection.device).preferences(&connection))
 }
 
-fn check_device(connection: &Connection, device: &str) -> Result<()> {
+pub(super) fn check_device(connection: &Connection, device: &str) -> Result<()> {
     ensure!(!connection.pending, "{RESUME}");
     ensure!(
         connection.device == device,
@@ -460,6 +477,9 @@ pub fn sync(profile: &Profile, device: &str) -> Result<SyncReport> {
     let mut session = Session::start(profile)?;
     check_device(&session.record.connection, device)?;
     let status = session.status()?;
+    if status.skills && session.record.connection.withdrawing_skill_report {
+        session.withdraw_skill_report()?;
+    }
     let head = status.head;
     let ws = profile.inspect_state()?;
     let tracking = Tracking::load(&ws, device);

@@ -47,6 +47,32 @@ CREATE TABLE IF NOT EXISTS public.sops_versions (
     FOREIGN KEY (workspace, device) REFERENCES public.sops_devices(workspace, id)
 );
 
+CREATE TABLE IF NOT EXISTS public.sops_skill_reports (
+    workspace uuid NOT NULL,
+    device uuid NOT NULL,
+    version bigint NOT NULL,
+    updated timestamptz NOT NULL DEFAULT statement_timestamp(),
+    payload bytea NOT NULL CHECK (octet_length(payload) BETWEEN 40 AND 65536),
+    PRIMARY KEY (workspace, device),
+    FOREIGN KEY (workspace, device) REFERENCES public.sops_devices(workspace, id),
+    FOREIGN KEY (workspace, version) REFERENCES public.sops_versions(workspace, version)
+);
+
+CREATE TABLE IF NOT EXISTS public.sops_skill_requests (
+    workspace uuid NOT NULL,
+    id uuid NOT NULL,
+    sender uuid NOT NULL,
+    target uuid NOT NULL CHECK (target <> sender),
+    version bigint NOT NULL,
+    created timestamptz NOT NULL DEFAULT statement_timestamp(),
+    decision text NOT NULL DEFAULT 'pending' CHECK (decision IN ('pending','reviewed','declined')),
+    payload bytea NOT NULL CHECK (octet_length(payload) BETWEEN 40 AND 2048),
+    PRIMARY KEY (workspace, id),
+    FOREIGN KEY (workspace, sender) REFERENCES public.sops_devices(workspace, id),
+    FOREIGN KEY (workspace, target) REFERENCES public.sops_devices(workspace, id),
+    FOREIGN KEY (workspace, version) REFERENCES public.sops_versions(workspace, version)
+);
+
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE CREATE ON SCHEMA public FROM sops_service;
 GRANT USAGE ON SCHEMA public TO sops_service;
@@ -54,4 +80,6 @@ GRANT SELECT, INSERT, UPDATE (head, payload_bytes) ON public.sops_workspaces TO 
 GRANT SELECT, INSERT, UPDATE (active) ON public.sops_devices TO sops_service;
 GRANT SELECT, INSERT, UPDATE (closed, wrapped) ON public.sops_invites TO sops_service;
 GRANT SELECT, INSERT ON public.sops_versions TO sops_service;
+GRANT SELECT, INSERT, DELETE, UPDATE (version, updated, payload) ON public.sops_skill_reports TO sops_service;
+GRANT SELECT, INSERT, DELETE, UPDATE (decision) ON public.sops_skill_requests TO sops_service;
 COMMIT;

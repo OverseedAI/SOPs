@@ -21,6 +21,7 @@ pub struct Options {
     pub targets: BTreeSet<String>,
     pub overwrite: BTreeSet<String>,
     pub receipt: Option<String>,
+    pub copies_for: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -148,7 +149,8 @@ impl Review {
                 folders.insert(dir, id);
             }
         }
-        let desired = ws.proposed_copies(&self.options.targets)?;
+        let only = self.options.copies_for.as_deref();
+        let desired = ws.proposed_copies(&self.options.targets, only)?;
         let current = &ws.state.ledger.copies;
         for (path, recorded) in current {
             let Some((dir, app)) = folders.iter().find(|(dir, _)| path.starts_with(dir)) else {
@@ -162,6 +164,9 @@ impl Review {
             else {
                 continue;
             };
+            if only.is_some_and(|id| id != skill) {
+                continue;
+            }
             if !ws.link_targets(skill).contains(*app)
                 && (ws.has_shared_link(ws.agent(app)?, skill)
                     || read(path)?.is_none_or(|text| hash(text) != *recorded))
@@ -171,7 +176,12 @@ impl Review {
         }
         let paths = current
             .keys()
-            .filter(|path| folders.keys().any(|dir| within(path, dir)))
+            .filter(|path| {
+                folders.keys().any(|dir| match only {
+                    Some(skill) => path.starts_with(dir.join(skill)),
+                    None => within(path, dir),
+                })
+            })
             .chain(desired.keys())
             .collect::<BTreeSet<_>>();
         for path in paths {
@@ -204,6 +214,29 @@ impl Review {
             });
         }
         Ok(())
+    }
+
+    fn record_copy_selection(&mut self, ws: &Workspace, id: &str) -> Result<()> {
+        validate_name(id)?;
+        let ledger = &ws.state.ledger;
+        ensure!(
+            self.options.overwrite.is_empty()
+                && self.options.receipt.is_none()
+                && !ledger.drafts.keys().any(|path| skill_id(path) == Some(id)),
+            "This skill has other edits. Review all changes together."
+        );
+        let after = ledger
+            .link_drafts
+            .get(id)
+            .context("This selection changed. Check skill availability again.")?;
+        let before = ledger.links.get(id).cloned().unwrap_or_default();
+        self.options.targets = before.symmetric_difference(after).cloned().collect();
+        self.links.push(LinkChange {
+            skill: id.into(),
+            before,
+            after: after.clone(),
+        });
+        self.record_skills(ws)
     }
 
     fn record_sources(&mut self, ws: &Workspace) -> Result<()> {
@@ -357,9 +390,14 @@ impl Workspace {
             revision: String::new(),
             token: String::new(),
         };
-        match plan.options.action {
-            Action::Restore => plan.restore(self)?,
-            Action::Apply => {
+        match (plan.options.action, plan.options.copies_for.clone()) {
+            (Action::Restore, None) => plan.restore(self)?,
+            (Action::Apply, Some(id)) if local => {
+                if let Err(error) = plan.record_copy_selection(self, &id) {
+                    plan.blocked.push(error.to_string());
+                }
+            }
+            (Action::Apply, None) => {
                 plan.record_sources(self)?;
                 if local {
                     plan.auto_share = crate::cloud::automatic::shared_edits(self, &plan.changes);
@@ -373,6 +411,7 @@ impl Workspace {
                     plan.blocked.push(error.to_string());
                 }
             }
+            _ => anyhow::bail!("Review skill copies separately from other changes."),
         }
         plan.seal(self)?;
         Ok(plan)

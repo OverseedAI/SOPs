@@ -1,3 +1,5 @@
+mod skills;
+
 use crate::{
     change_info, interactive, print_change, print_skill_links, read_prompt, receipt_info,
     terminal_text, Approval, Output,
@@ -20,6 +22,23 @@ pub enum Command {
     Local,
     #[command(about = "Show the cloud workspace, devices and outstanding invitations")]
     Status,
+    #[command(about = "Show shared skill availability and placement requests")]
+    Skills {
+        #[arg(long, help = "Refresh this computer's report if reporting is enabled")]
+        report: bool,
+        #[arg(long, requires = "report", help = "Confirm refreshing the report")]
+        yes: bool,
+    },
+    #[command(about = "Change skill availability reporting on this computer")]
+    Reporting {
+        setting: AutomaticSetting,
+        #[arg(long, help = "Confirm the reporting preference change")]
+        yes: bool,
+    },
+    #[command(about = "Review or send a skill placement request")]
+    RequestSkill(skills::Request),
+    #[command(about = "Draft, decline or cancel a skill placement request")]
+    ResolveSkill(skills::Resolve),
     #[command(about = "Change automatic sync on this computer")]
     Automatic {
         setting: AutomaticSetting,
@@ -494,6 +513,15 @@ pub fn run(profile: &Profile, command: Command, output: &Output) -> Result<()> {
                 }
             })
         }
+        Command::Skills { report, yes } => skills::activity(profile, report, yes, output),
+        Command::Reporting { setting, yes } => skills::reporting(
+            profile,
+            matches!(setting, AutomaticSetting::On),
+            yes,
+            output,
+        ),
+        Command::RequestSkill(args) => skills::request(profile, args, output),
+        Command::ResolveSkill(args) => skills::resolve(profile, args, output),
         Command::Automatic { setting, yes } => {
             let connection = active_connection(profile)?;
             let enabled = matches!(setting, AutomaticSetting::On);

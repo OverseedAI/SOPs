@@ -27,7 +27,7 @@ Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-
 | --- | --- |
 | Instructions everyone should follow | **Instructions** opens the complete shared Markdown document. |
 | One app or one computer | Choose a row such as **Codex on this Mac only**. Empty rows open a new draft. |
-| A reusable workflow | **Skills** holds each skill’s instructions and supporting files. See which apps already use it and choose where SOPs should manage copies. |
+| A reusable workflow | In **Skills**, select the agent count to see which apps use a skill on this computer and [compare another computer](docs/preview.md#skill-availability). |
 | Computers on different networks | **Manage → Private sync** lets invited computers publish, compare and restore shared versions. |
 | Nearby computers | **Manage → Computers** lets you pair directly and choose what each computer receives. |
 
@@ -42,6 +42,8 @@ Use **Manage → Private sync → Open invitation…** with an owner file or an 
 Automatic sync is on by default for each enrolled computer. Start with **Publish first version** or **Review update** to confirm the shared files and see which local apps can receive updates. After that, **Review changes** lists the files that will sync. Choose **Apply and sync** to update selected apps too, or **Save and sync** to save only the setup files here. Other computers apply updates while SOPs is open if the shared file list matches and no local edits conflict. Private drafts stay on this computer. Changes that need a decision wait for review.
 
 SOPs encrypts each version on your computer before sending it to the [version service](cloud/README.md). Restoring an older version adds a new entry to history. Turn **Automatic sync** off in **Manage → Private sync** to publish and receive manually.
+
+**Share skill availability** is optional on each computer. After sharing a skill, turn it on to show other workspace members which apps have that skill. Another computer can request a copy. You decide whether to install it here.
 
 This is an invite-only pilot. There is no public signup. You can keep working locally, share directly on your network, or [run your own server](cloud/README.md#local-walkthrough).
 

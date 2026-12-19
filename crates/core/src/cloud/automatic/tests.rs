@@ -33,6 +33,8 @@ fn setup() -> Result<(TempDir, Workspace)> {
                 device: DEVICE.into(),
                 pending: false,
                 applied: Some(1),
+                skill_reporting: false,
+                withdrawing_skill_report: false,
             },
             pending: None,
             highest: 1,

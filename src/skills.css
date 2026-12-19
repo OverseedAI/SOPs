@@ -158,36 +158,6 @@
   gap: 1rem;
 }
 
-.skills-link-options {
-  display: grid;
-  gap: .55rem;
-  min-width: 0;
-  margin: 0;
-  padding: .75rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.skills-link-options legend {
-  padding: 0 .25rem;
-  font-weight: 620;
-}
-
-.skills-linked-agents {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .35rem 1rem;
-  list-style: none;
-  color: var(--leaf);
-  font-weight: 570;
-}
-
-.skills-linked-agents li {
-  display: flex;
-  align-items: center;
-  gap: .25rem;
-}
-
 .skills-locations {
   gap: .6rem;
 }
@@ -224,4 +194,67 @@
   .skills-main .doc-head {
     padding: .75rem 1rem;
   }
+}
+
+.skills-inbox { margin: 0 1rem .55rem; justify-content: flex-start; }
+.skill-count[aria-expanded=true] { background: var(--wash); color: var(--leaf); }
+.skill-count[aria-expanded=true] svg { transform: rotate(180deg); }
+.skill-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.skill-availability {
+  padding: 1rem;
+  background: var(--side);
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+aside.skill-availability { width: clamp(22rem, 26vw, 25rem); flex: none; border-left: 1px solid var(--line); }
+dialog.skill-availability { max-width: min(24rem, calc(100vw - 1rem)); margin: auto .5rem auto auto; }
+dialog.skill-availability[open] { display: block; }
+.skill-availability-title { margin-bottom: 1rem; gap: .4rem; }
+.skill-availability-title h2 { font-size: 1rem; }
+.skill-availability-title .row { gap: 0; }
+.skill-availability .scope-computers { gap: .75rem; }
+.skill-availability .scope-computer { align-self: stretch; text-align: center; }
+.skill-availability .scope-computers.single { grid-template-columns: minmax(0,1fr); }
+.skill-availability .scope-screen { gap: .25rem; flex: 1; align-content: start; padding: .6rem .35rem .4rem; }
+.skill-availability .scope-screen button:not(.link) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+  min-height: 34px;
+  padding: .35rem .45rem;
+  border-radius: 6px;
+  font-weight: 580;
+}
+.skill-availability .scope-screen button:hover { box-shadow: inset 0 0 0 1px var(--border); }
+.skill-availability .scope-screen button[aria-current=true] { box-shadow: inset 0 0 0 1.5px var(--leaf); }
+.skill-availability .scope-screen button:focus-visible { box-shadow: none; outline-offset: -2px; }
+.skill-availability .scope-screen .no-report { flex-direction: column; padding: .75rem .25rem; }
+.skill-availability .machine-name, .skill-availability .select select {
+  display: inline-flex; align-items: center; justify-content: center; max-width: 100%;
+  font-size: .855rem; font-weight: 640; line-height: 1.2; min-height: 27px;
+}
+.skill-availability .select { max-width: 100%; }
+.skill-availability .select select { padding: .22rem 1.4rem .22rem .4rem; background: transparent; border: 0; }
+.skill-availability .select svg { right: 3px; }
+.skill-availability .scope-computer > small { font-size: .76rem; }
+.skill-availability .old-report .included { color: var(--soft); background: var(--side); }
+.skill-availability .old-report .included svg { background: var(--soft); }
+.skill-detail { margin: 1rem 0; padding-top: .9rem; border-top: 1px solid var(--border); }
+.skill-detail p, .skill-incoming p { color: var(--soft); font-size: .85rem; }
+.skill-detail .link, .skill-detail details, .skill-options { font-size: .82rem; }
+.skill-detail details { min-width: 0; max-width: 100%; }
+.skill-detail summary { color: var(--leaf); }
+.skill-options { margin-top: 1rem; padding-top: .65rem; border-top: 1px solid var(--line); gap: .12rem; }
+.skill-incoming { padding: .8rem; margin-bottom: .85rem; border-radius: 9px; border: 1px solid var(--border); background: white; }
+
+@media (max-width: 48rem) {
+  .skill-body, .skill-body .editor-pane { min-height: 20rem; }
+}
+@media (max-width: 24rem) {
+  .skill-availability { padding: .65rem; }
+  .skill-availability .scope-computers { gap: .45rem; }
+  .skill-availability .scope-screen button:not(.link) { padding-inline: .28rem; font-size: .77rem; }
 }

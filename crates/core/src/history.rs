@@ -186,6 +186,8 @@ impl Workspace {
                     ledger.drafts.remove(id);
                 }
             }
+        } else if let Some(id) = &plan.options.copies_for {
+            ledger.link_drafts.remove(id);
         } else if action == Action::Apply {
             ledger.drafts.clear();
             ledger.last_move = None;

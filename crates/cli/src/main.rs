@@ -203,6 +203,12 @@ fn configure(
 }
 
 fn targets(workspace: &Workspace, selection: Targets) -> Result<Options> {
+    if let Some(id) = selection.copies_for {
+        return Ok(Options {
+            copies_for: Some(id),
+            ..Options::default()
+        });
+    }
     let targets: std::collections::BTreeSet<String> = if selection.sources_only {
         Default::default()
     } else if let Some(agent) = selection.agent {
@@ -218,7 +224,7 @@ fn targets(workspace: &Workspace, selection: Targets) -> Result<Options> {
             .map(|agent| agent.id.clone())
             .collect()
     } else {
-        bail!("Choose --agent ID --here, --all --here, or --sources-only.");
+        bail!("Choose --agent ID --here, --all --here, --copies-for SKILL_ID --here, or --sources-only.");
     };
     let overwrite = selection.overwrite.into_iter().collect();
     ensure!(
@@ -304,9 +310,7 @@ fn reviewed(
     );
     let workspace = profile.inspect_state()?;
     if let Some(selection) = selection {
-        let targets = targets(&workspace, selection)?;
-        options.targets = targets.targets;
-        options.overwrite = targets.overwrite;
+        options = targets(&workspace, selection)?;
     }
     let plan = workspace.review(options.clone())?;
     let can_confirm = plan.can_confirm();
@@ -314,7 +318,8 @@ fn reviewed(
         output.print(json!({
             "action": options.action,
             "destination": workspace.state.setup.root,
-            "targets": options.targets,
+            "targets": plan.options.targets,
+            "copiesFor": options.copies_for,
             "reviewId": plan.token,
             "canConfirm": can_confirm,
             "links": plan.links,
@@ -557,7 +562,7 @@ fn run(command: Command, output: &Output) -> Result<()> {
                 .iter()
                 .map(|skill| {
                     json!({
-                        "id": skill.id, "apps": skill.apps, "availableApps": skill.available_apps,
+                        "id": skill.id, "apps": skill.apps, "appliedApps": skill.applied_apps, "availableApps": skill.available_apps,
                         "fileCount": skill.files.len(),
                         "edited": skill.edited, "removed": skill.removed, "shared": skill.shared,
                     })

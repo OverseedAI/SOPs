@@ -145,6 +145,8 @@ pub struct Scope {
 
 #[derive(Args)]
 pub struct Targets {
+    #[arg(long, value_name = "SKILL_ID", group = "target", requires = "here", conflicts_with_all = ["all", "agent", "sources_only", "overwrite"], help = "Apply only this skill’s drafted copy selection")]
+    pub copies_for: Option<String>,
     #[arg(long, group = "target", requires = "here", conflicts_with_all = ["all", "sources_only"])]
     pub agent: Option<String>,
     #[arg(

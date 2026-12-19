@@ -241,9 +241,10 @@ func status(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, actor device) (an
 		Head      int64    `json:"head"`
 		Devices   []device `json:"devices"`
 		Invites   []invite `json:"invites"`
+		Skills    bool     `json:"skills"`
 	}{
 		Workspace: actor.Workspace, Device: actor.ID, Owner: actor.Owner,
-		Devices: []device{}, Invites: []invite{},
+		Devices: []device{}, Invites: []invite{}, Skills: true,
 	}
 	if err := tx.QueryRow(ctx, "SELECT head FROM sops_workspaces WHERE id = $1", actor.Workspace).Scan(&result.Head); err != nil {
 		return nil, err
@@ -397,5 +398,5 @@ func revokeDevice(_ http.ResponseWriter, r *http.Request, tx pgx.Tx, actor devic
 	if tag.RowsAffected() == 0 {
 		return nil, errMissing
 	}
-	return struct{}{}, nil
+	return struct{}{}, clearSkillActivity(ctx, tx, actor.Workspace, id)
 }

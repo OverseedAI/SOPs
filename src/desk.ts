@@ -5,7 +5,7 @@ import type { usePrivateSync } from './usePrivateSync'
 import type { EditorHandle } from './editor/MarkdownEditor'
 
 export type Panel =
-  | { type: 'review', action: Action, receipt?: string }
+  | { type: 'review', action: Action, receipt?: string, copiesFor?:string }
   | { type: 'agents' | 'computers' | 'history' | 'diagnostics' | 'search' | 'capture' | 'move' | 'conflict' | 'audience' | 'newSkill' | 'skillSettings' | 'manageDrafts' }
   | { type: 'cloud', publish?: boolean }
   | { type: 'publish', id: string }
@@ -40,7 +40,7 @@ export type Desk = ShellActions & {
   target: (agent:string, host:string) => void
   changes: number
   revision: number
-  review: (action?: Action) => void
+  review: (action?: Action, copiesFor?:string) => void
   task: (fn: () => Promise<unknown>) => void
 }
 

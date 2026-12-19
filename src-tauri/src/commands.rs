@@ -172,6 +172,7 @@ pub enum Operation {
     LinkSkill {
         id: String,
         apps: BTreeSet<String>,
+        expected: BTreeSet<String>,
     },
     CreateSkill {
         name: String,
@@ -208,6 +209,25 @@ pub enum Operation {
     },
     CloudSync {
         device: String,
+    },
+    SkillActivity {
+        device: String,
+        report: bool,
+    },
+    SkillReporting {
+        device: String,
+        enabled: bool,
+    },
+    RequestSkill {
+        device: String,
+        change: cloud::SkillChange,
+        token: Option<String>,
+    },
+    ResolveSkillRequest {
+        device: String,
+        id: String,
+        decision: cloud::SkillDecision,
+        proof: String,
     },
     CloudInvite {
         recovery: bool,
@@ -377,7 +397,14 @@ impl ActiveSetup {
             RemoveAgent { id } => json!(open()?.remove_agent(&id)?),
             Skills => json!(read()?.skills()?),
             CompareSkill { id, path, file } => json!(read()?.compare_skill(&id, &path, &file)?),
-            LinkSkill { id, apps } => json!(open()?.set_links(&id, apps)?),
+            LinkSkill { id, apps, expected } => {
+                let mut ws = open()?;
+                ensure!(
+                    ws.link_targets(&id) == expected,
+                    "These selections changed. Refresh the skill before editing it."
+                );
+                json!(ws.set_links(&id, apps)?)
+            }
             CreateSkill {
                 name,
                 description,
@@ -433,6 +460,30 @@ impl ActiveSetup {
                 json!(cloud::set_automatic(profile, &device, enabled)?)
             }
             CloudSync { device } => json!(cloud::sync(profile, &device)?),
+            SkillActivity { device, report } => {
+                json!(cloud::skill_activity(profile, &device, report)?)
+            }
+            SkillReporting { device, enabled } => {
+                json!(cloud::set_skill_reporting(profile, &device, enabled)?)
+            }
+            RequestSkill {
+                device,
+                change,
+                token,
+            } => json!(cloud::request_skill(
+                profile,
+                &device,
+                &change,
+                token.as_deref()
+            )?),
+            ResolveSkillRequest {
+                device,
+                id,
+                decision,
+                proof,
+            } => json!(cloud::resolve_skill_request(
+                profile, &device, &id, decision, &proof
+            )?),
             CloudInvite { recovery } => {
                 let mode = if recovery {
                     Picker::SaveRecovery

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, problem, type Setup, type Summary, type SyncReport } from './api'
+import { useSkillActivity } from './useSkillActivity'
 
 type Result = {device: string, report?: SyncReport, error?: string}
 
@@ -13,6 +14,7 @@ export function usePrivateSync(
   const enabled = !!device && !!setup?.sync?.enabled
   const applied = setup?.cloud?.applied ?? 0
   const queued = !!setup?.sync?.queued
+  const withdrawing = !!setup?.cloud?.withdrawingSkillReport
   const queueKey = queued ? setup?.lastRevision : null
   const [result, setResult] = useState<Result>()
   const [running, setRunning] = useState(false)
@@ -39,7 +41,7 @@ export function usePrivateSync(
     setRunning(true)
     try {
       const report = await call('cloudSync', {device})
-      if (report.state === 'published' || report.state === 'received' || report.state === 'off'
+      if (withdrawing || report.state === 'published' || report.state === 'received' || report.state === 'off'
         || (report.state === 'current' && (report.head !== applied || queued))) {
         await reload()
         await refreshDraft()
@@ -55,7 +57,7 @@ export function usePrivateSync(
       inFlight.current = false
       setRunning(false)
     }
-  }, [device, enabled, applied, queued, queueKey, reload, refreshDraft])
+  }, [device, enabled, applied, queued, queueKey, reload, refreshDraft, withdrawing])
 
   useEffect(() => {
     if (!enabled || paused || running) return
@@ -78,8 +80,9 @@ export function usePrivateSync(
 
   const latest = enabled && result?.device === device ? result : undefined
   const report = latest?.report
+  const skills = useSkillActivity(setup,report,paused)
   const needsReview = report?.state === 'review' && report.head >= applied
   const label = running ? 'Syncing…' : needsReview ? 'Review needed' : latest?.error
     ? 'Needs attention' : queued ? 'Waiting to sync' : enabled ? setup?.sync?.ready ? 'Automatic' : 'Finish setup' : ''
-  return {run, running, report, error: latest?.error, needsReview, label}
+  return {run, running, report, error: latest?.error, needsReview, label, skills}
 }

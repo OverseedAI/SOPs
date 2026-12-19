@@ -1,12 +1,13 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { Check, ChevronDown, Search } from 'lucide-react'
-import { call, skillFile, skillOf, toggle, type Skill } from './api'
+import { ChevronDown, Search } from 'lucide-react'
+import { call, skillFile, skillOf, type Skill } from './api'
 import { Alert, Dialog, Menu, Select, useAction, useLoad } from './components/Controls'
 import { Diff } from './components/Diff'
 import { useDesk, useEditorFocus } from './desk'
 import { MarkdownEditor, type EditorHandle } from './editor/MarkdownEditor'
 import { ReviewButton } from './Instructions'
 import type { Draft } from './useDraft'
+import { SkillAvailability, SkillReach } from './SkillAvailability'
 import './skills.css'
 
 function scalar(token: string): string | undefined {
@@ -65,19 +66,6 @@ function localConflict(skill: Skill) {
   return skill.shared && skill.copies.some(copyConflict)
 }
 
-function copyLabel(copy: SkillCopy | undefined, selected: boolean) {
-  if (copy && copyConflict(copy)) return copy.status
-  if (copy?.status === 'Managed copy') return selected ? 'Available now' : 'Available until the copy is removed'
-  return selected ? 'Available after you apply the change' : 'No copy'
-}
-
-function availability(skill: Skill) {
-  if (skill.removed) return 'Skill settings'
-  const count = skill.availableApps.length
-  if (!count) return skill.apps.length ? 'Review agent links' : 'Choose agents'
-  return count === 1 ? 'Available to 1 agent' : `Available to ${count} agents`
-}
-
 function skillStatus(skill: Skill) {
   if (skill.removed) return 'Removal drafted'
   if (localConflict(skill)) return 'Local conflict'
@@ -92,7 +80,13 @@ function useSkills() {
 }
 
 export function Skills() {
-  const { draft, source, show, setup } = useDesk()
+  const { draft, source, show, setup, info, sync } = useDesk()
+  const [visible,setVisible] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const closeAvailability = () => {
+    setVisible(false)
+    trigger.current?.focus()
+  }
   const inventory = useSkills()
   const navigation = useAction()
   const [query, setQuery] = useState('')
@@ -101,6 +95,9 @@ export function Skills() {
   const id = local && local.from === draft.doc?.id ? local.id : skillOf(draft.doc?.id ?? '')
   const chosen = inventory.data?.find(skill => skill.id === id)
   const doc = draft.doc && chosen?.shared && skillOf(draft.doc.id) === chosen.id ? draft.doc : undefined
+  const available = chosen?.availableApps.length ?? 0
+  const request = sync.skills.incoming[0]
+  const canInspect = chosen?.shared && !chosen.removed
   const search = query.trim().toLowerCase()
   const matches = inventory.data?.filter(skill =>
     [skill.name, skill.id, skill.description].some(value => value.toLowerCase().includes(search))) ?? []
@@ -138,6 +135,12 @@ export function Skills() {
         <span className="sr">Find a skill</span>
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find a skill"/>
       </label>
+      {request && <button className="link skills-inbox" onClick={() => navigation.act(async () => {
+        await source(skillFile(request.skill))
+        setLocal(undefined)
+        setQuery('')
+        setVisible(true)
+      })}>{sync.skills.incoming.length === 1 ? 'Review skill request' : 'Review '+sync.skills.incoming.length+' skill requests'}</button>}
       <div className="skills-list">
         {inventory.error && <div className="stack skills-list-message">
           <Alert>{inventory.error}</Alert>
@@ -149,7 +152,7 @@ export function Skills() {
         </p>}
         {matches.map(skill => <button key={skill.id} className="skills-item" disabled={navigation.busy}
           aria-current={chosen?.id === skill.id ? 'true' : undefined} onClick={() => openSkill(skill)}>
-          <span className="skills-item-title"><strong>{skill.name}</strong><small>{skillStatus(skill)}</small></span>
+          <span className="skills-item-title"><strong>{skill.name}</strong><small>{sync.skills.incoming.some(r=>r.skill===skill.id) ? 'Request' : skillStatus(skill)}</small></span>
           {skill.description && <small>{skill.description}</small>}
         </button>)}
       </div>
@@ -158,18 +161,21 @@ export function Skills() {
       <header className="doc-head">
         <div className="doc-title">
           <h1>{chosen?.name ?? 'Skills'} {doc && !chosen?.removed && <code>{assetName(doc.id)}</code>}</h1>
-          {chosen?.shared && <p className="muted">Linked agents use this workflow separately from shared instructions.</p>}
+          {canInspect && <SkillReach skill={chosen} file={doc?.id}/>}
         </div>
         <div className="doc-buttons">
-          {chosen?.shared && <button className="button quiet" onClick={() => show({ type: 'skillSettings' })}>
-            {availability(chosen)}
+          {canInspect && <button className="button quiet skill-count" ref={trigger} aria-expanded={visible}
+            aria-controls={visible ? 'skill-availability' : undefined} onClick={() => setVisible(value=>!value)}>
+            {available ? available + (available === 1 ? ' agent on this ' : ' agents on this ') + info.platform : 'Choose agents'}
             <ChevronDown size={14} aria-hidden="true"/>
           </button>}
           <ReviewButton/>
         </div>
       </header>
       {navigation.error && <Alert>{navigation.error}</Alert>}
-      {chosen?.shared && !chosen.removed && chosen.files.length > 1 && <div className="skills-files row wrap">
+      <div className="skill-body">
+      <div className="editor-pane">
+      {canInspect && <div className="skills-files row wrap">
         <nav className="row wrap" aria-label="Skill files">
           {chosen.files.map(file => <button className="button quiet" key={file}
             aria-current={doc?.id === file ? 'page' : undefined} disabled={navigation.busy}
@@ -177,10 +183,10 @@ export function Skills() {
             {assetName(file)}
           </button>)}
         </nav>
-        {!setup.readOnly && <button className="link" onClick={() => show({ type: 'skillSettings' })}>Manage files</button>}
+        <button className="link" onClick={() => show({ type: 'skillSettings' })}>Manage files</button>
       </div>}
       {chosen?.removed ? <div className="skills-empty"><h2>Removal drafted</h2>
-        <p>Review the removal before applying it, or undo it in Skill settings.</p>
+        <p>Review the removal before applying it, or undo it in <button className="link" onClick={() => show({type:'skillSettings'})}>Manage files</button>.</p>
       </div> : doc && (doc.draft || doc.disk !== null) ? <SkillEditor key={doc.id} doc={doc}/> : chosen && !chosen.shared ?
         <div className="skills-empty"><h2>Local locations</h2><Locations skill={chosen}/></div> :
         inventory.data?.length === 0 && !setup.readOnly ? <div className="skills-empty first-skill">
@@ -190,6 +196,9 @@ export function Skills() {
         </div> : <div className="skills-empty" role="status">
           {inventory.busy ? 'Loading skill…' : chosen ? 'This file is no longer available.' : 'Select a skill to open it.'}
         </div>}
+      </div>
+      {visible && canInspect && <SkillAvailability key={chosen.id} skill={chosen} close={closeAvailability}/>}
+      </div>
     </section>
   </main>
 }
@@ -331,7 +340,7 @@ function SkillSettings() {
   const skill = inventory.data?.find(item => item.id === id)
   const close = () => show(undefined)
   if (skill) return <EditSkill key={skill.id} skill={skill}/>
-  return <Dialog title="Skill settings" close={close} error={inventory.error}>
+  return <Dialog title="Manage files" close={close} error={inventory.error}>
     {inventory.busy ? <p role="status">Loading skill…</p> : <p>This skill is no longer available.</p>}
     {inventory.error && <button className="button" onClick={inventory.refresh}>Try again</button>}
     {setup.readOnly && <p className="muted">{setup.readOnly}</p>}
@@ -349,17 +358,12 @@ function EditSkill({ skill }: { skill: Skill }) {
   const shared = skill.copies.filter(copy => copy.status === 'Shared link')
   const direct = new Set(shared.map(copy => copy.app))
   const managed = skill.apps.filter(id => !direct.has(id))
-  const [links, setLinks] = useState(managed)
   const [rename, setRename] = useState('')
   const [file, setFile] = useState('')
   const [confirm, setConfirm] = useState<'remove' | 'undo' | 'file'>()
   const close = () => { if (!busy) show(undefined) }
   const readOnly = Boolean(setup.readOnly)
-  const changed = links.length !== skill.apps.length || links.some(id => !skill.apps.includes(id))
   const main = skillFile(skill.id)
-  const apps = setup.agents.filter(app => !direct.has(app.id) &&
-    ((app.enabled && app.skills) || managed.includes(app.id) || skill.availableApps.includes(app.id)))
-
   function modify(work: () => Promise<void>) {
     act(async () => {
       await draft.save()
@@ -384,35 +388,8 @@ function EditSkill({ skill }: { skill: Skill }) {
     })
   }
 
-  return <Dialog title={skill.name} close={close} error={error} actions={<>
-    <button className="button" onClick={close} disabled={busy}>Close</button>
-    {!readOnly && !skill.removed && (apps.length > 0 || changed) && <button className="button primary" disabled={busy || !changed}
-      onClick={() => modify(async () => {
-        await call('linkSkill', { id: skill.id, apps: links })
-        notify('Links saved to the private draft.')
-      })}>Save link draft</button>}
-  </>}>
-    {shared.length > 0 && <section className="note-box mini-stack">
-      <h3>Already linked</h3>
-      <ul className="skills-linked-agents">
-        {shared.map(copy => <li key={copy.app}><Check size={16} aria-hidden="true"/>{copy.location}</li>)}
-      </ul>
-      <p>Applying changes updates the shared files for everyone listed here. SOPs leaves existing links in place.</p>
-    </section>}
-    {managed.length !== skill.apps.length && <p className="hint">Save the link draft to clear duplicate selections. Existing links will stay in place.</p>}
-    {!skill.removed && (apps.length > 0 || !shared.length) && <fieldset className="skills-link-options" disabled={busy || readOnly}>
-      <legend>Copies managed by SOPs</legend>
-      {apps.length ? apps.map(app => {
-        const copy = skill.copies.find(item => item.app === app.id)
-        const selected = links.includes(app.id)
-        const blocked = copy && copyConflict(copy)
-        return <label key={app.id} className="check">
-          <input type="checkbox" checked={selected} disabled={!selected && (!app.enabled || !app.skills || blocked)}
-            onChange={() => setLinks(current => toggle(current, app.id))}/>
-          <span><strong>{app.name}</strong><small>{copyLabel(copy, selected)}</small></span>
-        </label>
-      }) : <p className="muted">Connect an app with a skills folder to link this skill.</p>}
-    </fieldset>}
+  return <Dialog title="Manage files" close={close} error={error} intro={skill.name}
+    actions={<button className="button" onClick={close} disabled={busy}>Close</button>}>
     <details open={localConflict(skill)}><summary>File locations</summary><Locations skill={skill}/></details>
     {!readOnly && !skill.removed && <>
       <form className="row wrap skills-panel-form" onSubmit={event => { event.preventDefault(); addFile() }}>
@@ -444,7 +421,7 @@ function EditSkill({ skill }: { skill: Skill }) {
       }}>
         <label className="field grow">New skill name<input required disabled={busy} value={rename}
           onChange={event => setRename(event.target.value)}/></label>
-        {rename.trim() && shared.length > 0 && <p className="hint">Renaming this skill will break the existing links. SOPs can’t move links managed elsewhere.</p>}
+        {rename.trim() && shared.length > 0 && <p className="hint">Renaming this skill will break existing links for {shared.map(copy=>copy.location).join(', ')}. SOPs leaves those links in place.</p>}
         <button className="button" disabled={busy || !rename.trim()}>Draft rename</button>
       </form>
     </>}
@@ -456,7 +433,7 @@ function EditSkill({ skill }: { skill: Skill }) {
       {confirm === 'remove' && <div className="mini-stack">
         <p>{managed.length ? 'Review will include removing links to ' + managed.map(id =>
           setup.agents.find(app => app.id === id)?.name ?? id).join(', ') + '.' : 'Review will include removing the shared skill and its files.'}</p>
-        {shared.length > 0 && <p>The agents listed under Already linked will lose access to this skill. Their links will stay in place.</p>}
+        {shared.length > 0 && <p>The existing links for {shared.map(copy=>copy.location).join(', ')} will stop working. Their links will stay in place.</p>}
         <button className="button danger" disabled={busy} onClick={() => modify(async () => {
           await call('changeSkill', { id: skill.id })
           await source(main)

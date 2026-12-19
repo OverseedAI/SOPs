@@ -29,12 +29,15 @@ export type CloudConnection = {
   device: string
   pending: boolean
   applied: number | null
+  skillReporting: boolean
+  withdrawingSkillReport: boolean
 }
 
 export type CloudDevice = { device: string, name: string, owner: boolean }
 export type Invitation = { id: string, expires: number, recovery: boolean }
-export type CloudStatus = Omit<CloudConnection, 'pending'> & {
+export type CloudStatus = Omit<CloudConnection, 'pending' | 'skillReporting' | 'withdrawingSkillReport'> & {
   owner: boolean
+  skills: boolean
   head: number
   devices: CloudDevice[]
   invites: Invitation[]
@@ -110,7 +113,7 @@ export type RuleHint = { repeated:boolean, first:Hit, second:Hit }
 export type Preview = { sections: Section[], text: string, hints: RuleHint[] }
 export type Hit = { id: string, text: string, line: number }
 export type Action = 'apply' | 'restore'
-export type Options = { action: Action, targets: string[], overwrite: string[], receipt?: string }
+export type Options = { action: Action, targets: string[], overwrite: string[], receipt?: string, copiesFor?: string }
 export type Change = {
   kind: 'source' | 'output' | 'skill'
   id: string
@@ -153,6 +156,7 @@ export type Skill = {
   path: string
   files: string[]
   apps: string[]
+  appliedApps: string[]
   availableApps: string[]
   edited: boolean
   renameOrigin: string | null
@@ -166,6 +170,35 @@ export type Skill = {
   }[]
   shared: boolean
 }
+
+export type Placement = 'linked' | 'managed' | 'absent' | 'conflict' | 'readOnly'
+export type SkillComputer = {
+  device: string
+  name: string
+  updated: number | null
+  version: number | null
+  stale: boolean
+  agents: {id: string, name: string, skills: Record<string, Placement>}[]
+}
+export type SkillChange = {target:string, version:number, skill:string, app:string, add:boolean}
+export type SkillRequest = SkillChange & {
+  id:string
+  sender:string
+  created:number
+  decision:'pending' | 'reviewed' | 'declined'
+  proof:string
+}
+export type SkillActivity = {
+  device:string
+  head:number
+  reporting:boolean
+  ready:boolean
+  supported:boolean
+  computers:SkillComputer[]
+  requests:SkillRequest[]
+}
+export type RequestReview = {token:string, targetName:string, appName:string, sent:string | null}
+export type SkillDecision = 'draft' | 'decline' | 'cancel'
 export type Activity = {
   code: string | null
   seconds: number
@@ -212,7 +245,7 @@ type Commands = {
   removeAgent: [Id, void]
   skills: [void, Skill[]]
   compareSkill: [Id & { path:string, file:string }, { files:string[], local:string|null, shared:string|null }]
-  linkSkill: [Id & { apps: string[] }, void]
+  linkSkill: [Id & { apps: string[], expected: string[] }, void]
   createSkill: [{ name: string, description: string, folder?: string }, string]
   changeSkill: [Id & { rename?: string }, void]
   undoSkill: [Id, void]
@@ -224,6 +257,10 @@ type Commands = {
   cloudStatus: [void, CloudStatus]
   cloudAutomatic: [{device: string, enabled: boolean}, SyncPreferences]
   cloudSync: [{device: string}, SyncReport]
+  skillActivity: [{device: string, report: boolean}, SkillActivity]
+  skillReporting: [{device: string, enabled: boolean}, void]
+  requestSkill: [{device: string, change: SkillChange, token?: string}, RequestReview]
+  resolveSkillRequest: [{device: string, id: string, decision: SkillDecision, proof:string}, void]
   cloudInvite: [{ recovery: boolean }, {invite: Invitation, path: string} | null]
   cloudRevoke: [Id & { invitation: boolean }, void]
   cloudLeave: [{ forget: boolean }, void]
@@ -251,6 +288,7 @@ const writes = new Set<keyof Commands>([
   'start', 'save', 'movePassage', 'undoMove', 'discard', 'apply', 'setAgent', 'removeAgent',
   'cloudJoin', 'cloudInvite', 'cloudRevoke', 'cloudLeave', 'cloudPublish', 'cloudReceive', 'cloudAutomatic', 'cloudSync',
   'linkSkill', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
+  'skillReporting', 'requestSkill', 'resolveSkillRequest',
 ])
 
 export async function finishChanges() {

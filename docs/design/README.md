@@ -20,17 +20,25 @@ Use **Manage → Check for app updates** for the version, release channel and do
 
 ## Skills
 
-A pull request review is a repeatable task. Put the steps in a skill and choose which agents can use it. Its full text stays out of the shared instructions.
+**Scene builder** is a reusable workflow for planning a camera move. Edit the skill once, then choose which apps get it. Its full text stays out of the shared instructions.
 
 The sidebar shows one line of each description. Search includes the entire description, even the words past the ellipsis. Select a skill to read it in full. Agent-filtered search includes apps with detected links to the skill.
 
-**Available to 4 agents** means SOPs found the skill in four app folders. Each app counts once, whether it links to the shared folder or has a verified copy. A selection in a draft only counts after the copy is in place.
+The count in the Skills header shows availability on this computer, for example “4 agents on this Mac”. Each app with a matching shared link or a verified managed copy counts once. Pending changes, broken links and links to other skills are excluded.
 
-[![Skills library with Pull request review selected, showing when to use it and the review steps](skills.jpg)](skills.jpg)
+[![Skills library with Scene builder selected and its shot list open](skills.jpg)](skills.jpg)
 
-Choose **Available to 4 agents** to see their names. The agents under **Already linked** read the same files. Applying edits updates the skill for all of them, even when you skip their app updates. SOPs leaves these links in place. If other apps can receive a copy, choose them under **Copies managed by SOPs**.
+Select the count to open **Where it’s available**. Select a local app to see its shared link or managed copy. You can stage adding or removing an eligible managed copy in a local draft. Review and apply the draft to change app files. SOPs keeps external links intact. Saving edits to a shared skill updates the files those links point to.
 
-[![Skill settings showing existing links for Antigravity, Claude Code, Codex and Pi](skill-links.jpg)](skill-links.jpg)
+Open **Manage files** to rename the skill, add or remove a file, or see file locations. Skill contents stay together in their own folder.
+
+[![Four apps on this Mac and one on Office have Scene builder. Selecting Codex on Office offers to request a copy.](skill-links.jpg)](skill-links.jpg)
+
+Turn on [Share skill availability](../preview.md#skill-availability) on each computer you want to see. Select a computer below the second screen. Checks show verified links and copies, a plus offers a copy, and a clock marks a pending change. Missing reports show **Unknown**. Older reports show **Last known**.
+
+You can request that another computer add or remove a managed copy. Review is required on that computer before any app files can change. The request carries no skill files, leaves workspace access intact and makes no file changes on its own.
+
+[![Office can decline Cedar’s request or add it to a draft for local review](skill-request.jpg)](skill-request.jpg)
 
 ## One agent on one computer
 

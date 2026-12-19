@@ -21,6 +21,7 @@ pub struct Skill {
     pub path: PathBuf,
     pub files: Vec<String>,
     pub apps: BTreeSet<String>,
+    pub applied_apps: BTreeSet<String>,
     pub available_apps: BTreeSet<String>,
     pub edited: bool,
     pub rename_origin: Option<String>,
@@ -242,7 +243,7 @@ impl Workspace {
     fn ensure_separate_copy(&self, agent: &Agent, id: &str) -> Result<()> {
         ensure!(
             !self.has_shared_link(agent, id),
-            "{} already reads {id} directly. Open skill settings and clear the duplicate selection.",
+            "{} already reads {id} directly. Open availability and clear the duplicate selection.",
             agent.name
         );
         Ok(())
@@ -268,6 +269,27 @@ impl Workspace {
                 self.managed_copy_status(&folder.join(id).join("SKILL.md"))
                     == Some(CopyStatus::Managed)
             })
+    }
+
+    pub(crate) fn applied_skill_status(&self, agent: &Agent, id: &str) -> Option<CopyStatus> {
+        let folder = agent.skills.as_ref()?;
+        let path = folder.join(id);
+        let vacant = match fs::symlink_metadata(&path) {
+            Ok(entry) => entry.is_dir() && empty_folder(&path),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        };
+        if vacant {
+            return (agent.enabled
+                && check_path(&path).is_ok()
+                && (agent.create_dirs || folder.is_dir()))
+            .then_some(CopyStatus::Missing);
+        }
+        let location = SkillLocation {
+            agent: Some(agent),
+            name: agent.name.clone(),
+            folder: folder.clone(),
+        };
+        Some(self.inspect_copy(&location, id, true).status)
     }
 
     fn inspect_copy(&self, location: &SkillLocation<'_>, id: &str, shared: bool) -> CopyInfo {
@@ -386,6 +408,7 @@ impl Workspace {
                 || ledger.link_drafts.contains_key(&id);
             let mut local = copies.remove(&id).unwrap_or_default();
             let apps = self.link_targets(&id);
+            let applied_apps = ledger.links.get(&id).cloned().unwrap_or_default();
             let available_apps = local
                 .iter()
                 .filter(|copy| matches!(copy.status, CopyStatus::SharedLink | CopyStatus::Managed))
@@ -399,7 +422,7 @@ impl Workspace {
                             app: Some(app.clone()),
                             location: agent.name.clone(),
                             path,
-                            status: if ledger.link_drafts.contains_key(&id) {
+                            status: if !applied_apps.contains(app) {
                                 CopyStatus::Planned
                             } else {
                                 CopyStatus::Missing
@@ -420,6 +443,7 @@ impl Workspace {
                 description,
                 files,
                 apps,
+                applied_apps,
                 available_apps,
                 edited,
                 rename_origin: self.rename_original(&id).map(str::to_string),
@@ -626,6 +650,7 @@ impl Workspace {
     pub fn proposed_copies(
         &self,
         targets: &BTreeSet<String>,
+        only: Option<&str>,
     ) -> Result<BTreeMap<PathBuf, (String, String)>> {
         let mut desired = BTreeMap::new();
         let ledger = &self.state.ledger;
@@ -633,6 +658,7 @@ impl Workspace {
             .links
             .keys()
             .chain(ledger.link_drafts.keys())
+            .filter(|id| only.is_none_or(|wanted| wanted == id.as_str()))
             .collect::<BTreeSet<_>>();
         for id in names {
             let mut apps = self.link_targets(id);

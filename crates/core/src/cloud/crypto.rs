@@ -284,6 +284,8 @@ mod tests {
             device: "d48acb55-e976-4612-990a-8e8baaf89692".into(),
             pending: false,
             applied: None,
+            skill_reporting: false,
+            withdrawing_skill_report: false,
         };
         let original = Credentials(Zeroizing::new(vec![7; 64]));
         let (invitation, wrapped) = original.invitation(&entry)?;

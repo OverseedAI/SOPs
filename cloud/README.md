@@ -10,6 +10,8 @@ The [desktop and CLI client](../crates/core/src/cloud/mod.rs) keeps a workspace 
 
 PostgreSQL sees opaque identifiers, membership and owner flags, token hashes, invitation state, request IDs, version numbers, times and sizes. The HTTPS endpoint handles bearer credentials and invitation codes. Disable body and authorization logging at proxies. Anyone controlling an enrolled computer can read all published history and publish another version. This design relies on the service for ordering and access control. It does not provide independent author signatures or protection against all forms of server rollback.
 
+[Skill availability](../docs/preview.md#skill-availability) is opt-in on each computer. The client encrypts a report of app identifiers, display names and placement states for approved skills. Reports and requests use separate authenticated contexts and never enter version history. Only the sender and recipient can retrieve a request through the API. The service sees routing identifiers and the decision. A reviewed request can produce a local draft. The receiving computer separately reviews and applies its own files.
+
 An operator issues one initial owner credential. The first computer generates the workspace key locally. For later invitations, the client generates a separate key to encrypt a copy of the workspace key. The one-use file holds that wrapping key, the server origin, workspace ID and an authorization code. The service holds the encrypted copy and a code hash. Enrollment consumes the invitation. Cancellation or consumption clears the encrypted copy. Treat the file like a password.
 
 A normal invitation lasts 15 minutes. A one-use recovery file adds another owner and lasts one year. Each workspace allows 32 outstanding invitations including at most one recovery file. The initial owner file is different. It remains usable until claimed or withdrawn from the service configuration. It cannot recover an existing workspace. Remove an unused hash to cancel an initial invitation.
@@ -60,6 +62,8 @@ With those two disposable profiles, confirm the first publish and receive establ
 Stop the server with Ctrl+C in the first terminal. Run `"${compose[@]}" down`. Only for a disposable trial, add `--volumes` to delete its test database. Remove the trial folder after stopping all clients. The Docker build runs the fast Go tests. The manual walkthrough stays outside the automated suite.
 
 ## Deploy on DigitalOcean
+
+For an existing pilot, apply the current [schema.sql](schema.sql) as the database owner before deploying the new image. It adds the report and request tables and grants the service scoped access. Previous images ignore these tables. Clients connected to older servers can still manage local copies. Reporting requires the `skills` capability in the status response.
 
 Use a separate project and a dedicated managed PostgreSQL 17 cluster. The [example App Platform spec](digitalocean.example.yaml) uses one small service and an existing cluster in the same region and VPC. Review the cost before provisioning. Keep rendered specs, access files, certificate material and database credentials outside the checkout.
 
@@ -113,5 +117,13 @@ The API uses JSON. Except for health, opening an invitation and enrollment, call
 | `GET /v1/versions?before=N` | Read up to 30 history entries, newest first. Omit the parameter for the latest page. |
 | `GET /v1/versions/{number}` | Retrieve an encrypted version. |
 | `POST /v1/versions` | Append a version. HTTP 409 requires another review. |
+| `GET /v1/skills` | Read up to 64 latest peer reports and this computer’s requests for the current version. |
+| `POST /v1/skills` | Replace this computer’s encrypted report for the current version and read the same activity. |
+| `DELETE /v1/skills` | Withdraw this computer’s report and requests. Revoking a computer also clears both. |
+| `POST /v1/skill-requests` | Request a copy change on an active peer with a current report less than 15 minutes old. |
+| `POST /v1/skill-requests/{id}` | The target records a pending request as reviewed or declined. |
+| `DELETE /v1/skill-requests/{id}` | The sender cancels a pending request or dismisses a response. |
+
+Each computer has at most one report of up to 64 KiB. Reports disappear from reads after seven days. Requests are limited to 2 KiB each and 128 per workspace. They expire when the version changes or after 24 hours. The next successful report or request submission removes expired rows. Earlier database backups can still contain them.
 
 Each version can contain up to 256 text files, 2 MiB per file and 6 MiB for the serialized snapshot before encryption. Each workspace is capped at 10,000 versions or 512 MiB of encrypted payloads. Limits reject new writes. They never prune older versions. This is a single-service, single-database pilot. Run a separate operational and security review before opening it to public registration.

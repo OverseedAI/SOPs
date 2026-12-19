@@ -17,18 +17,20 @@ const verbs: Record<Action,string> = {
   restore: 'Restore these files',
 }
 
-export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}) {
-  const {setup, show, draft, reload, notify, info, flow} = useDesk()
+export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Action, receipt?:string, copiesFor?:string}) {
+  const {setup, show, draft, reload, notify, info, flow, page, sync} = useDesk()
   const enabled = setup.agents.filter(a => a.enabled)
-  const [targets,setTargets] = useState<string[]>(action === 'restore' ? [] : enabled.map(a=>a.id))
+  const [copiesFor] = useState(() => requested ?? (page==='skills' && action==='apply' &&
+    setup.linkDrafts.length===1 && !setup.drafts.length && !draft.doc?.dirty ? setup.linkDrafts[0] : undefined))
+  const [targets,setTargets] = useState<string[]>(action === 'restore' || copiesFor ? [] : enabled.map(a=>a.id))
   const replacements = useReplacements()
   const nextDecision = useRef<HTMLDivElement>(null)
-  const options:Options = {action,receipt,targets,overwrite:replacements.overwrite}
+  const options:Options = {action,receipt,copiesFor,targets,overwrite:replacements.overwrite}
   const {data:plan,busy,error,refresh} = useLoad(async () => {
     const next = await call('review',{options})
     replacements.verify(next.changes)
     return next
-  },[action,receipt,targets,replacements.overwrite])
+  },[action,receipt,copiesFor,targets,replacements.overwrite])
   const operation = useAction()
   const locked = busy || operation.busy
   const repairs = plan?.changes.filter(change => change.kind === 'output' &&
@@ -53,15 +55,19 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
     await reload()
     await draft.refresh()
     show()
-    notify(plan.autoShare.length ? 'Saved here. Changes are queued for private sync.' :
+    notify(copiesFor ? 'Updated skill availability on this '+info.platform+'.' :
+      plan.autoShare.length ? 'Saved here. Changes are queued for private sync.' :
       action === 'apply' && !targets.length ? 'Saved the setup files locally.' : result.result)
+    if (copiesFor && setup.cloud?.skillReporting && setup.sync?.enabled) void sync.skills.refresh(true)
   })
-  const canPublish = setup.cloud && !setup.cloud.pending && action === 'apply'
+  const canPublish = setup.cloud && !setup.cloud.pending && action === 'apply' && !copiesFor
   const hasChanges = !!plan && (plan.changes.length > 0 || plan.links.length > 0 || plan.retained.length > 0)
   const sharing = info.computers.filter(c=>c.sending)
-  const showApps = action !== 'restore'
-  return <Dialog title={titles[action]} close={close} wide error={operation.error || error}
-    intro={action === 'apply' ? 'Review your edits and choose which apps to update. SOPs backs up files before replacing them.' :
+  const showApps = action !== 'restore' && !copiesFor
+  const agentName = (id:string) => setup.agents.find(a=>a.id===id)?.name ?? id
+  return <Dialog title={copiesFor ? 'Review skill copies' : titles[action]} close={close} wide error={operation.error || error}
+    intro={copiesFor ? 'Only the listed copies on this '+info.platform+' will change. Your shared skill, instructions and other drafts stay as they are.' :
+      action === 'apply' ? 'Review your edits and choose which apps to update. SOPs backs up files before replacing them.' :
       'SOPs keeps a new backup before restoring.'}
     actions={<>
       {canPublish && !hasChanges && !blocked && !busy && !error &&
@@ -72,7 +78,7 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
       {error || operation.error ? <button className="button primary" disabled={locked} onClick={retry}>Refresh review</button> :
         (hasChanges || busy) && <button className="button primary" onClick={confirm} disabled={locked || !hasChanges || blocked}>
           {operation.busy ? 'Saving…' : plan?.autoShare.length ? targets.length ? 'Apply and sync' : 'Save and sync' :
-            action === 'apply' && !targets.length ? 'Save setup files' : verbs[action]}</button>}
+            showApps && !targets.length ? 'Save setup files' : verbs[action]}</button>}
     </>}>
     {!!plan?.autoShare.length && !error && <div className="note-box mini-stack">
       <strong>These edits will be shared with your workspace</strong>
@@ -126,7 +132,7 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
       </div>)}
       {plan.links.length > 0 && <div className="stack note-box">
         <h3>Copies managed by SOPs</h3>
-        {plan.links.map(link => <p key={link.skill}><strong>{link.skill}</strong> · {link.before.join(', ') || 'No apps'} → {link.after.join(', ') || 'No apps'}</p>)}
+        {plan.links.map(link => <p key={link.skill}><strong>{link.skill}</strong> · {link.before.map(agentName).join(', ') || 'No apps'} → {link.after.map(agentName).join(', ') || 'No apps'}</p>)}
         {showApps && <small>Unchecked apps keep their current files.</small>}
       </div>}
       {!hasChanges && !blocked && <div className="note-box">
@@ -135,11 +141,11 @@ export function ReviewPanel({action, receipt}: {action: Action, receipt?:string}
       {!!files.length && <div className="divided">
         {files.map((change,index) => <div className="stack" key={change.path}>
           <h3>{change.kind === 'source' ? sourceTitle(change.id,setup,info.platform) :
-            change.kind === 'output' ? 'Generated instructions for ' + (setup.agents.find(a=>a.id===change.id)?.name ?? change.id) : 'Linked skill file'}</h3>
+            change.kind === 'output' ? 'Generated instructions for ' + agentName(change.id) : 'Skill file for '+agentName(change.id)}</h3>
           <FileChange change={change} expanded={index === 0}/>
         </div>)}
       </div>}
-      {action === 'apply' && sharing.length > 0 && <p className="note-box">
+      {showApps && sharing.length > 0 && <p className="note-box">
         Nearby computers receive changes when you <button className="link" onClick={() => show({type:'computers'})}>publish from Computers</button>.
       </p>}
       {setup.external && files.some(change => change.kind === 'source') && <p className="note-box">This changes your existing setup folder. Other tools that sync it may share these changes.</p>}

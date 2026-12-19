@@ -14,7 +14,7 @@ export function Panels() {
   const {panel} = useDesk()
   if (!panel) return null
   switch (panel.type) {
-    case 'review': return <ReviewPanel action={panel.action} receipt={panel.receipt}/>
+    case 'review': return <ReviewPanel action={panel.action} receipt={panel.receipt} copiesFor={panel.copiesFor}/>
     case 'agents': return <Agents/>
     case 'cloud': return <CloudPanel publish={panel.publish}/>
     case 'computers': return <Computers/>

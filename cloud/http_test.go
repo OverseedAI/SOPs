@@ -84,14 +84,38 @@ func TestBearerAuthentication(t *testing.T) {
 
 func TestUnauthorizedResponse(t *testing.T) {
 	svc := service{requests: make(chan struct{}, 1)}
-	resp := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/v1/versions/1", nil)
-	req.Header.Set("Origin", "https://example.test")
-	svc.ServeHTTP(resp, req)
-	if resp.Code != 401 || resp.Body.String() != "{\"error\":\"unauthorized\"}\n" ||
-		resp.Header().Get("Cache-Control") != "no-store, private" ||
-		resp.Header().Get("WWW-Authenticate") != "Bearer" ||
-		resp.Header().Get("Access-Control-Allow-Origin") != "" {
-		t.Fatalf("unexpected response: %d %v %s", resp.Code, resp.Header(), resp.Body)
+	for _, route := range []string{"/v1/versions/1", "/v1/skills", "/v1/skill-requests", "/v1/skill-requests/1"} {
+		resp := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, route, nil)
+		req.Header.Set("Origin", "https://example.test")
+		svc.ServeHTTP(resp, req)
+		if resp.Code != 401 || resp.Body.String() != "{\"error\":\"unauthorized\"}\n" ||
+			resp.Header().Get("Cache-Control") != "no-store, private" ||
+			resp.Header().Get("WWW-Authenticate") != "Bearer" ||
+			resp.Header().Get("Access-Control-Allow-Origin") != "" {
+			t.Fatalf("%s: unexpected response: %d %v %s", route, resp.Code, resp.Header(), resp.Body)
+		}
+	}
+}
+
+func TestSkillPayloadBoundaries(t *testing.T) {
+	for _, test := range []struct {
+		version     string
+		size, limit int
+		want        error
+	}{
+		{"1", reportLimit, reportLimit, nil},
+		{"1", requestLimit + 1, requestLimit, errTooLarge},
+		{"1", 39, reportLimit, errInvalid},
+		{"0", 40, requestLimit, errInvalid},
+	} {
+		encoded := base64.StdEncoding.EncodeToString(make([]byte, test.size))
+		body := `{"version":` + test.version + `,"payload":"` + encoded + `"}`
+		req := httptest.NewRequest(http.MethodPost, "/v1/skills", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		_, _, err := readSkillPayload(httptest.NewRecorder(), req, test.limit, map[string]any{})
+		if err != test.want {
+			t.Fatalf("version %s, size %d: got %v, want %v", test.version, test.size, err, test.want)
+		}
 	}
 }

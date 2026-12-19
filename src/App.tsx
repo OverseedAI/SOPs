@@ -206,7 +206,10 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
   const context:Desk = {
     ...actions, setup, sync, page, pageTo, panel, show, source, editor, focusRequest, draft,
     agent, host: host || setup.host, target: (a,h) => {setAgent(a);setHost(h)},
-    changes,revision, review: (action = 'apply') => task(async () => { await draft.save(); show({type:'review', action}) }),task
+    changes,revision, review: (action = 'apply',copiesFor) => task(async () => {
+      await draft.save()
+      show({type:'review', action, copiesFor})
+    }),task
   }
   return <DeskContext.Provider value={context}>
     <div className={os}>
@@ -244,7 +247,10 @@ function Toolbar({updates}: {updates: ReturnType<typeof useAppUpdates>}) {
     <Brand/>
     <nav aria-label="Workspace" className="tabs">
       <button aria-current={page !== 'skills' ? 'page' : undefined} onClick={() => pageTo('instructions')}>Instructions</button>
-      <button aria-current={page === 'skills' ? 'page' : undefined} onClick={() => pageTo('skills')}>Skills</button>
+      <button aria-current={page === 'skills' ? 'page' : undefined} onClick={() => pageTo('skills')}>Skills
+        {sync.skills.incoming.length > 0 && <> <span className="badge">{sync.skills.incoming.length}
+          <span className="sr">{sync.skills.incoming.length===1 ? ' skill request' : ' skill requests'}</span></span></>}
+      </button>
     </nav>
     <div className="end update-controls">
       <UpdateButton updates={updates}/>

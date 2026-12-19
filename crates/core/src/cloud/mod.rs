@@ -1,9 +1,14 @@
 pub(crate) mod automatic;
 mod crypto;
 mod http;
+mod skills;
 mod versions;
 
 pub use automatic::{preferences, set_automatic, sync, Preferences, SyncReport, SyncState};
+pub use skills::{
+    request_skill, resolve_skill_request, set_skill_reporting, skill_activity, RequestReview,
+    SkillActivity, SkillChange, SkillDecision,
+};
 pub use versions::{choices, history, publish, receive, version, Publication, Version};
 
 use crate::{
@@ -35,6 +40,10 @@ pub struct Connection {
     pub device: String,
     pub pending: bool,
     pub applied: Option<u64>,
+    #[serde(default)]
+    pub skill_reporting: bool,
+    #[serde(default)]
+    pub withdrawing_skill_report: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -75,6 +84,7 @@ pub struct Status {
     pub applied: Option<u64>,
     pub devices: Vec<Device>,
     pub invites: Vec<Invite>,
+    pub skills: bool,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +95,8 @@ struct RemoteStatus {
     head: u64,
     devices: Vec<RemoteDevice>,
     invites: Vec<Invite>,
+    #[serde(default)]
+    skills: bool,
 }
 
 #[derive(Deserialize)]
@@ -167,6 +179,8 @@ pub fn join(profile: &Profile, code: &str, name: &str) -> Result<Connection> {
                 device: Uuid::new_v4().to_string(),
                 pending: true,
                 applied: None,
+                skill_reporting: false,
+                withdrawing_skill_report: false,
             };
             let wrapped = invite
                 .key
@@ -290,6 +304,7 @@ impl<'a> Session<'a> {
             applied: conn.applied,
             devices,
             invites: remote.invites,
+            skills: remote.skills,
         })
     }
 }

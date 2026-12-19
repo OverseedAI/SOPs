@@ -176,6 +176,12 @@ func authorizedRoute(path, method string) (endpoint, string) {
 	switch {
 	case path == "/v1/status":
 		return status, http.MethodGet
+	case path == "/v1/skills":
+		return skillReports, "GET, POST, DELETE"
+	case path == "/v1/skill-requests":
+		return requestSkill, http.MethodPost
+	case strings.HasPrefix(path, "/v1/skill-requests/"):
+		return resolveSkillRequest, "POST, DELETE"
 	case path == "/v1/invites":
 		return createInvite, http.MethodPost
 	case strings.HasPrefix(path, "/v1/invites/"):

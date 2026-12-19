@@ -4,7 +4,7 @@
 
 Use a copy of the sample folder and fictional instructions for this preview. The local builds have no publisher signature. Public distribution is pending publisher signing. A 0.1.0 installation needs one manual upgrade to get the updater.
 
-[What’s new in the 0.3.0-preview.6 local preview](releases/0.3.0-preview.6.md)
+[What’s new in the 0.3.0-preview.7 local preview](releases/0.3.0-preview.7.md)
 
 ## Update SOPs
 
@@ -53,8 +53,18 @@ Switching previews leaves the draft in its original file. **Back to editor** ret
 - **Manage → Connected apps** starts with all apps off in a new setup. Check each destination before connecting it. The built-in choices are Claude Code, Codex, Pi, OpenCode, Antigravity and Hermes. **Add another app** works for apps that read a Markdown file at a known location. For other apps, use **Export a copy**.
 - **Review changes** lets you uncheck a connected app for this save. If Codex needs a decision, you can also choose **Skip Codex this time**. With multiple apps selected, choose **Skip all apps** to clear the selection. With none selected, **Save setup files** saves your edits to the setup folder and leaves app files as they are.
 - Use the footer link, such as **1 file needs a decision**, to jump to the first issue or file that needs a decision. Compare the changes or choose **Keep individual lines in a draft** to save part of an existing file. To replace it, check **Back up and replace the Codex instructions** before choosing **Apply locally**. SOPs backs up the original first. Find the backup in **Manage → History and recovery**.
-- **Skills** detects links to the exact shared skill even when SOPs does not manage an app’s instructions. **Available to N agents** counts apps with a matching link or a verified SOPs-managed copy once each. Pending selections do not count. Unrelated or broken links still need attention and are excluded. Agent-filtered search includes the detected links.
-- **Skills** supports editing, importing a folder and choosing which apps receive copies. Review the files before enabling a skill. The preview manages text files and leaves modified local copies in place when unlinking. Renaming a previously applied skill can leave separate removal and creation drafts. Check both entries when discarding the rename.
+
+### Skills
+
+The count in the Skills header shows availability on this computer, for example “4 agents on this Mac”. Each app with a matching shared link or a verified managed copy counts once. Pending changes, broken links and links to other skills are excluded.
+
+Select the count or **Choose agents** to open **Where it’s available**. A check means the app has the skill, a plus means you can add a copy, and a clock means a change is pending. Select an app to see how it gets the skill. **Show file locations** reveals the folders on this computer.
+
+For a managed copy, choose **Add to draft** or **Draft removal**. You can undo either change before applying it. Choose **Review changes** in the sidebar to review just that skill’s copy changes. If you’ve edited the skill itself, review the edits together. **Apply locally** backs up the affected files. Existing links stay in place and read edits directly from the shared skill folder.
+
+Open **Manage files** to rename the skill, add or remove a file, or see file locations. Skill contents stay together in their own folder.
+
+Agent-filtered search includes detected shared links. Skills also supports importing a folder. Review the files before enabling a skill. SOPs manages text files and leaves modified local copies in place when unlinking. Renaming a previously applied skill can leave separate removal and creation drafts. Check both entries when discarding the rename.
 
 Compatible [agents-config](https://github.com/OverseedAI/agents-config) setups retain their [source order](specs/desktop.md#where-a-rule-lives). A recognized `shared/coding-memory/instructions.md` policy adds a separate layer for coding apps. In that mode OpenCode gets only the policy and Hermes skips it. **Manage → Memory and settings** shows supported diagnostics. It does not edit memory settings or display saved memories. Some older setups open read-only and can export a new setup containing the shared document.
 
@@ -82,6 +92,16 @@ Use Private sync for shared history and computers on different networks. Your se
 3. On the first computer, use **Review changes** to confirm **Apply locally** or **Save setup files** if no apps are selected. Return to **Manage → Private sync** and choose **Publish first version**. Review the files, who can read them and which enabled, verified managed apps can receive automatic updates here. Check **Version history** before retrying a failed or interrupted publication.
 4. To add a computer, choose **Invite a computer** and transfer the single-use file privately. It expires in 15 minutes. On that computer, follow step 1. **Computers and access** lets an owner cancel unused files and remove computers. Removing access leaves existing local copies and keys on that computer.
 5. On the receiving computer, open **Review update**. Read the proposed changes and choose the apps to update. Use the footer link to jump to a decision, then approve any replacements you want. SOPs remembers the apps you chose for future updates. With no app selected, **Save instructions here** saves the setup sources and future automatic updates here affect only those sources. Other tools can still distribute saved edits in an existing setup folder.
+
+### Skill availability
+
+1. Share the skill’s `SKILL.md` through Private sync and review that version on the other computer. Select any companion files you want to share separately.
+2. On each computer you want others to see, open **Manage → Private sync** and turn on **Share skill availability**. It starts off. Workspace members can see app names and availability for shared skills. Reports exclude file locations, file contents, private skills and draft selections.
+3. In **Skills**, select the agent count. Choose the other computer by name below the second screen. **Unknown** means there’s no usable report for this skill. **Last known** marks an older version or a report at least 15 minutes old. Reports older than seven days disappear. Automatic sync refreshes reports while SOPs is open. Use **Refresh availability** for a manual check.
+4. Select an app on the other computer and choose **Request a copy…** or **Request removal…**. Check the app, computer and version, then choose **Send request**. Requests expire after 24 hours or when the workspace version changes. The sender can cancel a pending request.
+5. On the receiving computer, open **Skills → Review skill request**. Choose **Decline** or **Add to draft**. Review the changes and choose **Apply locally**. Only a fresh report confirms the new availability. A request carries no skill files and grants no workspace access.
+
+Turn off reporting to withdraw this computer’s report and requests. If offline, reporting stops here immediately. Automatic sync retries the withdrawal on reconnect. You can also choose **Retry withdrawal** in Private sync.
 
 ### Automatic sync
 
@@ -205,7 +225,7 @@ sopsctl preview --agent codex --here --sources --show-text
 sopsctl apply --agent codex --here --dry-run --json
 ```
 
-Use `sopsctl skills list --json` to see which agents have a skill on this computer. `availableApps` lists verified links and copies. `apps` keeps the SOPs copy selection, including pending edits. In a review, `sharedLinks` lists the agents that read each changed skill directly.
+Use `sopsctl skills list --json` to see which agents have a skill on this computer. `availableApps` lists verified links and copies. `appliedApps` lists the last saved selection for managed copies. `apps` includes pending selections. In a review, `sharedLinks` lists the agents that read each changed skill directly.
 
 JSON omits instruction text unless you explicitly add `--show-text`. Treat paths, names and any displayed text as private. After reviewing the plan, repeat the same target with its returned `reviewId`.
 
@@ -238,3 +258,21 @@ sopsctl cloud sync --yes
 For manual publish and receive, repeat the exact selection with `--confirm "$review_id"` after reviewing the dry run. A manual publication includes the shared file and only the extra paths named with `--include`. An omitted path can disappear from the next version. Review `removedPaths`. Without `--agent`, receive saves only the setup files and remembers that choice. A restore needs a version older than the latest.
 
 `cloud local` reports the saved connection and automatic sync preferences offline. `cloud status` includes those preferences alongside workspace status. `cloud automatic on` and `cloud automatic off` change the preference for this connection on this computer. `cloud sync --yes` runs one pass using the saved preference and prior review, then exits. It can publish queued edits or apply a clean incoming version. Only the open desktop app checks periodically.
+
+### Skill requests from the CLI
+
+Use `sopsctl cloud reporting on` to share availability on this computer, or `off` to withdraw it. Inspect other computers and requests with `sopsctl cloud skills --json`. To refresh your own report, use `sopsctl cloud skills --report`. These writes prompt for confirmation. Scripts can pass `--yes`.
+
+To request a copy, choose a device, version, skill and app from the report. Replace `add` with `remove` for a managed copy. Review the destination, then replace `--dry-run` with `--confirm` and the returned review ID.
+
+```sh
+sopsctl cloud request-skill --target "$device" --version "$version" --skill scene-builder --app codex add --dry-run
+```
+
+On the receiving computer, use the request ID and its `proof` from `cloud skills --json`. Choose `draft` or `decline`. The sender can use `cancel`. Applying a draft requires a separate review ID.
+
+```sh
+sopsctl cloud resolve-skill "$request" draft --confirm "$proof"
+sopsctl apply --copies-for scene-builder --here --dry-run
+sopsctl apply --copies-for scene-builder --here --confirm "$review_id"
+```
