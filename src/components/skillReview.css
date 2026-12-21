@@ -1,0 +1,81 @@
+.skill-review {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  container-type: inline-size;
+  min-width: 0;
+}
+.skill-review-heading, .skill-destination-toggle {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .85rem 1rem;
+}
+.skill-review-heading {
+  background: #f5f8f6;
+  border-radius: 10px 10px 0 0;
+}
+.skill-review-heading svg { color: var(--leaf); flex-shrink: 0; }
+.skill-review-heading small { margin-left: auto; flex-shrink: 0; }
+.skill-destination { border-top: 1px solid var(--line); }
+.skill-destination-toggle {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+}
+.skill-destination-toggle:hover { background: #f7faf8; }
+.skill-destination-toggle:focus-visible { outline-offset: -3px; }
+.skill-file-counts { display: flex; flex-wrap: wrap; gap: .2rem .75rem; color: var(--soft); }
+.skill-disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  font-weight: 580;
+  color: var(--leaf);
+}
+.skill-destination-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.skill-library-only { padding: 0 1rem .9rem; color: var(--soft); font-size: .8125rem; }
+.skill-browser {
+  display: grid;
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+  gap: .9rem;
+  padding: .15rem 1rem 1rem;
+  --browser-height: clamp(13rem, 40vh, 23rem);
+}
+.skill-browser.single { grid-template-columns: minmax(0, 1fr); }
+.skill-browser-nav, .skill-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  min-height: 0;
+  max-height: var(--browser-height);
+}
+.skill-browser-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-right: .25rem;
+}
+.skill-browser-list label {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  padding: .48rem .55rem;
+  gap: .45rem;
+  cursor: pointer;
+  border-radius: 6px;
+  color: var(--soft);
+  font-size: .8125rem;
+}
+.skill-browser-list label:hover { background: var(--side); }
+.skill-browser-list label.selected { background: var(--wash); color: var(--leaf); font-weight: 600; }
+.skill-browser-list label:focus-within { outline: 2px solid var(--leaf); outline-offset: -2px; }
+.skill-browser-list svg { flex: none; margin-top: 2px; }
+.skill-comparison-path { overflow-wrap: anywhere; overflow: auto; flex-shrink: 0; max-height: 5rem; }
+.skill-comparison-path strong { padding-right: .25rem; }
+.skill-comparison > .stack { overflow: auto; }
+@container (max-width: 36rem) {
+  .skill-destination-toggle { grid-template-columns: minmax(0, 1fr) auto; row-gap: .15rem; }
+  .skill-file-counts { grid-row: 2; font-size: .8125rem; }
+  .skill-disclosure { grid-column: 2; grid-row: 1 / 3; }
+  .skill-browser { grid-template-columns: minmax(0, 1fr); }
+  .skill-browser-nav { max-height: 10rem; }
+}

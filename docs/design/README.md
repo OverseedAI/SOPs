@@ -24,7 +24,7 @@ Use **Manage → Check for app updates** for the version, release channel and do
 
 Choose **Add → Import from GitHub** and paste a public repository, folder or `SKILL.md` link. When SOPs finds several skills, a list of folders appears. Choose one and select **Import as draft**. The editor opens the imported instructions. **Choose agents** lets you add a managed copy before reviewing the files. **Add → New skill or local folder** also works offline.
 
-For more than five files, one file picker and a count replace the row of file buttons. Text opens in the editor. Media opens a read-only view with the size and checksum. Review lists the paths and expands comparisons on demand.
+For more than five files, one file picker and a count replace the row of file buttons. Text opens in the editor. Media opens a read-only view with the size and checksum. Review groups file changes under the skill name. Open a destination to inspect individual files.
 
 The sidebar shows one line of each description. Search includes the entire description, even the words past the ellipsis. Select a skill to read it in full. Agent-filtered search includes apps with detected links to the skill.
 
@@ -73,6 +73,14 @@ Some setups include a coding memory policy. When OpenCode receives just the poli
 [Review what happens when you publish](../specs/desktop.md#review-and-distribute)
 
 ## Review changes
+
+A skill appears once, with a row for the shared library and each app copy that will change. The counts separate new, updated and removed files. When importing just to the library, **Save to library** makes the destination clear. Use **Choose agents** in Skills to draft app copies.
+
+[![A new skill with 257 files and no app copies](review-skill.png)](review-skill.png)
+
+Choose **View files** to see a folder’s contents. Find a file by name or path, then use the arrow keys in the list to compare one file at a time. The list moves above the comparison on narrow screens. **Hide files** returns to the summary.
+
+[![The file picker and SKILL.md preview for Scene builder](review-files.png)](review-files.png)
 
 If the Codex file needs a decision, choose **Skip Codex this time** or uncheck Codex to keep its current file for this save. With multiple apps selected, **Skip all apps** clears the selection. Choose **Save setup files** when no apps are selected.
 
