@@ -27,6 +27,7 @@ Already use `agents-config`? [Open your existing folder](docs/preview.md#use-an-
 | --- | --- |
 | Instructions everyone should follow | **Instructions** opens the complete shared Markdown document. |
 | One app or one computer | Choose a row such as **Codex on this Mac only**. Empty rows open a new draft. |
+| A skill from GitHub | Open [**Skills → Add → Import from GitHub**](docs/preview.md#skills) or [ask an agent to install it](docs/preview.md#install-a-skill-with-an-agent). |
 | A reusable workflow | In **Skills**, select the agent count to see which apps use a skill on this computer and [compare another computer](docs/preview.md#skill-availability). |
 | A request you use occasionally | Save it in [**Prompts**](docs/preview.md#saved-prompts). Copy it or open a draft when you need it. It stays out of your agents’ skills and instructions. |
 | Computers on different networks | **Manage → Private sync** lets invited computers publish, compare and restore shared versions. |

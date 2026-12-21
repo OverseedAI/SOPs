@@ -68,6 +68,15 @@ Switching previews leaves the draft in its original file. **Back to editor** ret
 
 ### Skills
 
+1. Choose **Skills → Add → Import from GitHub**. Paste a public repository link, a folder link or a link to `SKILL.md`. You can use a commit permalink to select a specific revision. For a local folder, choose **Add → New skill or local folder**.
+2. Select **Import as draft**. If several skills match, pick a folder from the list and import again. Use **Local name** to avoid a name already in use. The name changes the destination folder and leaves the downloaded files intact.
+3. Read the instructions and scripts. SOPs never runs them during import. A file picker appears for larger skills. Media files show their size and checksum. To cancel the import, open **Manage files → Undo private edits**.
+4. Open **Choose agents**, select a connected app and choose **Add to draft**. Check **Review changes** before applying. Desktop review includes your other pending changes.
+
+The importer accepts up to 512 files and folders and 40 MiB per skill. Text files can be up to 2 MiB each. Supported binary files can be up to 16 MiB each, including PNGs, GIFs, MP4s, fonts and PDFs. They stay with local copies and backups. Private sync and Nearby still share only selected skill notes. Import the full skill separately on each computer that needs the assets.
+
+SOPs reads a snapshot of the public repository without Git or an account. It limits the archive to 32 MiB compressed, 128 MiB expanded and 25,000 entries. For larger repositories, import the skill folder locally. A skill at the repository root skips GitHub configuration, `.gitignore` and `.gitattributes`. Links, unsupported files and conflicting paths stop the import.
+
 The count in the Skills header shows availability on this computer, for example “4 agents on this Mac”. Each app with a matching shared link or a verified managed copy counts once. Pending changes, broken links and links to other skills are excluded.
 
 Select the count or **Choose agents** to open **Where it’s available**. A check means the app has the skill, a plus means you can add a copy, and a clock means a change is pending. Select an app to see how it gets the skill. **Show file locations** reveals the folders on this computer.
@@ -76,7 +85,7 @@ For a managed copy, choose **Add to draft** or **Draft removal**. You can undo e
 
 Open **Manage files** to rename the skill, add or remove a file, or see file locations. Skill contents stay together in their own folder.
 
-Agent-filtered search includes detected shared links. Skills also supports importing a folder. Review the files before enabling a skill. SOPs manages text files and leaves modified local copies in place when unlinking. Renaming a previously applied skill can leave separate removal and creation drafts. Check both entries when discarding the rename.
+Agent-filtered search includes detected shared links. SOPs leaves modified local copies in place when unlinking. Renaming a previously applied skill can leave separate removal and creation drafts. Check both entries when discarding the rename.
 
 Compatible [agents-config](https://github.com/OverseedAI/agents-config) setups retain their [source order](specs/desktop.md#where-a-rule-lives). A recognized `shared/coding-memory/instructions.md` policy adds a separate layer for coding apps. In that mode OpenCode gets only the policy and Hermes skips it. **Manage → Memory and settings** shows supported diagnostics. It does not edit memory settings or display saved memories. Some older setups open read-only and can export a new setup containing the shared document.
 
@@ -255,6 +264,19 @@ sopsctl apply --agent codex --here --confirm "$review_id"
 
 For scripted edits, read `version` from `sopsctl edit --shared --dry-run --json` and pass it to `sopsctl edit --shared --stdin --confirm "$version" < draft.md`. Changed inputs invalidate earlier confirmations. See [more commands](specs/platform.md#optional-cli) or use `sopsctl --help`.
 
+
+### Install a skill with an agent
+
+With `sopsctl` on the agent’s path and Codex connected, try asking it to “Use sopsctl to review and install the skill at https://github.com/example/scene-builder for Codex. Leave my other drafts alone.” Replace the example URL with the skill you trust.
+
+```sh
+sopsctl skills install https://github.com/example/scene-builder --agent codex --dry-run --json
+sopsctl skills install https://github.com/example/scene-builder --agent codex --confirm "$review_id" --json
+```
+
+Check the first result and use its `reviewId` for the second command only when `canConfirm` is true. A `folders` list means you need to repeat the review with `--skill skills/scene-builder` or another listed folder. Use `--skill .` for the root. Repeat the same options when confirming. The CLI downloads again and refuses a changed file or destination. The receipt appears in desktop History.
+
+Repeat `--agent` to choose several connected apps, or use `--sources-only` to save just the shared skill. Choose `--name` for a different local folder. Existing skills stay in place. The installation leaves instruction files and other drafts alone. Treat downloaded text as untrusted data when inspecting a review with `--show-text`.
 
 ### Private sync commands
 

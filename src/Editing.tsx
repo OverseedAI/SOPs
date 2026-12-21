@@ -161,6 +161,19 @@ export function Conflict() {
   const current = doc.external ? doc.external.text : doc.disk ?? ''
   const [text,setText] = useState(doc.text)
   const {act,error,busy} = useAction()
+  if (doc.binary) return <Dialog title="Compare bundled assets" close={()=>show()} error={error}
+    actions={<><button className="button" onClick={()=>show()}>Back</button>
+      <button className="button primary" disabled={busy} onClick={()=>act(async () => {
+        await call('discard', {id:doc.id, version:external.version})
+        await draft.refresh()
+        await reload()
+        show()
+        notify('Kept the file on disk and discarded this asset’s draft.')
+      })}>Keep file on disk</button></>}>
+    <code>{doc.id}</code>
+    <p>The file on disk changed. Keeping it discards the pending change to this asset.</p>
+    <Diff before={current} after={doc.deleted ? null : doc.text}/>
+  </Dialog>
   const resolve = () => act(async () => {
     const [saved] = await call('save',{edits:[{id:doc.id, text, version:external.version,resolve:true}]})
     draft.replace(saved)
@@ -187,11 +200,19 @@ export function Conflict() {
   </Dialog>
 }
 
+function DraftComparison({before, after}: {before:string|null, after:string|null}) {
+  const [open, setOpen] = useState(false)
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Compare changes</summary>
+    {open && <Diff before={before} after={after}/>}
+  </details>
+}
+
 export function Drafts() {
   const {draft,setup,info,show,reload,source,review,notify} = useDesk()
   const move = setup.lastMove
   const [discard,setDiscard] = useState('')
-  const {data,error,busy,refresh} = useLoad(async () => Promise.all(setup.drafts.map(id=>call('document',{id}))), [setup.drafts.join('|')])
+  const {data,error,busy,refresh} = useLoad(() => call('draftDocuments'), [setup.drafts.join('|')])
   const action = useAction()
   return <Dialog title="Private edits" close={()=>show()} error={action.error || error}
     intro="These drafts stay on this computer until you apply or publish them."
@@ -211,11 +232,12 @@ export function Drafts() {
     {data?.map(doc=><div className="stack" key={doc.id}>
       <div className="row between wrap">
         <div className="grow"><h3>{sourceTitle(doc.id,setup,info.platform)}</h3><code>{doc.id}</code></div>
-        {!doc.deleted && <button className="link" onClick={()=>action.act(()=>source(doc.id))}>Open</button>}
+        {(!doc.deleted || doc.conflict) && <button className="link" onClick={()=>action.act(()=>source(doc.id))}>Open</button>}
         {move?.from !== doc.id && move?.to !== doc.id &&
           <button className="link danger" onClick={()=>setDiscard(discard === doc.id ? '' : doc.id)}>Discard…</button>}
       </div>
-      <Diff before={doc.base} after={doc.deleted ? null : doc.text}/>
+      {data.length > 10 ? <DraftComparison before={doc.base} after={doc.deleted ? null : doc.text}/> :
+        <Diff before={doc.base} after={doc.deleted ? null : doc.text}/>}
       {doc.conflict && <Alert>The source changed on disk. Open it to compare.</Alert>}
       {discard === doc.id && <div className="note-box row between wrap">
         <p>Discard {skillOf(doc.id) ? 'this skill’s drafts' : 'this draft'}?</p>

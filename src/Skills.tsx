@@ -130,7 +130,8 @@ export function Skills() {
       <div className="row between library-head">
         <h2>Your skills</h2>
         {!setup.readOnly && <Menu label="Add" className="library-add">
-          <button onClick={() => show({ type: 'newSkill' })}>Create or import a skill</button>
+          <button onClick={() => show({ type: 'githubSkill' })}>Import from GitHub</button>
+          <button onClick={() => show({ type: 'newSkill' })}>New skill or local folder</button>
         </Menu>}
       </div>
       <label className="library-search">
@@ -180,7 +181,13 @@ export function Skills() {
       <div className="editor-pane">
       {canInspect && <div className="skills-files row wrap">
         <nav className="row wrap" aria-label="Skill files">
-          {chosen.files.map(file => <button className="button quiet" key={file}
+          {chosen.files.length > 5 ? <>
+            <Select label="Skill file" value={doc?.id ?? skillFile(chosen.id)} disabled={navigation.busy}
+              onChange={file => navigation.act(() => source(file))}>
+              {chosen.files.map(file => <option key={file} value={file}>{assetName(file)}</option>)}
+            </Select>
+            <small>{chosen.files.length} files</small>
+          </> : chosen.files.map(file => <button className="button quiet" key={file}
             aria-current={doc?.id === file ? 'page' : undefined} disabled={navigation.busy}
             onClick={() => navigation.act(async () => { if (file !== doc?.id) await source(file) })}>
             {assetName(file)}
@@ -190,12 +197,21 @@ export function Skills() {
       </div>}
       {chosen?.removed ? <div className="skills-empty"><h2>Removal drafted</h2>
         <p>Review the removal before applying it, or undo it in <button className="link" onClick={() => show({type:'skillSettings'})}>Manage files</button>.</p>
-      </div> : doc && (doc.draft || doc.disk !== null) ? <SkillEditor key={doc.id} doc={doc}/> : chosen && !chosen.shared ?
+      </div> : doc && (doc.draft || doc.disk !== null) ? (
+        doc.binary ? <div className="skills-empty">
+          <h2>{assetName(doc.id)}</h2>
+          <code>{doc.text}</code>
+          <p>This file is read-only. SOPs copies the original with the skill when you apply changes.</p>
+        </div> : <SkillEditor key={doc.id} doc={doc}/>
+      ) : chosen && !chosen.shared ?
         <div className="skills-empty"><h2>Local locations</h2><Locations skill={chosen}/></div> :
-        inventory.data?.length === 0 && !setup.readOnly ? <div className="skills-empty first-skill">
+        inventory.data?.length === 0 && !setup.readOnly && !inventory.error ? <div className="skills-empty first-skill">
           <h2>Create your first skill</h2>
           <p>Give an agent a repeatable task, like reviewing a pull request. You choose which apps can use it. Your shared instructions stay the same.</p>
-          <div><button className="button primary" onClick={() => show({ type: 'newSkill' })}>Create or import a skill</button></div>
+          <div className="row wrap">
+            <button className="button primary" onClick={() => show({ type: 'githubSkill' })}>Import from GitHub</button>
+            <button className="button" onClick={() => show({ type: 'newSkill' })}>New skill or local folder</button>
+          </div>
         </div> : <div className="skills-empty" role="status">
           {inventory.busy ? 'Loading skill…' : chosen ? 'This file is no longer available.' : 'Select a skill to open it.'}
         </div>}
@@ -293,7 +309,63 @@ function Locations({ skill }: { skill: Skill }) {
 
 export function SkillPanel() {
   const { panel } = useDesk()
+  if (panel?.type === 'githubSkill') return <GithubSkill/>
   return panel?.type === 'newSkill' ? <NewSkill/> : <SkillSettings/>
+}
+
+function GithubSkill() {
+  const { draft, reload, show, source, notify } = useDesk()
+  const { act, busy, error } = useAction()
+  const [url, setUrl] = useState('')
+  const [skill, setSkill] = useState('')
+  const [folders, setFolders] = useState<string[]>([])
+  const [name, setName] = useState('')
+  const close = () => { if (!busy) show() }
+
+  return <Dialog title="Import from GitHub" close={close} error={error} actions={<>
+    <button className="button" onClick={close} disabled={busy}>Cancel</button>
+    <button className="button primary" form="github-skill" type="submit" disabled={busy || !url.trim() || (folders.length > 0 && !skill)}>
+      {busy ? 'Importing…' : 'Import as draft'}
+    </button>
+  </>}>
+    <form id="github-skill" className="stack" onSubmit={event => {
+      event.preventDefault()
+      act(async () => {
+        await draft.save()
+        const result = await call('importGithub', {url: url.trim(), skill: skill || undefined, name: name.trim() || undefined})
+        if ('folders' in result) {
+          setFolders(result.folders)
+          return
+        }
+        const {id} = result
+        await source(skillFile(id))
+        await reload()
+        notify('Skill imported as a private draft. Review its files and choose agents before applying.')
+      })
+    }}>
+      <label className="field">GitHub URL
+        <input data-focus required type="url" placeholder="https://github.com/owner/repository"
+          value={url} disabled={busy} spellCheck={false} onChange={event => {
+            setUrl(event.target.value)
+            setSkill('')
+            setFolders([])
+          }}/>
+        <small>Paste a public repository, skill folder or SKILL.md link.</small>
+      </label>
+      {folders.length > 0 && <div className="field">
+        <span role="status">This repository has {folders.length} skills. Choose one to import.</span>
+        <Select label="Skill folder" value={skill} onChange={setSkill} disabled={busy}>
+          <option value="" disabled>Choose a skill</option>
+          {folders.map(folder => <option key={folder} value={folder}>{folder === '.' ? 'Repository root' : folder}</option>)}
+        </Select>
+      </div>}
+      <label className="field">Local name (optional)
+        <input value={name} disabled={busy} placeholder="Use the skill’s folder name" onChange={event => setName(event.target.value)}/>
+      </label>
+      <p className="muted" role="status">{busy ? 'Downloading and checking the skill files…' :
+        'SOPs imports bundled assets without running scripts. Review the instructions and scripts before giving an agent access.'}</p>
+    </form>
+  </Dialog>
 }
 
 function NewSkill() {

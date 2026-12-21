@@ -6,7 +6,7 @@ import type { EditorHandle } from './editor/MarkdownEditor'
 
 export type Panel =
   | { type: 'review', action: Action, receipt?: string, copiesFor?:string }
-  | { type: 'agents' | 'computers' | 'history' | 'diagnostics' | 'search' | 'capture' | 'move' | 'conflict' | 'audience' | 'newSkill' | 'skillSettings' | 'manageDrafts' }
+  | { type: 'agents' | 'computers' | 'history' | 'diagnostics' | 'search' | 'capture' | 'move' | 'conflict' | 'audience' | 'githubSkill' | 'newSkill' | 'skillSettings' | 'manageDrafts' }
   | { type: 'cloud', publish?: boolean }
   | { type: 'publish', id: string }
 

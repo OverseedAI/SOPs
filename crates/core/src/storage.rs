@@ -1,3 +1,4 @@
+use crate::media;
 use anyhow::{bail, ensure, Context, Result};
 use serde::{de::DeserializeOwned, Serialize};
 use sha2::{Digest, Sha256};
@@ -56,6 +57,10 @@ pub fn within(path: &Path, directory: &Path) -> bool {
 }
 
 pub fn safe_name(name: &str) -> bool {
+    portable_name(name, false)
+}
+
+fn portable_name(name: &str, media_file: bool) -> bool {
     let stem = name
         .split('.')
         .next()
@@ -67,7 +72,7 @@ pub fn safe_name(name: &str) -> bool {
         && !name.ends_with(['.', ' '])
         && name
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b) || (media_file && b == b'@'))
         && !matches!(
             stem.as_str(),
             "AUX" | "CON" | "PRN" | "NUL" | "CONIN$" | "CONOUT$"
@@ -86,8 +91,12 @@ pub fn validate_name(name: &str) -> Result<()> {
 }
 
 pub fn validate_relative(path: &str) -> Result<()> {
+    let mut parts = path.rsplit('/');
+    let file = parts.next().unwrap_or_default();
     ensure!(
-        path.len() <= 380 && path.split('/').all(safe_name),
+        path.len() <= 380
+            && portable_name(file, media::is_media(Path::new(file)))
+            && parts.all(safe_name),
         "This path is outside the supported setup layout."
     );
     Ok(())
@@ -178,6 +187,9 @@ pub fn read_text(path: &Path, limit: u64) -> Result<Option<String>> {
 }
 
 pub fn read(path: &Path) -> Result<Option<String>> {
+    if media::is_media(path) {
+        return Ok(media::bytes(path)?.map(|data| media::summary(&data)));
+    }
     read_text(path, FILE_LIMIT)
 }
 
@@ -241,7 +253,12 @@ pub fn atomic(path: &Path, bytes: &[u8], create_only: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn replace(path: &Path, before: &Option<String>, after: &Option<String>) -> Result<()> {
+pub fn replace(
+    media_root: &Path,
+    path: &Path,
+    before: &Option<String>,
+    after: &Option<String>,
+) -> Result<()> {
     ensure!(
         read(path)? == *before,
         "A file changed after review. Review the new version first."
@@ -254,7 +271,11 @@ pub fn replace(path: &Path, before: &Option<String>, after: &Option<String>) -> 
             content.len() as u64 <= FILE_LIMIT,
             "The combined file would exceed 2 MB."
         );
-        atomic(path, content.as_bytes(), before.is_none())?;
+        if media::is_media(path) {
+            atomic(path, &media::load(media_root, content)?, before.is_none())?;
+        } else {
+            atomic(path, content.as_bytes(), before.is_none())?;
+        }
     } else if before.is_some() {
         fs::remove_file(path)?;
     }

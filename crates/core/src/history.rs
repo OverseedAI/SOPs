@@ -82,6 +82,7 @@ impl Workspace {
     fn begin(&self, plan: &Review) -> Result<Receipt> {
         let id = Uuid::new_v4().to_string();
         let ledger = &self.state.ledger;
+        self.back_up_media(plan)?;
         let backup = Backup {
             changes: plan.changes.clone(),
             link_changes: plan.links.clone(),
@@ -112,7 +113,12 @@ impl Workspace {
         let mut done = Vec::<&Change>::new();
         let write = (|| {
             for change in &plan.changes {
-                replace(&change.path, &change.before, &change.after)?;
+                replace(
+                    &self.saved_media(),
+                    &change.path,
+                    &change.before,
+                    &change.after,
+                )?;
                 done.push(change);
             }
             for change in &plan.changes {
@@ -132,7 +138,13 @@ impl Workspace {
         if let Err(error) = write {
             let mut failed = false;
             for change in done.into_iter().rev() {
-                failed |= replace(&change.path, &change.after, &change.before).is_err();
+                failed |= replace(
+                    &self.saved_media(),
+                    &change.path,
+                    &change.after,
+                    &change.before,
+                )
+                .is_err();
             }
             ensure!(
                 !failed,

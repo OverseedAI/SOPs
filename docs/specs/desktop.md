@@ -147,6 +147,9 @@ Review stays available when a blocking item prevents publication. Each blocker o
 
 ### Manage skills
 
+- **Skills → Add → Import from GitHub** accepts a public HTTPS repository, folder or `SKILL.md` link. Find skills by their `SKILL.md` file and offer a choice when several match. Download only on request. Use the same validation for a local folder. Reject unsafe paths, links, conflicting names and unsupported files before saving the draft. Never run downloaded scripts.
+- Keep supported images, video, audio, fonts and PDFs with the skill in local drafts, managed copies, renames and recovery. Show size and checksum in place of editable text for these files. Keep the existing sharing rules for skill notes. In large skills use a file picker and load comparisons on demand.
+- An [agent can install a skill](../preview.md#install-a-skill-with-an-agent) through the optional CLI. Bind approval to the reviewed files and selected local destinations. Preserve all other drafts, agent instructions and existing same-name skills.
 - Inventory shared, host-specific, built-in, local-only, missing, broken and shadowed skills. Show where each resolves on disk. Open the instructions and inspect bundled scripts without running them.
 - Keep the skill name and status visible. Show at most one line of the description beneath them, with an ellipsis when it overflows. Search the full name and description. Opening the skill shows its full text.
 - Recognize existing app skill folder links to the exact shared skill, even when instruction management is off. Include detected links in agent-filtered search and keep link issues visible.
@@ -226,6 +229,7 @@ Run these scenarios manually before release. Keep automated coverage focused on 
 17. Check the server for plaintext fixture content and labels. Confirm that anonymous reads fail, competing writers cannot replace history and published versions survive a restart. Test deployment recovery separately from local file recovery.
 18. Open a skill with two existing folder links. Verify the count, apply an edit with all apps skipped and confirm the links still point to the updated source. Add a managed copy for a third agent and verify the count changes after applying.
 19. Save a prompt while an instruction draft is pending. Find a phrase past the first line and add temporary details. Confirm Copy and the selected app draft preserve punctuation and line breaks. Check the no-handler and clipboard-denied paths. Quit mid-edit, resume, restore from Trash and confirm that the setup folder, agent files and sync selections remain unchanged.
+20. In a disposable setup, import a public GitHub skill with scripts and media. Reopen the draft, add a managed copy, apply and compare the bytes in both folders. Restore the installation from History. Repeat with the CLI while an unrelated draft is open and confirm the draft is unchanged. Check ambiguous repositories, offline errors and a changed download between review and confirmation.
 
 ### Automatic Private sync
 

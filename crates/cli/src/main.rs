@@ -1,6 +1,7 @@
 mod args;
 mod cloud;
 mod draft;
+mod skills;
 
 use anyhow::{bail, ensure, Context, Result};
 use args::{Approval, Cli, Command, Computers, Prompts, Targets};
@@ -606,41 +607,7 @@ fn run(command: Command, output: &Output) -> Result<()> {
         }
         Command::Cloud { command } => cloud::run(&profile, command, output),
         Command::Prompts { command } => prompts(&profile, command, output),
-        Command::Skills { .. } => {
-            let skills = profile.inspect_state()?.skills()?;
-            let info: Vec<_> = skills
-                .iter()
-                .map(|skill| {
-                    json!({
-                        "id": skill.id, "apps": skill.apps, "appliedApps": skill.applied_apps, "availableApps": skill.available_apps,
-                        "fileCount": skill.files.len(),
-                        "edited": skill.edited, "removed": skill.removed, "shared": skill.shared,
-                    })
-                })
-                .collect();
-            output.print(json!(info), || {
-                if skills.is_empty() {
-                    println!("No skills in this setup.");
-                }
-                for skill in &skills {
-                    println!(
-                        "{} — {} (available to {})",
-                        terminal_text(&skill.id),
-                        terminal_text(&skill.name),
-                        if skill.available_apps.is_empty() {
-                            "no verified agents".to_owned()
-                        } else {
-                            skill
-                                .available_apps
-                                .iter()
-                                .cloned()
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        }
-                    );
-                }
-            })
-        }
+        Command::Skills { command } => skills::run(&profile, command, output),
         Command::Computers {
             command: Computers::List,
         } => {

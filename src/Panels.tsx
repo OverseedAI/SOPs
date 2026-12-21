@@ -26,6 +26,7 @@ export function Panels() {
     case 'audience': return <Audience/>
     case 'conflict': return <Conflict/>
     case 'manageDrafts': return <Drafts/>
+    case 'githubSkill':
     case 'newSkill':
     case 'skillSettings': return <SkillPanel/>
     case 'publish': return <Publish id={panel.id}/>

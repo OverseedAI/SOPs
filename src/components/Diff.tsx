@@ -1,5 +1,5 @@
 import { diffLines } from 'diff'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { Change } from '../api'
 
 function Unchanged({text, first, last}: {text:string, first:boolean, last:boolean}) {
@@ -38,8 +38,9 @@ export function Diff({before,after}: {before:string|null,after:string|null}) {
 
 export function FileChange({change, expanded = false}: {change:Change, expanded?:boolean}) {
   const verb = change.after === null ? 'Remove' : change.before === null ? 'Create' : 'Update'
-  return <details open={expanded}>
+  const [open, setOpen] = useState(expanded)
+  return <details open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{verb} <code>{change.kind === 'source' ? change.id : change.path}</code></summary>
-    <Diff before={change.before} after={change.after}/>
+    {open && <Diff before={change.before} after={change.after}/>}
   </details>
 }
