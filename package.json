@@ -19,7 +19,7 @@
     "release:retry-feed": "node packaging/releases.mjs retry-feed",
     "cli": "cargo build --release -p sopsctl",
     "check": "tsc --noEmit && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
-    "test": "node --experimental-strip-types --test tests/reviewFiles.test.mjs && cargo test --locked"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs && cargo test --locked"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
@@ -35,7 +35,8 @@
     "diff": "9.0.0",
     "lucide-react": "1.88.0",
     "react": "19.2.9",
-    "react-dom": "19.2.9"
+    "react-dom": "19.2.9",
+    "yaml": "2.9.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0",

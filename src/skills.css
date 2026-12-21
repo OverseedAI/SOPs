@@ -34,8 +34,13 @@
   color: var(--leaf);
 }
 
-.skills-purpose input {
-  min-height: 0;
+.skills-purpose textarea {
+  field-sizing: content;
+  min-height: 1.8rem;
+  max-height: min(22vh, 11rem);
+  resize: vertical;
+  line-height: 1.45;
+  font-weight: 400;
   padding: .15rem 0;
   border-color: transparent;
   background: transparent;
@@ -43,7 +48,7 @@
   color: var(--ink);
 }
 
-.skills-purpose input:focus {
+.skills-purpose textarea:focus {
   background: white;
 }
 
@@ -173,4 +178,36 @@ dialog.skill-availability[open] { display: block; }
   .skill-availability { padding: .65rem; }
   .skill-availability .scope-computers { gap: .45rem; }
   .skill-availability .scope-screen button:not(.link) { padding-inline: .28rem; font-size: .77rem; }
+}
+
+.skill-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 32px;
+  font-size: .8125rem;
+  font-weight: 580;
+  color: var(--soft);
+  border-radius: 6px;
+}
+.skill-switch > span {
+  width: 2rem;
+  padding: .15rem;
+  border-radius: 1rem;
+  background: var(--soft);
+}
+.skill-switch > span::before {
+  content: "";
+  display: block;
+  width: .9rem;
+  height: .9rem;
+  border-radius: 50%;
+  background: white;
+}
+.skill-switch[aria-checked=true] { color: var(--leaf); }
+.skill-switch[aria-checked=true] > span { background: var(--leaf); }
+.skill-switch[aria-checked=true] > span::before { margin-left: auto; }
+@media (forced-colors: active) {
+  .skill-switch > span { border: 1px solid ButtonText; }
+  .skill-switch > span::before { background: ButtonText; }
 }

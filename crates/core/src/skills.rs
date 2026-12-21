@@ -2,6 +2,7 @@ use crate::{
     documents::{likely_sensitive, skill_id, supported_asset, valid_source},
     media,
     profile::{slug, Agent, Rename, Workspace},
+    skill_state::{entry_path, DISABLED, ENABLED},
     storage::*,
 };
 use anyhow::{ensure, Context, Result};
@@ -27,6 +28,8 @@ pub struct Skill {
     pub applied_apps: BTreeSet<String>,
     pub available_apps: BTreeSet<String>,
     pub edited: bool,
+    pub disabled: bool,
+    pub saved: bool,
     pub rename_origin: Option<String>,
     pub removed: bool,
     pub copies: Vec<CopyInfo>,
@@ -107,7 +110,7 @@ fn empty_folder(path: &Path) -> bool {
             })
 }
 
-fn assets(folder: &Path, strict: bool) -> Result<Vec<String>> {
+fn assets(folder: &Path, strict: bool, library: bool) -> Result<Vec<String>> {
     check_path(folder)?;
     let mut result = Vec::new();
     let mut names = BTreeSet::new();
@@ -142,6 +145,11 @@ fn assets(folder: &Path, strict: bool) -> Result<Vec<String>> {
                     Some(".DS_Store" | "Thumbs.db" | "desktop.ini")
                 )
             {
+                continue;
+            }
+            if library && id == DISABLED && entry.file_type().is_file() {
+                entry_path(folder)?;
+                result.push(ENABLED.to_owned());
                 continue;
             }
             let safe = entry.file_type().is_file()
@@ -195,7 +203,7 @@ impl SkillBundle {
             media: BTreeMap::new(),
         };
         let mut total = 0;
-        for file in assets(folder, true)? {
+        for file in assets(folder, true, false)? {
             let path = checked(folder, &file)?;
             let source = format!("shared/skills/{}/{file}", bundle.id);
             ensure!(valid_source(&source), "Choose a shorter path for {file}.");
@@ -259,7 +267,7 @@ impl Workspace {
         let root = self.state.setup.root.join("shared/skills");
         let mut files = Vec::new();
         for id in folders(&root)? {
-            let Ok(names) = assets(&root.join(&id), false) else {
+            let Ok(names) = assets(&root.join(&id), false, true) else {
                 continue;
             };
             if names.iter().any(|name| name == "SKILL.md") {
@@ -288,7 +296,7 @@ impl Workspace {
         validate_name(id)?;
         let prefix = format!("shared/skills/{id}/");
         let dir = self.state.setup.root.join(prefix.trim_end_matches('/'));
-        let mut files: BTreeSet<String> = assets(&dir, strict)?
+        let mut files: BTreeSet<String> = assets(&dir, strict, true)?
             .into_iter()
             .map(|v| format!("{prefix}{v}"))
             .collect();
@@ -313,8 +321,10 @@ impl Workspace {
             return false;
         }
         let shared = self.state.setup.root.join("shared/skills").join(id);
-        let file = shared.join("SKILL.md");
-        if check_path(&file).is_err() || !file.is_file() {
+        let Ok(file) = entry_path(&shared) else {
+            return false;
+        };
+        if !file.is_file() {
             return false;
         }
         matches!(
@@ -346,6 +356,9 @@ impl Workspace {
     }
 
     pub(crate) fn skill_matches_agent(&self, agent: &Agent, id: &str) -> bool {
+        if self.skill_disabled(id).unwrap_or(true) {
+            return false;
+        }
         self.link_targets(id).contains(&agent.id)
             || self.has_shared_link(agent, id)
             || agent.skills.as_ref().is_some_and(|folder| {
@@ -377,7 +390,7 @@ impl Workspace {
 
     fn inspect_copy(&self, location: &SkillLocation<'_>, id: &str, shared: bool) -> CopyInfo {
         let path = location.folder.join(id);
-        let file = path.join("SKILL.md");
+        let file = path.join(ENABLED);
         let status = if location
             .agent
             .is_some_and(|agent| self.has_shared_link(agent, id))
@@ -385,14 +398,18 @@ impl Workspace {
             CopyStatus::SharedLink
         } else if path.is_symlink() || check_path(&file).is_err() {
             CopyStatus::Unavailable
-        } else if !file.is_file() {
-            CopyStatus::MissingFile
-        } else if let Some(status) = self.managed_copy_status(&file) {
-            status
-        } else if shared {
-            CopyStatus::LocalCopy
+        } else if let Ok(entry) = entry_path(&path) {
+            if !entry.is_file() {
+                CopyStatus::MissingFile
+            } else if let Some(status) = self.managed_copy_status(&entry) {
+                status
+            } else if shared {
+                CopyStatus::LocalCopy
+            } else {
+                CopyStatus::LocalOnly
+            }
         } else {
-            CopyStatus::LocalOnly
+            CopyStatus::Unavailable
         };
         CopyInfo {
             app: location.agent.map(|a| a.id.clone()),
@@ -434,7 +451,7 @@ impl Workspace {
             .map(|location| location.folder.join(id))
             .find(|folder| folder == path)
             .context("Choose a known local skill.")?;
-        let mut files = assets(&local_root, false)?
+        let mut files = assets(&local_root, false, true)?
             .into_iter()
             .collect::<BTreeSet<_>>();
         let prefix = format!("shared/skills/{id}/");
@@ -444,7 +461,11 @@ impl Workspace {
                 .filter_map(|path| path.strip_prefix(&prefix).map(str::to_string)),
         );
         ensure!(files.contains(file), "Choose a file from this skill.");
-        let local = read(&checked(&local_root, file)?)?;
+        let local = if file == ENABLED {
+            read(&entry_path(&local_root)?)?
+        } else {
+            read(&checked(&local_root, file)?)?
+        };
         let shared = self.content(&format!("{prefix}{file}"))?;
         ensure!(
             ![&local, &shared]
@@ -483,8 +504,13 @@ impl Workspace {
         let mut skills = Vec::new();
         for id in names {
             let key = skill_path(&id);
-            let text = self.content(&key).ok().flatten();
-            let (name, description) = metadata(&id, text.as_deref().unwrap_or(""));
+            let entry = self.source_path(&key).ok();
+            let disk = entry.as_ref().and_then(|path| read(path).ok().flatten());
+            let text = ledger
+                .drafts
+                .get(&key)
+                .map_or(disk.as_deref(), |draft| draft.text.as_deref());
+            let (name, description) = metadata(&id, text.unwrap_or(""));
             let removed = ledger.drafts.get(&key).is_some_and(|d| d.text.is_none());
             let shared = text.is_some() || removed;
             let edited = ledger.drafts.keys().any(|p| skill_id(p) == Some(&id))
@@ -492,9 +518,15 @@ impl Workspace {
             let mut local = copies.remove(&id).unwrap_or_default();
             let apps = self.link_targets(&id);
             let applied_apps = ledger.links.get(&id).cloned().unwrap_or_default();
+            let disabled = entry.is_some_and(|path| path.ends_with(DISABLED));
+            let saved = disk.is_some();
             let available_apps = local
                 .iter()
-                .filter(|copy| matches!(copy.status, CopyStatus::SharedLink | CopyStatus::Managed))
+                .filter(|copy| match copy.status {
+                    CopyStatus::SharedLink => !disabled,
+                    CopyStatus::Managed => copy.path.join(ENABLED).is_file(),
+                    _ => false,
+                })
                 .filter_map(|copy| copy.app.clone())
                 .collect();
             for app in &apps {
@@ -529,6 +561,8 @@ impl Workspace {
                 applied_apps,
                 available_apps,
                 edited,
+                disabled,
+                saved,
                 rename_origin: self.rename_original(&id).map(str::to_string),
                 removed,
                 copies: local,
@@ -550,6 +584,10 @@ impl Workspace {
         ensure!(
             self.content(&skill_path(id))?.is_some(),
             "Create this skill before linking it."
+        );
+        ensure!(
+            !self.skill_disabled(id)? || apps == self.link_targets(id),
+            "Enable this skill before changing its agents."
         );
         for app in &apps {
             let agent = self.agent(app)?;
@@ -636,6 +674,10 @@ impl Workspace {
         ensure!(
             files.iter().any(|v| v == &skill_path(id)),
             "Choose a shared skill."
+        );
+        ensure!(
+            rename.is_none() || !self.skill_disabled(id)?,
+            "Enable this skill before renaming it."
         );
         let new_id = rename.map(slug);
         if let Some(next) = &new_id {
@@ -746,6 +788,7 @@ impl Workspace {
                 continue;
             }
             let files = self.skill_files(id, true)?;
+            let disabled = self.skill_disabled(id)?;
             ensure!(
                 files.contains(&skill_path(id)),
                 "A linked skill needs SKILL.md. Remove its links first."
@@ -772,7 +815,11 @@ impl Workspace {
                     let relative = file
                         .strip_prefix(&format!("shared/skills/{id}/"))
                         .context("Invalid skill path.")?;
-                    let path = checked(&dir, relative)?;
+                    let path = if relative == ENABLED && disabled {
+                        checked(&dir, DISABLED)?
+                    } else {
+                        checked(&dir, relative)?
+                    };
                     let content = self
                         .content(file)?
                         .context("A skill file disappeared. Check the skill again.")?;

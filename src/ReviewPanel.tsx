@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { diffLines } from 'diff'
-import { call, shared, toggle, type Action, type Change, type Options } from './api'
+import { call, shared, toggle, type Action, type Change, type Options, type Skill } from './api'
 import { Alert, Dialog, Select, useAction, useLoad } from './components/Controls'
 import { Diff, FileChange } from './components/Diff'
+import { SkillAssignments } from './components/SkillControls'
 import { SkillReview } from './components/SkillReview'
 import { groupReviewFiles, libraryOnly } from './reviewFiles'
 import { ReviewLink, SharedSkillLinks, useReplacements } from './components/ReviewChoices'
@@ -19,22 +20,26 @@ const verbs: Record<Action,string> = {
   restore: 'Restore these files',
 }
 
-export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Action, receipt?:string, copiesFor?:string}) {
+export function ReviewPanel({action, receipt, copiesFor: requested, skill}: {action: Action, receipt?:string, copiesFor?:string, skill?:Skill}) {
   const {setup, show, draft, reload, notify, info, flow, page, sync} = useDesk()
   const enabled = setup.agents.filter(a => a.enabled)
-  const [copiesFor] = useState(() => requested ?? (page==='skills' && action==='apply' &&
+  const [copiesFor] = useState(() => skill ? undefined : requested ?? (page==='skills' && action==='apply' &&
     setup.linkDrafts.length===1 && !setup.drafts.length && !draft.doc?.dirty ? setup.linkDrafts[0] : undefined))
-  const [targets,setTargets] = useState<string[]>(action === 'restore' || copiesFor ? [] : enabled.map(a=>a.id))
+  const [targets,setTargets] = useState<string[]>(skill?.apps ?? (action === 'restore' || copiesFor ? [] : enabled.map(a=>a.id)))
   const replacements = useReplacements()
   const nextDecision = useRef<HTMLDivElement>(null)
-  const options:Options = {action,receipt,copiesFor,targets,overwrite:replacements.overwrite}
+  const options:Options = {action,receipt,copiesFor,targets:skill ? [] : targets,overwrite:replacements.overwrite,
+    skill:skill && {mode:'save', id:skill.id, apps:targets, expected:skill.apps}}
   const {data:plan,busy,error,refresh} = useLoad(async () => {
     const next = await call('review',{options})
     replacements.verify(next.changes)
     return next
-  },[action,receipt,copiesFor,targets,replacements.overwrite])
+  },[action,receipt,copiesFor,targets,replacements.overwrite,skill])
   const operation = useAction()
-  const locked = busy || operation.busy
+  const reviewed = plan?.options.skill
+  const stale = skill && (reviewed?.mode !== 'save' || reviewed.id !== skill.id ||
+    targets.length !== reviewed.apps.length || targets.some(id => !reviewed.apps.includes(id)))
+  const locked = busy || operation.busy || !!stale
   const repairs = plan?.changes.filter(change => change.kind === 'output' &&
     (change.needsApproval || plan.options.overwrite.includes(change.id))) ?? []
   const pending = plan?.changes.filter(change => change.needsApproval) ?? []
@@ -53,8 +58,18 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
     refresh()
   }
   const close = () => { if (!operation.busy) show() }
+  const hasChanges = !!plan && (plan.changes.length > 0 || plan.links.length > 0 || plan.retained.length > 0)
+  const undoSelection = skill && !hasChanges && setup.linkDrafts.includes(skill.id) &&
+    (targets.length !== skill.apps.length || targets.some(id => !skill.apps.includes(id)))
   const confirm = () => operation.act(async () => {
     if (!plan || locked || blocked || error || operation.error) return
+    if (undoSelection && skill) {
+      await call('linkSkill',{id:skill.id, apps:targets, expected:skill.apps})
+      await reload()
+      show()
+      notify('Discarded the pending agent changes.')
+      return
+    }
     const result = await call('apply',{options:plan.options,token:plan.token})
     await reload()
     await draft.refresh()
@@ -62,16 +77,21 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
     notify(copiesFor ? 'Updated skill availability on this '+info.platform+'.' :
       plan.autoShare.length ? 'Saved here. Changes are queued for private sync.' :
       saveLibrary ? 'Saved to your skill library.' :
+      added.length && !removed.length ? 'Added '+skill?.name+' to '+added.length+(added.length === 1 ? ' agent.' : ' agents.') :
+      skill ? result.result :
       action === 'apply' && !targets.length ? 'Saved the setup files locally.' : result.result)
-    if (copiesFor && setup.cloud?.skillReporting && setup.sync?.enabled) void sync.skills.refresh(true)
+    if ((copiesFor || skill) && setup.cloud?.skillReporting && setup.sync?.enabled) void sync.skills.refresh(true)
   })
-  const canPublish = setup.cloud && !setup.cloud.pending && action === 'apply' && !copiesFor
-  const hasChanges = !!plan && (plan.changes.length > 0 || plan.links.length > 0 || plan.retained.length > 0)
+  const canPublish = setup.cloud && !setup.cloud.pending && action === 'apply' && !copiesFor && !skill
   const sharing = info.computers.filter(c=>c.sending)
-  const showApps = action !== 'restore' && !copiesFor
+  const showApps = action !== 'restore' && !copiesFor && !skill
   const agentName = (id:string) => setup.agents.find(a=>a.id===id)?.name ?? id
-  return <Dialog title={copiesFor ? 'Review skill copies' : titles[action]} close={close} wide error={operation.error || error}
-    intro={copiesFor ? 'Only the listed copies on this '+info.platform+' will change. Your shared skill, instructions and other drafts stay as they are.' :
+  const assignment = plan?.links.find(link => link.skill === skill?.id)
+  const added = assignment?.after.filter(id => !assignment.before.includes(id)) ?? []
+  const removed = assignment?.before.filter(id => !assignment.after.includes(id)) ?? []
+  const applyLabel = removed.length ? 'Update agents' : added.length ? 'Add to '+added.length+(added.length===1?' agent':' agents') : verbs[action]
+  return <Dialog title={requested || copiesFor ? 'Review skill copies' : skill ? 'Review skill' : titles[action]} close={close} wide error={operation.error || error}
+    intro={skill ? 'Only this skill and its selected copies will change. Other drafts and app instructions stay untouched.' : copiesFor ? 'Only the listed copies on this '+info.platform+' will change. Your shared skill, instructions and other drafts stay as they are.' :
       action === 'apply' ? 'Review your edits and choose which apps to update. SOPs backs up files before replacing them.' :
       'SOPs keeps a new backup before restoring.'}
     actions={<>
@@ -79,11 +99,11 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
         <button className="link" onClick={()=>show({type:'cloud',publish:true})}>Review for private sync</button>}
       {!error && !operation.error && <ReviewLink count={issues || pending.length} issue={issues > 0} target={nextDecision}/>}
       <span className="grow"/>
-      <button className="button" onClick={close} disabled={operation.busy}>{!hasChanges && !busy ? 'Done' : 'Cancel'}</button>
-      {error || operation.error ? <button className="button primary" disabled={locked} onClick={retry}>Refresh review</button> :
-        (hasChanges || busy) && <button className="button primary" onClick={confirm} disabled={locked || !hasChanges || blocked}>
-          {operation.busy ? 'Saving…' : plan?.autoShare.length ? targets.length ? 'Apply and sync' : 'Save and sync' :
-            showApps && !targets.length ? 'Save setup files' : saveLibrary ? 'Save to library' : verbs[action]}</button>}
+      <button className="button" onClick={close} disabled={operation.busy}>{!hasChanges && !undoSelection && !busy ? 'Done' : 'Cancel'}</button>
+      {error || operation.error ? <button className="button primary" disabled={busy || operation.busy} onClick={retry}>Refresh review</button> :
+        (hasChanges || undoSelection || busy) && <button className="button primary" onClick={confirm} disabled={locked || blocked}>
+          {operation.busy ? 'Saving…' : undoSelection ? 'Discard agent changes' : plan?.autoShare.length ? targets.length ? 'Apply and sync' : 'Save and sync' :
+            showApps && !targets.length ? 'Save setup files' : saveLibrary ? 'Save to library' : applyLabel}</button>}
     </>}>
     {!!plan?.autoShare.length && !error && <div className="note-box mini-stack">
       <strong>These edits will be shared with your workspace</strong>
@@ -93,8 +113,9 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
       <small>To keep this save local, turn off automatic sync in <button className="link" disabled={locked}
         onClick={()=>show({type:'cloud'})}>Private sync</button> before saving.</small>
     </div>}
+    {skill && <SkillAssignments skill={skill} direct={plan?.sharedLinks[skill.id]} selected={targets} choose={setTargets} locked={operation.busy}/>}
     {showApps && <div>
-      <div className="row between wrap"><h3>Apps on this {info.platform}</h3>
+      <div className="row between wrap"><h3>Apply pending updates on this {info.platform}</h3>
         <div className="row wrap">
           {targets.length > 1 && <button className="link" disabled={locked} onClick={() => {
             replacements.reset()
@@ -102,6 +123,7 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
           }}>Skip all apps</button>}
           <button className="link" disabled={locked} onClick={() => show({type:'agents'})}>Manage apps</button>
         </div></div>
+      {bundles.length > 0 && <small>These boxes control pending updates. To assign a skill to new agents, open it in Skills and choose Review changes.</small>}
       <div className="row wrap app-options">
         {enabled.map(a=><label key={a.id} className="check">
           <input type="checkbox" disabled={locked} checked={targets.includes(a.id)} onChange={() => changeTarget(a.id)}/>{a.name}</label>)}
@@ -110,12 +132,12 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
     </div>}
     {busy && <p role="status" className={plan ? 'sr' : undefined}>Checking files…</p>}
     {plan && !error && <>
-      <SharedSkillLinks plan={plan} agents={setup.agents}/>
+      {!skill && <SharedSkillLinks plan={plan} agents={setup.agents}/>}
       {issues > 0 && <div className="stack review-target" tabIndex={-1} ref={nextDecision} role="group" aria-label="Issues to resolve">
         {plan.blocked.map((note,i)=><Alert key={i}>{note}</Alert>)}
         <div className="row wrap">
           {setup.drafts.length > 0 && <button className="link" disabled={locked} onClick={() => show({type:'manageDrafts'})}>Open private edits</button>}
-          <button className="link" disabled={locked} onClick={retry}>Check again</button>
+          <button className="link" disabled={busy || operation.busy} onClick={retry}>Check again</button>
         </div>
       </div>}
       {repairs.map(change => {
@@ -135,16 +157,17 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
         <p>Files have changed outside SOPs. Unlinking will leave this entire folder as it is and stop managing it.</p>
         <code>{folder}</code>
       </div>)}
-      {plan.links.length > 0 && <div className="stack note-box">
+      {removed.length > 0 && <div className="note-box">Stop managing copies for {removed.map(agentName).join(', ')}. The shared skill stays in your library.</div>}
+      {!skill && plan.links.length > 0 && <div className="stack note-box">
         <h3>Copies managed by SOPs</h3>
         {plan.links.map(link => <p key={link.skill}><strong>{link.skill}</strong> · {link.before.map(agentName).join(', ') || 'No apps'} → {link.after.map(agentName).join(', ') || 'No apps'}</p>)}
         {showApps && <small>Unchecked apps keep their current files.</small>}
       </div>}
       {!hasChanges && !blocked && <div className="note-box">
-        {enabled.length && !targets.length ? 'No setup edits to save. Select an app above to review its files.' : 'Everything selected is up to date.'}
+        {undoSelection ? 'This restores the original selection. No files will change.' : skill ? 'No changes to apply.' : enabled.length && !targets.length ? 'No setup edits to save. Select an app above to review its files.' : 'Everything selected is up to date.'}
       </div>}
       {bundles.map(bundle => <SkillReview key={bundle.skill} bundle={bundle}
-        showLibraryHint={action === 'apply' && !plan.sharedLinks[bundle.skill]?.length &&
+        showLibraryHint={!skill && action === 'apply' && !plan.sharedLinks[bundle.skill]?.length &&
           !plan.links.some(link => link.skill === bundle.skill && link.after.length)}/>)}
       {!!other.length && <div className="divided">
         {other.map((change,index) => <div className="stack" key={change.path}>
@@ -159,7 +182,7 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
       {setup.external && files.some(change => change.kind === 'source') && <p className="note-box">This changes your existing setup folder. Other tools that sync it may share these changes.</p>}
       {canPublish && hasChanges && !plan.autoShare.length && files.some(c=>c.kind==='source') &&
         <small>These changes won’t sync automatically. To share eligible files, save them here first, then choose Manage → Private sync.</small>}
-      {action === 'apply' && !setup.cloud && !hasChanges && !sharing.length && !!setup.lastRevision &&
+      {!skill && action === 'apply' && !setup.cloud && !hasChanges && !sharing.length && !!setup.lastRevision &&
         <button className="link" onClick={() => flow({type:'invite'})}>Add nearby computer</button>}
     </>}
   </Dialog>

@@ -9,7 +9,7 @@ export function SharedSkillLinks({ plan, agents }: { plan: Review, agents: Agent
     <h3>Agents using shared files directly</h3>
     {links.map(([skill, ids]) => {
       const names = ids.map(id => agents.find(agent => agent.id === id)?.name ?? id)
-      const removed = plan.changes.some(change => change.id === skillFile(skill) && change.after === null)
+      const removed = plan.changes.some(change => change.id === skillFile(skill) && change.after === null && !change.path.endsWith('.disabled'))
       return <p key={skill}><strong>{skill}</strong> · {names.join(', ')}
         {removed && ' will lose access to this skill.'}</p>
     })}

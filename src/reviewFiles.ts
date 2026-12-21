@@ -14,7 +14,9 @@ function skillLocation(change: Change, agents: Agent[]) {
   if (!path.startsWith(root)) return
   const [skill, ...parts] = path.slice(root.length).split('/')
   if (!skill || !parts.length) return
-  return { skill, name: parts.join('/'), app }
+  const name = parts.join('/')
+  const inactive = name === 'SKILL.md' && change.path?.replaceAll('\\', '/').endsWith('/SKILL.md.disabled')
+  return { skill, name: inactive ? 'SKILL.md.disabled' : name, app }
 }
 
 export function groupReviewFiles(files: Change[], agents: Agent[]) {

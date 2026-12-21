@@ -10,5 +10,6 @@ pub mod prompts;
 pub mod review;
 pub mod rules;
 pub mod search;
+pub mod skill_state;
 pub mod skills;
 mod storage;

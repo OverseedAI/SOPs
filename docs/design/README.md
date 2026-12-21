@@ -22,17 +22,23 @@ Use **Manage → Check for app updates** for the version, release channel and do
 
 **Scene builder** is a reusable workflow for planning a camera move. Edit the skill once, then choose which apps get it. Its full text stays out of the shared instructions.
 
-Choose **Add → Import from GitHub** and paste a public repository, folder or `SKILL.md` link. When SOPs finds several skills, a list of folders appears. Choose one and select **Import as draft**. The editor opens the imported instructions. **Choose agents** lets you add a managed copy before reviewing the files. **Add → New skill or local folder** also works offline.
+Choose **Add → Import from GitHub** and paste a public repository, folder or `SKILL.md` link. When SOPs finds several skills, a list of folders appears. Choose one and select **Import as draft**. The editor opens the imported instructions. **Choose agents** and **Review changes** open the same skill review. Pick agents individually or choose **Select all**. Confirm the file destinations before installing. **Add → New skill or local folder** also works offline.
 
 For more than five files, one file picker and a count replace the row of file buttons. Text opens in the editor. Media opens a read-only view with the size and checksum. Review groups file changes under the skill name. Open a destination to inspect individual files.
+
+**When to use this skill** wraps long descriptions. Editing it preserves the other metadata, including nested settings. If the description cannot be edited separately, the full file opens with its metadata in plain text.
 
 The sidebar shows one line of each description. Search includes the entire description, even the words past the ellipsis. Select a skill to read it in full. Agent-filtered search includes apps with detected links to the skill.
 
 The count in the Skills header shows availability on this computer, for example “4 agents on this Mac”. Each app with a matching shared link or a verified managed copy counts once. Pending changes, broken links and links to other skills are excluded.
 
-[![Skills library with Scene builder selected and its shot list open](skills.jpg)](skills.jpg)
+[![A saved skill with four agents and an Enabled switch](skill-enabled.png)](skill-enabled.png)
 
-Select the count to open **Where it’s available**. Select a local app to see its shared link or managed copy. You can stage adding or removing an eligible managed copy in a local draft. When the only edits to this skill are copy changes, the header and sidebar both offer **Review skill copies**. Other drafts stay out of that review. Choose **Apply locally** to update the listed apps. SOPs keeps external links intact. Saving edits to a shared skill updates the files those links point to.
+Use the **Enabled** switch and confirm **Disable skill**. The skill stays in the library with its files and assignments. Select **Disabled** and confirm **Enable skill** to make it available again. A switch leaves pending edits in their drafts.
+
+[![Disable Scene builder and keep its four direct links](disable-skill.png)](disable-skill.png)
+
+Select the count to open **Where it’s available**. Select a local app to see its shared link or managed copy. You can stage adding or removing an eligible managed copy in a local draft. When the only edits to this skill are copy changes, the header and sidebar both offer **Review skill copies**. Other drafts stay out of that review. Confirm the updates to the listed agents. SOPs keeps external links intact. Saving edits to a shared skill updates the files those links point to.
 
 Open **Manage files** to rename the skill, add or remove a file, or see file locations. Skill contents stay together in their own folder.
 
@@ -74,7 +80,9 @@ Some setups include a coding memory policy. When OpenCode receives just the poli
 
 ## Review changes
 
-A skill appears once, with a row for the shared library and each app copy that will change. The counts separate new, updated and removed files. When importing just to the library, **Save to library** makes the destination clear. Use **Choose agents** in Skills to draft app copies.
+A skill appears once, with a row for the shared library and each app copy that will change. The counts separate new, updated and removed files. When importing just to the library, **Save to library** makes the destination clear. Use the checkboxes in **Review skill** to assign the skill to local agents. Confirm **Add to 4 agents** to save all four copies in this example.
+
+[![Four agent copies and their file counts](review-agents.png)](review-agents.png)
 
 [![A new skill with 257 files and no app copies](review-skill.png)](review-skill.png)
 

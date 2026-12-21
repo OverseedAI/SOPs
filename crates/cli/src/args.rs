@@ -89,7 +89,7 @@ pub enum Command {
         #[command(flatten)]
         approval: Approval,
     },
-    #[command(about = "List or install skills")]
+    #[command(about = "List, install, disable or enable skills")]
     Skills {
         #[command(subcommand)]
         command: Skills,
@@ -114,6 +114,18 @@ pub enum Command {
 #[derive(Subcommand)]
 pub enum Skills {
     List,
+    #[command(about = "Pause a saved skill without removing its assignments")]
+    Disable {
+        id: String,
+        #[command(flatten)]
+        approval: Approval,
+    },
+    #[command(about = "Restore a disabled skill and its assignments")]
+    Enable {
+        id: String,
+        #[command(flatten)]
+        approval: Approval,
+    },
     #[command(about = "Install a public GitHub skill and its files without applying other drafts")]
     Install {
         #[arg(value_name = "GITHUB_URL")]

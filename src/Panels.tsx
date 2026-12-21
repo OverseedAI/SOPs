@@ -5,6 +5,7 @@ import { useDesk } from './desk'
 import { Dialog, Select, useAction, useLoad } from './components/Controls'
 import { FileChange } from './components/Diff'
 import { Capture, Conflict, Drafts, SearchPanel, Audience } from './Editing'
+import { SwitchSkill } from './components/SkillControls'
 import { ReviewPanel } from './ReviewPanel'
 import { SkillPanel } from './Skills'
 import { CloudPanel } from './CloudPanel'
@@ -14,7 +15,8 @@ export function Panels() {
   const {panel} = useDesk()
   if (!panel) return null
   switch (panel.type) {
-    case 'review': return <ReviewPanel action={panel.action} receipt={panel.receipt} copiesFor={panel.copiesFor}/>
+    case 'switchSkill': return <SwitchSkill skill={panel.skill}/>
+    case 'review': return <ReviewPanel skill={panel.skill} action={panel.action} receipt={panel.receipt} copiesFor={panel.copiesFor}/>
     case 'agents': return <Agents/>
     case 'cloud': return <CloudPanel publish={panel.publish}/>
     case 'computers': return <Computers/>

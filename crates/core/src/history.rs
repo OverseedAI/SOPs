@@ -1,6 +1,8 @@
 use crate::{
+    documents::skill_id,
     profile::{Output, Workspace},
     review::{Action, Change, Kind, LinkChange, Options, Review},
+    skill_state::SkillAction,
     storage::*,
 };
 use anyhow::{ensure, Context, Result};
@@ -175,7 +177,11 @@ impl Workspace {
             None
         };
         let ledger = &mut self.state.ledger;
-        if let Some(sync) = &mut ledger.automatic_sync {
+        if let Some(sync) = ledger
+            .automatic_sync
+            .as_mut()
+            .filter(|_| !matches!(plan.options.skill, Some(SkillAction::Switch { .. })))
+        {
             sync.record_changes(plan);
         }
         if ledger.last_move.as_ref().is_some_and(|recent| {
@@ -197,6 +203,11 @@ impl Workspace {
                 {
                     ledger.drafts.remove(id);
                 }
+            }
+        } else if let Some(skill) = &plan.options.skill {
+            if let SkillAction::Save { id, .. } = skill {
+                ledger.drafts.retain(|path, _| skill_id(path) != Some(id));
+                ledger.link_drafts.remove(id);
             }
         } else if let Some(id) = &plan.options.copies_for {
             ledger.link_drafts.remove(id);
@@ -307,6 +318,22 @@ impl Workspace {
         receipt.result = match plan.options.action {
             Action::Restore => {
                 "Restored the reviewed files. A copy of the replaced version is in History."
+            }
+            Action::Apply
+                if matches!(
+                    plan.options.skill,
+                    Some(SkillAction::Switch { enabled: true, .. })
+                ) =>
+            {
+                "Enabled the skill and restored its agent assignments."
+            }
+            Action::Apply
+                if matches!(
+                    plan.options.skill,
+                    Some(SkillAction::Switch { enabled: false, .. })
+                ) =>
+            {
+                "Disabled the skill. Its files and agent assignments are saved."
             }
             Action::Apply if incoming.is_some() => {
                 "Saved the reviewed update and verified the selected files."

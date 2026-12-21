@@ -52,7 +52,7 @@ function FileBrowser({ destination, skill }: { destination: Destination, skill: 
     </div>}
     {selected ? <div className="skill-comparison">
       <div className="skill-comparison-path"><strong>{operation(selected.change)}</strong> <code>
-        {selected.change.kind === 'source' ? selected.change.id : selected.change.path}
+        {selected.change.kind === 'source' && selected.name !== 'SKILL.md.disabled' ? selected.change.id : selected.change.path}
       </code></div>
       <Diff key={selected.change.path} before={selected.change.before} after={selected.change.after}/>
     </div> : <p className="muted" role="status">No files match your search.</p>}
@@ -64,12 +64,14 @@ export function SkillReview({ bundle, showLibraryHint }: { bundle: Bundle, showL
   const { skill, destinations } = bundle
   const library = destinations.get('')
   const main = library?.files.find(file => file.name === 'SKILL.md')?.change
+  const switching = main && library?.files.some(file => file.name === 'SKILL.md.disabled')
   const onlyLibrary = showLibraryHint && main?.before === null && destinations.size === 1
   return <section className="skill-review" aria-label={'Skill ' + skill}>
     <div className="skill-review-heading">
       <Package size={18} aria-hidden="true"/>
       <h3>{skill}</h3>
-      <small>{main?.after === null ? 'Remove skill' : main?.before === null ? 'New skill' :
+      <small>{switching ? main.after === null ? 'Disable skill' : 'Enable skill' :
+        main?.after === null ? 'Remove skill' : main?.before === null ? 'New skill' :
         library ? 'Skill changes' : 'Skill copies'}</small>
     </div>
     {[...destinations].map(([key, destination]) => {

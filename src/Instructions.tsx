@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Ellipsis, PanelRight } from 'lucide-react'
-import { call, policy, shared, type Setup, type Section, type RuleHint } from './api'
+import { call, policy, shared, type Skill, type Setup, type Section, type RuleHint } from './api'
 import { useDesk, useEditorFocus } from './desk'
 import { Alert, Menu, Select, useLoad } from './components/Controls'
 import { MarkdownEditor } from './editor/MarkdownEditor'
@@ -32,13 +32,13 @@ export function audience(id:string, setup:Setup, platform:string) {
   return 'Only when both the app and computer match'
 }
 
-export function ReviewButton({copiesFor}:{copiesFor?:string}) {
+export function ReviewButton({copiesFor,skill}:{copiesFor?:string,skill?:Skill}) {
   const {changes, draft, review, show} = useDesk()
   return <div className="review-actions">
     {draft.saving ? <span className="muted" role="status">Saving…</span> :
       changes > 0 && <button className="draft-count muted" title="Saved privately on this computer" onClick={() => show({type:'manageDrafts'})}>
         {changes} private {changes === 1 ? 'edit' : 'edits'}</button>}
-    <button className="button primary" onClick={() => review('apply',copiesFor)}>
+    <button className="button primary" onClick={() => review('apply',copiesFor,skill)}>
       {copiesFor ? 'Review skill copies' : 'Review changes'}
     </button>
   </div>
