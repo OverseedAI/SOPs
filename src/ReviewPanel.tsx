@@ -3,6 +3,8 @@ import { diffLines } from 'diff'
 import { call, shared, toggle, type Action, type Change, type Options } from './api'
 import { Alert, Dialog, Select, useAction, useLoad } from './components/Controls'
 import { Diff, FileChange } from './components/Diff'
+import { SkillReview } from './components/SkillReview'
+import { groupReviewFiles, libraryOnly } from './reviewFiles'
 import { ReviewLink, SharedSkillLinks, useReplacements } from './components/ReviewChoices'
 import { useDesk } from './desk'
 import { RuleChecks, sourceTitle } from './Instructions'
@@ -39,6 +41,8 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
   const issues = plan?.blocked.length ?? 0
   const blocked = issues > 0 || pending.length > 0
   const files = plan?.changes.filter(change => !repairs.includes(change)) ?? []
+  const { bundles, other } = groupReviewFiles(files, setup.agents)
+  const saveLibrary = plan && libraryOnly(plan)
   const changeTarget = (id:string) => {
     replacements.forget(id)
     setTargets(toggle(targets,id))
@@ -57,6 +61,7 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
     show()
     notify(copiesFor ? 'Updated skill availability on this '+info.platform+'.' :
       plan.autoShare.length ? 'Saved here. Changes are queued for private sync.' :
+      saveLibrary ? 'Saved to your skill library.' :
       action === 'apply' && !targets.length ? 'Saved the setup files locally.' : result.result)
     if (copiesFor && setup.cloud?.skillReporting && setup.sync?.enabled) void sync.skills.refresh(true)
   })
@@ -78,7 +83,7 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
       {error || operation.error ? <button className="button primary" disabled={locked} onClick={retry}>Refresh review</button> :
         (hasChanges || busy) && <button className="button primary" onClick={confirm} disabled={locked || !hasChanges || blocked}>
           {operation.busy ? 'Saving…' : plan?.autoShare.length ? targets.length ? 'Apply and sync' : 'Save and sync' :
-            showApps && !targets.length ? 'Save setup files' : verbs[action]}</button>}
+            showApps && !targets.length ? 'Save setup files' : saveLibrary ? 'Save to library' : verbs[action]}</button>}
     </>}>
     {!!plan?.autoShare.length && !error && <div className="note-box mini-stack">
       <strong>These edits will be shared with your workspace</strong>
@@ -138,11 +143,14 @@ export function ReviewPanel({action, receipt, copiesFor: requested}: {action: Ac
       {!hasChanges && !blocked && <div className="note-box">
         {enabled.length && !targets.length ? 'No setup edits to save. Select an app above to review its files.' : 'Everything selected is up to date.'}
       </div>}
-      {!!files.length && <div className="divided">
-        {files.map((change,index) => <div className="stack" key={change.path}>
+      {bundles.map(bundle => <SkillReview key={bundle.skill} bundle={bundle}
+        showLibraryHint={action === 'apply' && !plan.sharedLinks[bundle.skill]?.length &&
+          !plan.links.some(link => link.skill === bundle.skill && link.after.length)}/>)}
+      {!!other.length && <div className="divided">
+        {other.map((change,index) => <div className="stack" key={change.path}>
           <h3>{change.kind === 'source' ? sourceTitle(change.id,setup,info.platform) :
             change.kind === 'output' ? 'Generated instructions for ' + agentName(change.id) : 'Skill file for '+agentName(change.id)}</h3>
-          <FileChange change={change} expanded={index === 0}/>
+          <FileChange change={change} expanded={!bundles.length && index === 0}/>
         </div>)}
       </div>}
       {showApps && sharing.length > 0 && <p className="note-box">

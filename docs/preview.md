@@ -73,7 +73,8 @@ Switching previews leaves the draft in its original file. **Back to editor** ret
 1. Choose **Skills → Add → Import from GitHub**. Paste a public repository link, a folder link or a link to `SKILL.md`. You can use a commit permalink to select a specific revision. For a local folder, choose **Add → New skill or local folder**.
 2. Select **Import as draft**. If several skills match, pick a folder from the list and import again. Use **Local name** to avoid a name already in use. The name changes the destination folder and leaves the downloaded files intact.
 3. Read the instructions and scripts. SOPs never runs them during import. A file picker appears for larger skills. Media files show their size and checksum. To cancel the import, open **Manage files → Undo private edits**.
-4. Open **Choose agents**, select a connected app and choose **Add to draft**. Check **Review changes** before applying. Desktop review includes your other pending changes.
+4. To add an app copy, open **Choose agents** in Skills, select a connected app and choose **Add to draft**. The checkboxes in **Review changes** let you skip an app update for this save.
+5. Open **Review changes**. Each skill lists the files to add, update or remove in the shared library and each affected app. Choose **View files** to inspect a destination. Search larger bundles by path. A search only changes what you see. Saving still includes all reviewed files and other pending changes. **Save to library** saves the skill without creating app copies.
 
 The importer accepts up to 512 files and folders and 40 MiB per skill. Text files can be up to 2 MiB each. Supported binary files can be up to 16 MiB each, including PNGs, GIFs, MP4s, fonts and PDFs. They stay with local copies and backups. Private sync and Nearby still share only selected skill notes. Import the full skill separately on each computer that needs the assets.
 

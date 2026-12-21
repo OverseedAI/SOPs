@@ -19,7 +19,7 @@
     "release:retry-feed": "node packaging/releases.mjs retry-feed",
     "cli": "cargo build --release -p sopsctl",
     "check": "tsc --noEmit && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
-    "test": "cargo test --locked"
+    "test": "node --experimental-strip-types --test tests/reviewFiles.test.mjs && cargo test --locked"
   },
   "dependencies": {
     "@codemirror/commands": "6.11.2",
