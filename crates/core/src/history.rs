@@ -200,7 +200,7 @@ impl Workspace {
             }
         } else if let Some(id) = &plan.options.copies_for {
             ledger.link_drafts.remove(id);
-        } else if action == Action::Apply {
+        } else if action == Action::Apply && !plan.options.saved_instructions {
             ledger.drafts.clear();
             ledger.last_move = None;
             ledger.renames.clear();

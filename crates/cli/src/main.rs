@@ -284,6 +284,7 @@ fn targets(workspace: &Workspace, selection: Targets) -> Result<Options> {
     Ok(Options {
         targets,
         overwrite,
+        saved_instructions: selection.saved_instructions,
         ..Options::default()
     })
 }
@@ -370,6 +371,7 @@ fn reviewed(
             "destination": workspace.state.setup.root,
             "targets": plan.options.targets,
             "copiesFor": options.copies_for,
+            "savedInstructions": options.saved_instructions,
             "reviewId": plan.token,
             "canConfirm": can_confirm,
             "links": plan.links,

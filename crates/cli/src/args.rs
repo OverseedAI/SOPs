@@ -207,6 +207,13 @@ pub struct Targets {
     pub sources_only: bool,
     #[arg(
         long,
+        requires = "here",
+        conflicts_with_all = ["sources_only", "copies_for"],
+        help = "Update app instructions from saved files, leaving all drafts and skills alone"
+    )]
+    pub saved_instructions: bool,
+    #[arg(
+        long,
         value_name = "AGENT",
         requires = "here",
         help = "Include replacement of an existing file in the review"

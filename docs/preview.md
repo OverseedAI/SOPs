@@ -46,6 +46,8 @@ To use `agents sync` for distribution, leave apps disconnected or uncheck them i
 
 Other tools that sync the folder can still distribute saved source edits. Run `agents sync` separately when you’re ready to distribute the change. Check the whole checkout first because that command can commit unrelated changes. SOPs never runs the folder’s setup scripts. If a file changes outside SOPs while you have a draft, compare the two versions before applying.
 
+To let SOPs update local apps after another tool delivers setup files, review `sopsctl apply --all --here --saved-instructions --dry-run`. Use `--agent codex` in place of `--all` to update just Codex. Run the same command with `--confirm <review-id>` in place of `--dry-run` to apply. This reads saved instruction files only. It leaves private drafts, skill copies and pending skill selections untouched. Review any existing app files before approving replacement with `--overwrite <agent>` in both steps.
+
 ### How the pieces fit together
 
 The [Tauri desktop app](../src-tauri/src/commands.rs) and [sopsctl](../crates/cli/src/main.rs) both call [one Rust library](../crates/core/src/lib.rs). The React editor sends requests directly to Rust. Local editing needs no server or account.
