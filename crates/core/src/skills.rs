@@ -1,5 +1,6 @@
 use crate::{
-    documents::{likely_sensitive, skill_id, supported_asset, valid_source, SourceMap},
+    documents::{likely_sensitive, skill_id, supported_asset, valid_source},
+    media,
     profile::{slug, Agent, Rename, Workspace},
     storage::*,
 };
@@ -11,6 +12,8 @@ use std::{
     path::{Path, PathBuf},
 };
 use walkdir::WalkDir;
+
+pub(crate) const SKILL_ENTRY_LIMIT: usize = 512;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -97,14 +100,17 @@ fn empty_folder(path: &Path) -> bool {
             .min_depth(1)
             .follow_links(false)
             .into_iter()
-            .take(513)
+            .take(SKILL_ENTRY_LIMIT + 1)
             .enumerate()
-            .all(|(index, entry)| index < 512 && entry.is_ok_and(|file| file.file_type().is_dir()))
+            .all(|(index, entry)| {
+                index < SKILL_ENTRY_LIMIT && entry.is_ok_and(|file| file.file_type().is_dir())
+            })
 }
 
 fn assets(folder: &Path, strict: bool) -> Result<Vec<String>> {
     check_path(folder)?;
     let mut result = Vec::new();
+    let mut names = BTreeSet::new();
     if folder.exists() {
         for (index, entry) in WalkDir::new(folder)
             .min_depth(1)
@@ -113,18 +119,23 @@ fn assets(folder: &Path, strict: bool) -> Result<Vec<String>> {
             .enumerate()
         {
             ensure!(
-                index < 512,
+                index < SKILL_ENTRY_LIMIT,
                 "Choose a skill with 512 files and folders or fewer."
             );
             let entry = entry.context("An item in this skill could not be read.")?;
+            let relative = entry.path().strip_prefix(folder)?;
+            let id = relative
+                .to_string_lossy()
+                .replace(std::path::MAIN_SEPARATOR, "/");
+            if strict {
+                ensure!(
+                    names.insert(id.to_ascii_lowercase()),
+                    "Two files or folders have the same name on some computers."
+                );
+            }
             if entry.file_type().is_dir() {
                 continue;
             }
-            let id = entry
-                .path()
-                .strip_prefix(folder)?
-                .to_string_lossy()
-                .replace('\\', "/");
             if entry.file_type().is_file()
                 && matches!(
                     entry.file_name().to_str(),
@@ -137,17 +148,13 @@ fn assets(folder: &Path, strict: bool) -> Result<Vec<String>> {
                 && validate_relative(&id).is_ok()
                 && supported_asset(&id);
             if strict {
-                ensure!(safe, "The skill includes a link or unsupported file. Import only portable text files.");
+                ensure!(safe, "The skill contains a link or unsupported file ({id}). Choose a folder with supported files.");
             }
             if safe {
                 result.push(id);
             }
         }
     }
-    ensure!(
-        result.len() <= 256,
-        "Choose a skill with 256 files or fewer."
-    );
     result.sort();
     Ok(result)
 }
@@ -169,6 +176,82 @@ fn metadata(id: &str, body: &str) -> (String, String) {
         .map(str::to_string)
         .unwrap_or_else(|| id.replace('-', " "));
     (title, description.trim().to_string())
+}
+
+pub struct SkillBundle {
+    id: String,
+    files: BTreeMap<String, String>,
+    media: BTreeMap<String, Vec<u8>>,
+}
+
+impl SkillBundle {
+    pub fn from_folder(title: &str, folder: &Path) -> Result<Self> {
+        let id = skill_name(title)?;
+        check_path(folder)?;
+        ensure!(folder.is_dir(), "Choose a folder with SKILL.md.");
+        let mut bundle = Self {
+            id,
+            files: BTreeMap::new(),
+            media: BTreeMap::new(),
+        };
+        let mut total = 0;
+        for file in assets(folder, true)? {
+            let path = checked(folder, &file)?;
+            let source = format!("shared/skills/{}/{file}", bundle.id);
+            ensure!(valid_source(&source), "Choose a shorter path for {file}.");
+            let content = if media::is_media(&path) {
+                let data = media::bytes(&path)?.context("An asset disappeared during import.")?;
+                total += data.len();
+                let summary = media::summary(&data);
+                bundle.media.insert(summary.clone(), data);
+                summary
+            } else {
+                let text = read(&path)?.context("A file disappeared during import.")?;
+                total += text.len();
+                text
+            };
+            ensure!(total <= 40 * 1024 * 1024, "Choose a skill up to 40 MB.");
+            bundle.files.insert(source, content);
+        }
+        ensure!(
+            bundle.files.contains_key(&skill_path(&bundle.id)),
+            "Choose a folder with SKILL.md."
+        );
+        Ok(bundle)
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub(crate) fn store_media(&self, ws: &Workspace) -> Result<()> {
+        ws.require_lock()?;
+        let root = ws.draft_media();
+        for (reference, data) in &self.media {
+            media::store(&root, reference, data)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn stage(&self, ws: &mut Workspace) -> Result<()> {
+        ws.writable()?;
+        ensure!(
+            ws.available_skill_name(&self.id)?,
+            "That name is already in use. Choose a different name."
+        );
+        for (path, text) in &self.files {
+            ws.revise(path, Some(text.clone()), None)?;
+        }
+        Ok(())
+    }
+}
+
+fn skill_name(title: &str) -> Result<String> {
+    ensure!(
+        !title.trim().is_empty() && !title.contains(['\r', '\n']),
+        "Choose a short skill name."
+    );
+    Ok(slug(title))
 }
 
 impl Workspace {
@@ -360,7 +443,7 @@ impl Workspace {
                 .into_iter()
                 .filter_map(|path| path.strip_prefix(&prefix).map(str::to_string)),
         );
-        ensure!(files.contains(file), "Choose a text file from this skill.");
+        ensure!(files.contains(file), "Choose a file from this skill.");
         let local = read(&checked(&local_root, file)?)?;
         let shared = self.content(&format!("{prefix}{file}"))?;
         ensure!(
@@ -458,6 +541,11 @@ impl Workspace {
     }
 
     pub fn set_links(&mut self, id: &str, apps: BTreeSet<String>) -> Result<()> {
+        self.stage_links(id, apps)?;
+        self.save()
+    }
+
+    pub(crate) fn stage_links(&mut self, id: &str, apps: BTreeSet<String>) -> Result<()> {
         self.writable()?;
         ensure!(
             self.content(&skill_path(id))?.is_some(),
@@ -476,13 +564,15 @@ impl Workspace {
         } else {
             self.state.ledger.link_drafts.insert(id.to_owned(), apps);
         }
-        self.save()
+        Ok(())
     }
 
     fn available_skill_name(&self, id: &str) -> Result<bool> {
         validate_name(id)?;
         let dir = checked(&self.state.setup.root, &format!("shared/skills/{id}"))?;
-        Ok((!dir.try_exists()? || empty_folder(&dir))
+        Ok(!self.state.ledger.links.contains_key(id)
+            && !self.state.ledger.link_drafts.contains_key(id)
+            && (!dir.try_exists()? || empty_folder(&dir))
             && !self
                 .state
                 .ledger
@@ -497,45 +587,34 @@ impl Workspace {
         description: &str,
         import: Option<&Path>,
     ) -> Result<String> {
-        self.writable()?;
-        let id = slug(title);
-        ensure!(
-            !title.trim().is_empty() && !title.contains(['\r', '\n']),
-            "Choose a short skill name."
-        );
-        ensure!(
-            self.available_skill_name(&id)?,
-            "That name is already in use. Choose a different name."
-        );
-        let mut sources = SourceMap::new();
-        if let Some(folder) = import {
-            check_path(folder)?;
-            ensure!(
-                folder.is_dir() && folder.join("SKILL.md").is_file(),
-                "Choose a folder with SKILL.md."
-            );
-            for file in assets(folder, true)? {
-                let path = checked(folder, &file)?;
-                sources.insert(format!("shared/skills/{id}/{file}"), read(&path)?);
-            }
+        let bundle = if let Some(folder) = import {
+            SkillBundle::from_folder(title, folder)?
         } else {
+            let id = skill_name(title)?;
             let description = serde_json::to_string(description.trim())?;
-            sources.insert(
-                skill_path(&id),
-                Some(format!(
-                    "---\nname: {id}\ndescription: {description}\n---\n\n# {title}\n\n"
-                )),
-            );
+            let text = format!("---\nname: {id}\ndescription: {description}\n---\n\n# {title}\n\n");
+            SkillBundle {
+                files: BTreeMap::from([(skill_path(&id), text)]),
+                id,
+                media: BTreeMap::new(),
+            }
+        };
+        self.import_skill(&bundle)?;
+        Ok(bundle.id)
+    }
+
+    pub fn import_skill(&mut self, bundle: &SkillBundle) -> Result<()> {
+        self.require_lock()?;
+        let previous = self.state.ledger.clone();
+        let result = bundle
+            .stage(self)
+            .and_then(|_| bundle.store_media(self))
+            .and_then(|_| self.save());
+        if result.is_err() {
+            self.state.ledger = previous;
+            let _ = self.clean_draft_media();
         }
-        ensure!(
-            sources.contains_key(&skill_path(&id)),
-            "SKILL.md is missing."
-        );
-        for (path, text) in sources {
-            self.revise(&path, text, None)?;
-        }
-        self.save()?;
-        Ok(id)
+        result
     }
 
     fn rename_original(&self, id: &str) -> Option<&str> {

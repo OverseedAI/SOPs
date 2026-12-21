@@ -632,3 +632,96 @@ fn prompts_survive_reopening_without_becoming_agent_or_sync_files() -> Result<()
     assert_eq!(fs::read(path)?, invalid);
     Ok(())
 }
+
+#[test]
+fn bundled_assets_survive_draft_reopen_apply_removal_and_restore() -> Result<()> {
+    let (dir, mut ws) = local()?;
+    let folder = dir.path().join("example");
+    let asset = "assets/map@2x.png";
+    let bytes = [0x89, 0, 0xff, 42];
+    fs::create_dir_all(folder.join("assets"))?;
+    fs::write(folder.join("SKILL.md"), "# Draw a map")?;
+    fs::write(folder.join(asset), bytes)?;
+    let id = ws.new_skill("Cartography", "", Some(&folder))?;
+    let source = format!("shared/skills/{id}/{asset}");
+    let shared = ws.state.setup.root.join(&source);
+    let copy = ws
+        .agent("codex")?
+        .skills
+        .as_ref()
+        .unwrap()
+        .join(&id)
+        .join(asset);
+    ws.set_links(&id, here().targets)?;
+    let profile = ws.profile.clone();
+    drop(ws);
+    fs::remove_file(folder.join(asset))?;
+    let mut ws = profile.open()?;
+    let doc = ws.document(&source)?;
+    assert!(doc.binary && doc.draft && doc.text.contains("4 bytes"));
+    assert!(draft(&mut ws, &source, "wrong format").is_err());
+    assert!(!shared.exists() && !copy.exists());
+    let plan = ws.review(here())?;
+    ws.confirm(here(), &plan.token)?;
+    assert_eq!(fs::read(&shared)?, bytes);
+    assert_eq!(fs::read(&copy)?, bytes);
+    assert!(!pairing::choices(&profile)?.contains(&source));
+    ws.change_skill(&id, None)?;
+    let plan = ws.review(here())?;
+    let removed = ws.confirm(here(), &plan.token)?;
+    assert!(!shared.exists() && !copy.exists());
+    let restore = Options {
+        action: Action::Restore,
+        receipt: Some(removed.id),
+        ..Default::default()
+    };
+    let undo = ws.review(restore.clone())?;
+    ws.confirm(restore, &undo.token)?;
+    assert_eq!(fs::read(&shared)?, bytes);
+    assert_eq!(fs::read(copy)?, bytes);
+    Ok(())
+}
+
+#[test]
+fn reviewed_install_binds_the_download_and_preserves_other_drafts() -> Result<()> {
+    use sops_core::skills::SkillBundle;
+
+    let (dir, mut ws) = local()?;
+    let folder = dir.path().join("example");
+    fs::create_dir(&folder)?;
+    fs::write(folder.join("SKILL.md"), "# Play a clip")?;
+    fs::write(folder.join("clip.mp4"), [0, 1])?;
+    draft(&mut ws, SHARED, "Keep this private.")?;
+    let other = ws.new_skill("Another", "", None)?;
+    ws.set_links(&other, here().targets)?;
+    let before = fs::read(ws.profile.path())?;
+    let original = SkillBundle::from_folder("Clip", &folder)?;
+    let plan = ws.review_install(&original, here().targets)?;
+    assert_eq!(plan.changes.len(), 4);
+    assert!(plan.outputs.is_empty());
+    fs::write(folder.join("clip.mp4"), [0, 2])?;
+    let updated = SkillBundle::from_folder("Clip", &folder)?;
+    assert!(ws
+        .install_skill(&updated, here().targets, &plan.token)
+        .is_err());
+    assert!(ws
+        .install_skill(&original, BTreeSet::new(), &plan.token)
+        .is_err());
+    assert_eq!(fs::read(ws.profile.path())?, before);
+    let copy = ws.agent("codex")?.skills.as_ref().unwrap().join("clip");
+    fs::create_dir_all(&copy)?;
+    fs::write(copy.join("notes.txt"), "Mine")?;
+    assert!(ws
+        .install_skill(&original, here().targets, &plan.token)
+        .is_err());
+    assert_eq!(fs::read_to_string(copy.join("notes.txt"))?, "Mine");
+    fs::remove_file(copy.join("notes.txt"))?;
+    ws.install_skill(&original, here().targets, &plan.token)?;
+    assert_eq!(fs::read(copy.join("clip.mp4"))?, [0, 1]);
+    assert!(ws.review_install(&updated, here().targets).is_err());
+    assert!(ws.document(SHARED)?.draft);
+    assert!(ws.document(&skill_path(&other))?.draft);
+    assert!(ws.state.ledger.link_drafts.contains_key(&other));
+    assert!(!ws.agent("codex")?.output.exists());
+    Ok(())
+}

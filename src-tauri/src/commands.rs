@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use sops_core::{
     cloud,
     documents::Edit,
+    github::{self, GithubSkill},
     pairing::{self, Hub},
     profile::{device_name, hosts, platform_name, Agent, Profile, POLICY},
     prompts::PromptChange,
@@ -119,6 +120,7 @@ pub enum Operation {
         confirmation: Option<String>,
         switch_from: Option<PathBuf>,
     },
+    DraftDocuments,
     Document {
         id: String,
     },
@@ -190,6 +192,11 @@ pub enum Operation {
         id: String,
         apps: BTreeSet<String>,
         expected: BTreeSet<String>,
+    },
+    ImportGithub {
+        url: String,
+        skill: Option<String>,
+        name: Option<String>,
     },
     CreateSkill {
         name: String,
@@ -390,6 +397,17 @@ impl ActiveSetup {
                 json!(profile.inspect(root.as_deref(), &name, host.as_deref())?)
             }
             Start { .. } => anyhow::bail!("Review this setup first."),
+            DraftDocuments => {
+                let ws = read()?;
+                let drafts = ws
+                    .state
+                    .ledger
+                    .drafts
+                    .keys()
+                    .map(|id| ws.document(id))
+                    .collect::<Result<Vec<_>>>()?;
+                json!(drafts)
+            }
             Document { id } => json!(read()?.document(&id)?),
             Save { edits } => json!(open()?.edit(&edits)?),
             MovePassage {
@@ -440,6 +458,16 @@ impl ActiveSetup {
                     "These selections changed. Refresh the skill before editing it."
                 );
                 json!(ws.set_links(&id, apps)?)
+            }
+            ImportGithub { url, skill, name } => {
+                read()?.writable()?;
+                match github::download(&url, skill.as_deref(), name.as_deref())? {
+                    GithubSkill::Choose(folders) => json!({"folders": folders}),
+                    GithubSkill::Ready { bundle, .. } => {
+                        open()?.import_skill(&bundle)?;
+                        json!({"id": bundle.id()})
+                    }
+                }
             }
             CreateSkill {
                 name,

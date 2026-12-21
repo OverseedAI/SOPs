@@ -546,6 +546,14 @@ impl Profile {
 }
 
 impl Workspace {
+    pub(crate) fn preview_workspace(&self) -> Workspace {
+        Workspace {
+            profile: self.profile.clone(),
+            state: self.state.clone(),
+            _lock: None,
+        }
+    }
+
     pub fn require_lock(&self) -> Result<()> {
         ensure!(self._lock.is_some(), "This view is read-only.");
         Ok(())
@@ -553,7 +561,9 @@ impl Workspace {
 
     pub fn save(&self) -> Result<()> {
         self.require_lock()?;
-        write_json(&self.profile.path(), &self.state)
+        write_json(&self.profile.path(), &self.state)?;
+        let _ = self.clean_draft_media();
+        Ok(())
     }
 
     pub fn writable(&self) -> Result<()> {

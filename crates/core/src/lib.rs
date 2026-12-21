@@ -1,7 +1,9 @@
 pub mod cloud;
 pub mod documents;
+pub mod github;
 pub mod history;
 pub mod inspector;
+mod media;
 pub mod pairing;
 pub mod profile;
 pub mod prompts;

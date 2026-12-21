@@ -89,10 +89,10 @@ pub enum Command {
         #[command(flatten)]
         approval: Approval,
     },
-    #[command(about = "Inspect the skill library")]
+    #[command(about = "List or install skills")]
     Skills {
         #[command(subcommand)]
-        command: List,
+        command: Skills,
     },
     #[command(about = "Find saved prompts on this computer")]
     Prompts {
@@ -112,8 +112,32 @@ pub enum Command {
 }
 
 #[derive(Subcommand)]
-pub enum List {
+pub enum Skills {
     List,
+    #[command(about = "Install a public GitHub skill and its files without applying other drafts")]
+    Install {
+        #[arg(value_name = "GITHUB_URL")]
+        url: String,
+        #[arg(
+            long,
+            value_name = "PATH",
+            help = "Choose a skill folder relative to the repository root"
+        )]
+        skill: Option<String>,
+        #[arg(long, help = "Override the local skill folder name")]
+        name: Option<String>,
+        #[arg(
+            long,
+            required_unless_present = "sources_only",
+            conflicts_with = "sources_only",
+            help = "Copy to a connected app on this computer. Repeat for more apps"
+        )]
+        agent: Vec<String>,
+        #[arg(long, help = "Install in the shared skill library only")]
+        sources_only: bool,
+        #[command(flatten)]
+        approval: Approval,
+    },
 }
 
 #[derive(Subcommand)]

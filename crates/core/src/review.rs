@@ -1,4 +1,7 @@
-use crate::{documents::skill_id, profile::Workspace, rules::RuleHint, storage::*};
+use crate::{
+    documents::skill_id, history::Receipt, profile::Workspace, rules::RuleHint,
+    skills::SkillBundle, storage::*,
+};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -51,7 +54,7 @@ pub struct LinkChange {
     pub after: BTreeSet<String>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Review {
     pub token: String,
@@ -241,7 +244,11 @@ impl Review {
 
     fn record_sources(&mut self, ws: &Workspace) -> Result<()> {
         let ledger = &ws.state.ledger;
+        let only = self.options.copies_for.as_deref();
         for (id, apps) in &ledger.link_drafts {
+            if only.is_some_and(|skill| skill != id) {
+                continue;
+            }
             self.links.push(LinkChange {
                 skill: id.clone(),
                 before: ledger.links.get(id).cloned().unwrap_or_default(),
@@ -249,6 +256,9 @@ impl Review {
             });
         }
         for (id, draft) in &ws.state.ledger.drafts {
+            if only.is_some() && skill_id(id) != only {
+                continue;
+            }
             let doc = ws.document(id)?;
             if doc.conflict {
                 self.blocked.push(format!(
@@ -343,12 +353,11 @@ impl Review {
                 self.shared_links.insert(id.into(), apps);
             }
         }
-        for (i, c) in self.changes.iter().enumerate() {
+        let mut destinations = BTreeSet::new();
+        for c in &self.changes {
             check_path(&c.path)?;
             ensure!(
-                !self.changes[..i]
-                    .iter()
-                    .any(|other| same_location(&other.path, &c.path)),
+                destinations.insert(location_key(&c.path)),
                 "Two changes would write to the same path."
             );
             if c.path.metadata().is_ok_and(|m| m.permissions().readonly()) {
@@ -371,6 +380,53 @@ impl Review {
 }
 
 impl Workspace {
+    pub fn review_install(
+        &self,
+        bundle: &SkillBundle,
+        targets: BTreeSet<String>,
+    ) -> Result<Review> {
+        let mut view = self.preview_workspace();
+        bundle.stage(&mut view)?;
+        view.stage_links(bundle.id(), targets.clone())?;
+        let mut plan = Review {
+            options: Options {
+                copies_for: Some(bundle.id().to_owned()),
+                targets,
+                ..Options::default()
+            },
+            ..Review::default()
+        };
+        plan.record_sources(&view)?;
+        plan.record_skills(&view)?;
+        ensure!(
+            plan.changes.iter().all(|change| change.before.is_none()) && plan.retained.is_empty(),
+            "This installation would affect existing files. Choose an unused name."
+        );
+        plan.seal(self)?;
+        Ok(plan)
+    }
+
+    pub fn install_skill(
+        &mut self,
+        bundle: &SkillBundle,
+        targets: BTreeSet<String>,
+        token: &str,
+    ) -> Result<Receipt> {
+        self.require_lock()?;
+        let plan = self.review_install(bundle, targets)?;
+        ensure!(
+            plan.can_confirm() && token == plan.token,
+            "The skill or its destination changed. Review the installation again."
+        );
+        let result = bundle
+            .store_media(self)
+            .and_then(|_| self.commit_review(plan, token, None));
+        if result.is_err() {
+            let _ = self.clean_draft_media();
+        }
+        result
+    }
+
     pub fn review(&self, options: Options) -> Result<Review> {
         self.plan(options, true)
     }
@@ -379,16 +435,7 @@ impl Workspace {
         self.writable()?;
         let mut plan = Review {
             options,
-            auto_share: vec![],
-            changes: vec![],
-            links: vec![],
-            shared_links: BTreeMap::new(),
-            retained: BTreeSet::new(),
-            hints: BTreeMap::new(),
-            blocked: vec![],
-            outputs: BTreeMap::new(),
-            revision: String::new(),
-            token: String::new(),
+            ..Review::default()
         };
         match (plan.options.action, plan.options.copies_for.clone()) {
             (Action::Restore, None) => plan.restore(self)?,

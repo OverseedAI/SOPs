@@ -1,4 +1,5 @@
 use crate::{
+    media::is_media,
     profile::{Agent, Draft, DraftMove, Workspace, POLICY, SHARED},
     rules::{compare, RuleHint},
     storage::*,
@@ -6,6 +7,7 @@ use crate::{
 use anyhow::{bail, ensure, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +19,7 @@ pub struct Document {
     pub draft: bool,
     pub conflict: bool,
     pub deleted: bool,
+    pub binary: bool,
     pub version: String,
 }
 
@@ -85,38 +88,39 @@ pub fn supported_asset(path: &str) -> bool {
         "credentials.json" | "auth.json" | "secrets.json" | "id_rsa" | "id_ed25519"
     ) && !name.starts_with("secrets.")
         && !name.ends_with(".env")
-        && matches!(
-            name.rsplit('.').next().unwrap_or_default(),
-            "md" | "txt"
-                | "markdown"
-                | "toml"
-                | "rs"
-                | "json"
-                | "yaml"
-                | "yml"
-                | "css"
-                | "html"
-                | "js"
-                | "py"
-                | "sh"
-                | "ts"
-                | "csv"
-                | "xml"
-                | "svg"
-                | "sql"
-                | "rb"
-                | "ps1"
-                | "mjs"
-                | "jsx"
-                | "tsx"
-                | "go"
-                | "lua"
-                | "ini"
-                | "zsh"
-                | "fish"
-                | "bash"
-                | "license"
-        )
+        && (is_media(Path::new(path))
+            || matches!(
+                name.rsplit('.').next().unwrap_or_default(),
+                "md" | "txt"
+                    | "markdown"
+                    | "toml"
+                    | "rs"
+                    | "json"
+                    | "yaml"
+                    | "yml"
+                    | "css"
+                    | "html"
+                    | "js"
+                    | "py"
+                    | "sh"
+                    | "ts"
+                    | "csv"
+                    | "xml"
+                    | "svg"
+                    | "sql"
+                    | "rb"
+                    | "ps1"
+                    | "mjs"
+                    | "jsx"
+                    | "tsx"
+                    | "go"
+                    | "lua"
+                    | "ini"
+                    | "zsh"
+                    | "fish"
+                    | "bash"
+                    | "license"
+            ))
 }
 
 pub fn likely_sensitive(text: &str) -> bool {
@@ -173,6 +177,7 @@ impl Workspace {
         };
         Ok(Document {
             id: id.to_owned(),
+            binary: is_media(Path::new(id)),
             deleted: draft.is_some() && text.is_none(),
             conflict: draft.is_some() && disk != base && text != disk,
             text: text.unwrap_or_default(),
@@ -225,6 +230,10 @@ impl Workspace {
         let mut visited = BTreeSet::new();
         for edit in edits {
             let current = self.document(&edit.id)?;
+            ensure!(
+                !current.binary || edit.text.is_none(),
+                "Bundled assets are read-only. Import a folder to add media."
+            );
             ensure!(visited.insert(&edit.id), "A document was selected twice.");
             ensure!(
                 edit.version == current.version,
@@ -438,5 +447,3 @@ pub struct SearchHit {
     pub line: usize,
     pub text: String,
 }
-
-pub type SourceMap = BTreeMap<String, Option<String>>;

@@ -22,6 +22,10 @@ Use **Manage → Check for app updates** for the version, release channel and do
 
 **Scene builder** is a reusable workflow for planning a camera move. Edit the skill once, then choose which apps get it. Its full text stays out of the shared instructions.
 
+Choose **Add → Import from GitHub** and paste a public repository, folder or `SKILL.md` link. When SOPs finds several skills, a list of folders appears. Choose one and select **Import as draft**. The editor opens the imported instructions. **Choose agents** lets you add a managed copy before reviewing the files. **Add → New skill or local folder** also works offline.
+
+For more than five files, one file picker and a count replace the row of file buttons. Text opens in the editor. Media opens a read-only view with the size and checksum. Review lists the paths and expands comparisons on demand.
+
 The sidebar shows one line of each description. Search includes the entire description, even the words past the ellipsis. Select a skill to read it in full. Agent-filtered search includes apps with detected links to the skill.
 
 The count in the Skills header shows availability on this computer, for example “4 agents on this Mac”. Each app with a matching shared link or a verified managed copy counts once. Pending changes, broken links and links to other skills are excluded.

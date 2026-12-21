@@ -104,6 +104,7 @@ export type Source = {
   version: string
   draft: boolean
   conflict: boolean
+  binary: boolean
   deleted: boolean
 }
 
@@ -240,6 +241,7 @@ type Commands = {
   pick: [{ kind: 'file' | 'folder' | 'destination' }, string | null]
   inspect: [{ root?: string, name: string, host?: string }, Inspection]
   start: [{ name: string, host?: string, root?: string, confirmation?: string, switchFrom?: string }, Summary]
+  draftDocuments: [void, Source[]]
   document: [Id, Source]
   save: [{ edits: Edit[] }, Source[]]
   movePassage: [{ from:string, version:string, to:string, start:number, passage:string }, void]
@@ -261,6 +263,7 @@ type Commands = {
   skills: [void, Skill[]]
   compareSkill: [Id & { path:string, file:string }, { files:string[], local:string|null, shared:string|null }]
   linkSkill: [Id & { apps: string[], expected: string[] }, void]
+  importGithub: [{ url: string, skill?: string, name?: string }, {id: string} | {folders: string[]}]
   createSkill: [{ name: string, description: string, folder?: string }, string]
   changeSkill: [Id & { rename?: string }, void]
   undoSkill: [Id, void]
@@ -302,7 +305,7 @@ const pendingChanges = new Set<Promise<unknown>>()
 const writes = new Set<keyof Commands>([
   'start', 'save', 'movePassage', 'undoMove', 'discard', 'apply', 'setAgent', 'removeAgent',
   'cloudJoin', 'cloudInvite', 'cloudRevoke', 'cloudLeave', 'cloudPublish', 'cloudReceive', 'cloudAutomatic', 'cloudSync',
-  'linkSkill', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
+  'linkSkill', 'importGithub', 'createSkill', 'changeSkill', 'undoSkill', 'incoming', 'approve', 'publish', 'disconnect',
   'skillReporting', 'requestSkill', 'resolveSkillRequest', 'changePrompt',
 ])
 

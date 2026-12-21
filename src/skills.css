@@ -3,6 +3,16 @@
   border-bottom: 1px solid var(--line);
 }
 
+.skills-files nav, .skills-files .select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.skills-files select {
+  max-width: min(30rem, 100%);
+  text-overflow: ellipsis;
+}
+
 .skills-files .button[aria-current] {
   background: var(--wash);
   color: var(--leaf);
