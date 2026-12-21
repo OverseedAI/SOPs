@@ -157,6 +157,43 @@ fn changed_files_expire_review_and_repair_keeps_the_personal_copy_recoverable() 
 }
 
 #[test]
+fn saved_instructions_adopt_existing_outputs_without_consuming_drafts() -> Result<()> {
+    let (_dir, mut ws) = local()?;
+    let source = ws.state.setup.root.join(SHARED);
+    let output = ws.agent("codex")?.output.clone();
+    fs::create_dir_all(source.parent().unwrap())?;
+    fs::create_dir_all(output.parent().unwrap())?;
+    fs::write(&source, "Saved")?;
+    fs::write(&output, "Existing")?;
+    draft(&mut ws, SHARED, "Private")?;
+    let skill = ws.new_skill("Checklist", "Keep private", None)?;
+    ws.set_links(&skill, BTreeSet::from(["codex".into()]))?;
+    let drafts = ws.state.ledger.drafts.clone();
+    let links = ws.state.ledger.link_drafts.clone();
+    let mut options = Options {
+        saved_instructions: true,
+        ..here()
+    };
+    assert!(!ws.review(options.clone())?.can_confirm());
+    options.overwrite.insert("codex".into());
+    let plan = ws.review(options.clone())?;
+    assert_eq!(plan.changes.len(), 1);
+    assert!(plan.links.is_empty() && plan.auto_share.is_empty());
+    assert!(ws.confirm(here(), &plan.token).is_err());
+    let receipt = ws.confirm(options, &plan.token)?;
+    assert_eq!(fs::read_to_string(&output)?, "Saved");
+    assert_eq!(receipt.paths, [output]);
+    let profile = ws.profile.clone();
+    drop(ws);
+    let ws = profile.inspect_state()?;
+    assert_eq!(ws.state.ledger.drafts, drafts);
+    assert_eq!(ws.state.ledger.link_drafts, links);
+    assert!(ws.status(ws.agent("codex")?).verified);
+    assert!(ws.review(here())?.can_confirm());
+    Ok(())
+}
+
+#[test]
 fn retired_review_actions_are_rejected() {
     for action in ["publish", "update"] {
         assert!(serde_json::from_value::<Options>(serde_json::json!({

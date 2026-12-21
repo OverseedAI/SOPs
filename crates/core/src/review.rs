@@ -25,6 +25,8 @@ pub struct Options {
     pub overwrite: BTreeSet<String>,
     pub receipt: Option<String>,
     pub copies_for: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub saved_instructions: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -433,6 +435,14 @@ impl Workspace {
 
     pub(crate) fn plan(&self, options: Options, local: bool) -> Result<Review> {
         self.writable()?;
+        ensure!(
+            !options.saved_instructions
+                || (local
+                    && options.action == Action::Apply
+                    && options.copies_for.is_none()
+                    && !options.targets.is_empty()),
+            "Choose one or more local apps to apply saved instructions."
+        );
         let mut plan = Review {
             options,
             ..Review::default()
@@ -445,17 +455,23 @@ impl Workspace {
                 }
             }
             (Action::Apply, None) => {
-                plan.record_sources(self)?;
-                if local {
-                    plan.auto_share = crate::cloud::automatic::shared_edits(self, &plan.changes);
+                let drafts = !plan.options.saved_instructions;
+                if drafts {
+                    plan.record_sources(self)?;
+                    if local {
+                        plan.auto_share =
+                            crate::cloud::automatic::shared_edits(self, &plan.changes);
+                    }
                 }
                 for id in plan.options.targets.clone() {
-                    if let Err(error) = plan.record_app(self, &id, true) {
+                    if let Err(error) = plan.record_app(self, &id, drafts) {
                         plan.blocked.push(error.to_string());
                     }
                 }
-                if let Err(error) = plan.record_skills(self) {
-                    plan.blocked.push(error.to_string());
+                if drafts {
+                    if let Err(error) = plan.record_skills(self) {
+                        plan.blocked.push(error.to_string());
+                    }
                 }
             }
             _ => anyhow::bail!("Review skill copies separately from other changes."),

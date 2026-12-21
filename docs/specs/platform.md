@@ -101,6 +101,7 @@ These examples use the preview CLI in an interactive terminal. For automation, s
 | Edit only the Codex addition on this computer | `sopsctl edit --agent codex --here` |
 | Preview the combined result and show each source | `sopsctl preview --agent codex --here --sources --show-text` |
 | Review changes without writing | `sopsctl apply --agent codex --here --dry-run` |
+| Review saved instructions for enabled apps while keeping drafts private | `sopsctl apply --all --here --saved-instructions --dry-run` |
 | Confirm the reviewed change on this computer | `sopsctl apply --agent codex --here` |
 | Inspect the connected private workspace and sync preference | `sopsctl cloud status` |
 | Inspect the saved connection and sync preference offline | `sopsctl cloud local` |
