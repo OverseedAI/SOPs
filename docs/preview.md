@@ -73,8 +73,10 @@ Switching previews leaves the draft in its original file. **Back to editor** ret
 1. Choose **Skills → Add → Import from GitHub**. Paste a public repository link, a folder link or a link to `SKILL.md`. You can use a commit permalink to select a specific revision. For a local folder, choose **Add → New skill or local folder**.
 2. Select **Import as draft**. If several skills match, pick a folder from the list and import again. Use **Local name** to avoid a name already in use. The name changes the destination folder and leaves the downloaded files intact.
 3. Read the instructions and scripts. SOPs never runs them during import. A file picker appears for larger skills. Media files show their size and checksum. To cancel the import, open **Manage files → Undo private edits**.
-4. To add an app copy, open **Choose agents** in Skills, select a connected app and choose **Add to draft**. The checkboxes in **Review changes** let you skip an app update for this save.
-5. Open **Review changes**. Each skill lists the files to add, update or remove in the shared library and each affected app. Choose **View files** to inspect a destination. Search larger bundles by path. A search only changes what you see. Saving still includes all reviewed files and other pending changes. **Save to library** saves the skill without creating app copies.
+4. Open **Review changes** in the skill header. Select individual agents or **Select all**. Existing direct links appear separately. Choose **View files** to inspect the shared library or each agent copy. Searching changes only the comparison you see.
+5. Confirm **Add to 4 agents** if you selected four new agents, or **Save to library** to keep an import without managed copies. Other drafts and instructions stay untouched. Apps that read the library directly may discover a library-only skill.
+
+**When to use this skill** shows the description separately even when the skill has nested settings or flags. If the metadata is ambiguous, the editor shows the complete file.
 
 The importer accepts up to 512 files and folders and 40 MiB per skill. Text files can be up to 2 MiB each. Supported binary files can be up to 16 MiB each, including PNGs, GIFs, MP4s, fonts and PDFs. They stay with local copies and backups. Private sync and Nearby still share only selected skill notes. Import the full skill separately on each computer that needs the assets.
 
@@ -82,9 +84,13 @@ SOPs reads a snapshot of the public repository without Git or an account. It lim
 
 The count in the Skills header shows availability on this computer, for example “4 agents on this Mac”. Each app with a matching shared link or a verified managed copy counts once. Pending changes, broken links and links to other skills are excluded.
 
-Select the count or **Choose agents** to open **Where it’s available**. A check means the app has the skill, a plus means you can add a copy, and a clock means a change is pending. Select an app to see how it gets the skill. **Show file locations** reveals the folders on this computer.
+Select the count to open **Where it’s available**. A check means the app has the skill, a plus means you can add a copy, and a clock means a change is pending. Select an app to see how it gets the skill. **Show file locations** reveals the folders on this computer.
 
-For a managed copy, choose **Add to draft** or **Draft removal**. You can undo either change before applying it. Choose **Review skill copies** in the header or sidebar. You’ll see just this skill’s copy changes, even if you have other drafts. If you also edited a file in this skill, choose **Review changes** to review those edits together. **Apply locally** backs up the affected files. Existing links stay in place and read edits directly from the shared skill folder.
+For a skill without copies, **Choose agents** opens the assignment review. You can also choose agents from the availability panel. For a managed copy, choose **Add to draft** or **Draft removal**. You can undo either change before applying it. Choose **Review skill copies** in the header or sidebar. You’ll see just this skill’s copy changes, even if you have other drafts. If you also edited a file in this skill, choose **Review changes** to review those edits together. SOPs backs up the affected files before applying the change. Existing links stay in place and read edits directly from the shared skill folder.
+
+To pause a saved skill, select **Enabled**, check the affected agents, and confirm **Disable skill**. The skill remains searchable and editable. Select **Disabled** and confirm **Enable skill** to restore its assignments. SOPs switches the entry filename between `SKILL.md` and `SKILL.md.disabled` in this setup and its verified managed copies. It leaves folder links, bundled files and private edits in place. Agents may need a new session. Independent copies are unaffected. Other tools syncing the setup folder can carry the filename change to another computer. Private sync does not send the switch.
+
+The CLI uses the same review. Run `sopsctl skills disable scene-builder --dry-run`, then replace `--dry-run` with `--confirm <reviewId>` after checking the destinations. Use `skills enable` the same way. `sopsctl skills list --json` includes the disabled state.
 
 Open **Manage files** to rename the skill, add or remove a file, or see file locations. Skill contents stay together in their own folder.
 

@@ -40,3 +40,11 @@ test('Save to library is limited to local skill saves with no other effects', ()
     { retained: ['/previous/scene'] }, { sharedLinks: { scene: ['editor'] } }, { autoShare: [file.id] },
   ]) assert.equal(libraryOnly({ ...plan, ...extra }), false)
 })
+
+test('Restore distinguishes both filenames when a skill switches availability', () => {
+  const entry = library('scene/SKILL.md')
+  const active = {...entry, path:'/library/scene/SKILL.md'}
+  const inactive = {...entry, path:'/library/scene/SKILL.md.disabled', before:entry.after, after:null}
+  const { bundles } = groupReviewFiles([inactive, active], agents)
+  assert.deepEqual(bundles[0].destinations.get('').files.map(file => file.name), ['SKILL.md', 'SKILL.md.disabled'])
+})

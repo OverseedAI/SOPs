@@ -10,6 +10,7 @@ type Selection = {device:string,app:string}
 
 export function SkillReach({skill,file}:{skill:Skill,file?:string}) {
   const {setup} = useDesk()
+  if (skill.disabled) return <p className="muted">Disabled. Files and agent assignments are saved in your library.</p>
   const linked = skill.copies.filter(c=>c.status==='Shared link').length
   const copies = skill.copies.filter(c=>c.status==='Managed copy').length
   const sync = setup.sync
@@ -174,7 +175,7 @@ export function SkillAvailability({skill,copiesFor,close}:{skill:Skill,copiesFor
   const reviewingRequest = !remoteSelected && requests.some(r=>r.app===selected?.id)
   const settings = (type:'agents'|'skillSettings'|'cloud'|'review') => {
     if (window.matchMedia('(max-width: 66rem)').matches) close()
-    if (type==='review') review('apply',copiesFor)
+    if (type==='review') review('apply',copiesFor,skill.renameOrigin ? undefined : skill)
     else show({type})
   }
 
@@ -239,6 +240,7 @@ export function SkillAvailability({skill,copiesFor,close}:{skill:Skill,copiesFor
     {busy && <small role="status">Checking other computers…</small>}
     {(error || check.error) && <Alert>{error || check.error}</Alert>}
     <div className="skill-options mini-stack">
+      {!setup.readOnly && !skill.renameOrigin && <button className="button compact" onClick={()=>settings('review')}>Choose agents</button>}
       {local.length>0 && <button className="link" onClick={()=>settings('agents')}>Manage connected apps</button>}
       <button className="link" onClick={()=>settings('cloud')}>
         {!device ? 'Connect another computer…' : !shared ? 'Choose files to share…' :

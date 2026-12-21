@@ -93,6 +93,8 @@ These examples use the preview CLI in an interactive terminal. For automation, s
 | --- | --- |
 | Inspect this computer without changing it | `sopsctl status` |
 | List connected computers | `sopsctl computers list` |
+| Review disabling a saved skill | `sopsctl skills disable scene-builder --dry-run --json` |
+| Review re-enabling a skill | `sopsctl skills enable scene-builder --dry-run --json` |
 | Review a GitHub skill for a connected app | `sopsctl skills install https://github.com/example/scene-builder --agent codex --dry-run --json` |
 | Find a saved prompt by a phrase | `sopsctl prompts list "timecodes" --show-text` |
 | Read a saved prompt | `sopsctl prompts show <id> --show-text` |

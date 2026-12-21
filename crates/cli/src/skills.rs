@@ -7,19 +7,29 @@ use serde_json::json;
 use sops_core::{
     github::{self, GithubSkill},
     profile::Profile,
+    review::Options,
+    skill_state::SkillAction,
 };
 
 pub(super) fn run(profile: &Profile, command: Skills, output: &Output) -> Result<()> {
-    let Skills::Install {
-        url,
-        skill,
-        name,
-        agent,
-        approval,
-        ..
-    } = command
-    else {
-        return list(profile, output);
+    let enabled = matches!(command, Skills::Enable { .. });
+    let (url, skill, name, agent, approval) = match command {
+        Skills::List => return list(profile, output),
+        Skills::Enable { id, approval } | Skills::Disable { id, approval } => {
+            let options = Options {
+                skill: Some(SkillAction::Switch { id, enabled }),
+                ..Options::default()
+            };
+            return crate::reviewed(profile, options, None, &approval, output);
+        }
+        Skills::Install {
+            url,
+            skill,
+            name,
+            agent,
+            approval,
+            ..
+        } => (url, skill, name, agent, approval),
     };
     ensure!(
         approval.dry_run || approval.confirm.is_some() || (interactive() && !output.json),
@@ -92,7 +102,7 @@ fn list(profile: &Profile, output: &Output) -> Result<()> {
         .map(|skill| {
             json!({
                 "id": skill.id, "apps": skill.apps, "appliedApps": skill.applied_apps, "availableApps": skill.available_apps,
-                "fileCount": skill.files.len(),
+                "fileCount": skill.files.len(), "disabled": skill.disabled,
                 "edited": skill.edited, "removed": skill.removed, "shared": skill.shared,
             })
         })
@@ -103,18 +113,23 @@ fn list(profile: &Profile, output: &Output) -> Result<()> {
         }
         for skill in &skills {
             println!(
-                "{} — {} (available to {})",
+                "{} — {} ({})",
                 terminal_text(&skill.id),
                 terminal_text(&skill.name),
-                if skill.available_apps.is_empty() {
+                if skill.disabled {
+                    "disabled".to_owned()
+                } else if skill.available_apps.is_empty() {
                     "no verified agents".to_owned()
                 } else {
-                    skill
-                        .available_apps
-                        .iter()
-                        .cloned()
-                        .collect::<Vec<_>>()
-                        .join(", ")
+                    format!(
+                        "available to {}",
+                        skill
+                            .available_apps
+                            .iter()
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
                 }
             );
         }

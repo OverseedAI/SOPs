@@ -371,6 +371,7 @@ fn reviewed(
             "destination": workspace.state.setup.root,
             "targets": plan.options.targets,
             "copiesFor": options.copies_for,
+            "skill": options.skill,
             "savedInstructions": options.saved_instructions,
             "reviewId": plan.token,
             "canConfirm": can_confirm,

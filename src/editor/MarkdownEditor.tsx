@@ -182,7 +182,27 @@ export const MarkdownEditor = forwardRef<EditorHandle, MarkdownEditorProps>(func
       doc: source.text,
       extensions: [
         settings.of(editorSettings(initial)),
-        markdown({ addKeymap: false }),
+        markdown({
+          addKeymap: false,
+          extensions: docId.endsWith("/SKILL.md") ? [{
+            defineNodes: [{name: "SkillHeader", block: true}],
+            parseBlock: [{
+              name: "SkillHeader",
+              before: "HorizontalRule",
+              parse(context, line) {
+                if (context.lineStart !== 0 || !/^\uFEFF?---[ \t]*$/.test(line.text)) return false;
+                while (context.nextLine()) {
+                  if (/^(?:---|\.\.\.)[ \t]*$/.test(line.text)) {
+                    context.nextLine();
+                    break;
+                  }
+                }
+                context.addElement(context.elt("SkillHeader", 0, context.prevLineEnd()));
+                return true;
+              },
+            }],
+          }] : [],
+        }),
         markdownStyle,
         listLayout,
         draftMarkers,

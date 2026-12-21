@@ -155,7 +155,7 @@ impl Workspace {
             valid_source(id),
             "Choose a supported instruction or skill file."
         );
-        read(&checked(&self.state.setup.root, id)?)
+        read(&self.source_path(id)?)
     }
 
     pub fn content(&self, id: &str) -> Result<Option<String>> {

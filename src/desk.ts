@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, type RefObject } from 'react'
-import type { Action, Setup, Summary } from './api'
+import type { Action, Setup, Skill, Summary } from './api'
 import type { useDraft } from './useDraft'
 import type { usePrivateSync } from './usePrivateSync'
 import type { EditorHandle } from './editor/MarkdownEditor'
 
 export type Panel =
-  | { type: 'review', action: Action, receipt?: string, copiesFor?:string }
+  | { type: 'review', action: Action, receipt?: string, copiesFor?:string, skill?:Skill }
+  | { type: 'switchSkill', skill: Skill }
   | { type: 'agents' | 'computers' | 'history' | 'diagnostics' | 'search' | 'capture' | 'move' | 'conflict' | 'audience' | 'githubSkill' | 'newSkill' | 'skillSettings' | 'manageDrafts' }
   | { type: 'cloud', publish?: boolean }
   | { type: 'publish', id: string }
@@ -41,7 +42,7 @@ export type Desk = ShellActions & {
   target: (agent:string, host:string) => void
   changes: number
   revision: number
-  review: (action?: Action, copiesFor?:string) => void
+  review: (action?: Action, copiesFor?:string, skill?: Skill) => void
   task: (fn: () => Promise<unknown>) => void
 }
 

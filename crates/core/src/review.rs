@@ -1,6 +1,11 @@
 use crate::{
-    documents::skill_id, history::Receipt, profile::Workspace, rules::RuleHint,
-    skills::SkillBundle, storage::*,
+    documents::skill_id,
+    history::Receipt,
+    profile::Workspace,
+    rules::RuleHint,
+    skill_state::{SkillAction, DISABLED, ENABLED},
+    skills::SkillBundle,
+    storage::*,
 };
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -25,6 +30,8 @@ pub struct Options {
     pub overwrite: BTreeSet<String>,
     pub receipt: Option<String>,
     pub copies_for: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skill: Option<SkillAction>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub saved_instructions: bool,
 }
@@ -84,12 +91,21 @@ impl Change {
         Ok(Self {
             kind: Kind::Source,
             id: id.into(),
-            path: checked(&ws.state.setup.root, id)?,
+            path: ws.source_path(id)?,
             before,
             after,
             previous: None,
             needs_approval: false,
         })
+    }
+}
+
+impl Options {
+    fn only_skill(&self) -> Option<&str> {
+        match &self.skill {
+            Some(SkillAction::Save { id, .. }) => Some(id),
+            _ => self.copies_for.as_deref(),
+        }
     }
 }
 
@@ -154,7 +170,7 @@ impl Review {
                 folders.insert(dir, id);
             }
         }
-        let only = self.options.copies_for.as_deref();
+        let only = self.options.only_skill();
         let desired = ws.proposed_copies(&self.options.targets, only)?;
         let current = &ws.state.ledger.copies;
         for (path, recorded) in current {
@@ -244,9 +260,36 @@ impl Review {
         self.record_skills(ws)
     }
 
+    fn record_skill(&mut self, ws: &Workspace, action: SkillAction) -> Result<()> {
+        let (id, apps, expected) = match action {
+            SkillAction::Switch { id, enabled } => return self.switch_skill(ws, &id, enabled),
+            SkillAction::Save { id, apps, expected } => (id, apps, expected),
+        };
+        validate_name(&id)?;
+        ensure!(
+            ws.link_targets(&id) == expected,
+            "The selected agents changed. Reopen this skill to review them."
+        );
+        ensure!(
+            !ws.state
+                .ledger
+                .renames
+                .iter()
+                .any(|(name, old)| *name == id || old.original == id),
+            "Review the renamed skill together with its original files."
+        );
+        let mut view = ws.preview_workspace();
+        view.stage_links(&id, apps.clone())?;
+        self.options.targets = ws.state.ledger.links.get(&id).cloned().unwrap_or_default();
+        self.options.targets.extend(apps);
+        self.record_sources(&view)?;
+        self.auto_share = crate::cloud::automatic::shared_edits(ws, &self.changes);
+        self.record_skills(&view)
+    }
+
     fn record_sources(&mut self, ws: &Workspace) -> Result<()> {
         let ledger = &ws.state.ledger;
-        let only = self.options.copies_for.as_deref();
+        let only = self.options.only_skill();
         for (id, apps) in &ledger.link_drafts {
             if only.is_some_and(|skill| skill != id) {
                 continue;
@@ -307,7 +350,18 @@ impl Review {
                 after: link.before.clone(),
             });
         }
+        let saved_paths: BTreeSet<_> = backup.changes.iter().map(|change| &change.path).collect();
         for old in backup.changes.iter().rev() {
+            if old.kind != Kind::Output
+                && (old.path.ends_with(ENABLED) || old.path.ends_with(DISABLED))
+            {
+                let other = old.path.with_file_name(if old.path.ends_with(ENABLED) {
+                    DISABLED
+                } else {
+                    ENABLED
+                });
+                ensure!(saved_paths.contains(&other) || !other.try_exists()?, "This skill changed between enabled and disabled since the backup. Restore its previous state first.");
+            }
             let current = read(&old.path)?;
             if current == old.before {
                 continue;
@@ -447,6 +501,23 @@ impl Workspace {
             options,
             ..Review::default()
         };
+        if let Some(skill) = plan.options.skill.clone() {
+            ensure!(
+                local
+                    && plan.options.action == Action::Apply
+                    && plan.options.copies_for.is_none()
+                    && plan.options.receipt.is_none()
+                    && plan.options.overwrite.is_empty()
+                    && !plan.options.saved_instructions,
+                "Review this skill separately from other changes."
+            );
+            plan.options.targets.clear();
+            if let Err(error) = plan.record_skill(self, skill) {
+                plan.blocked.push(error.to_string());
+            }
+            plan.seal(self)?;
+            return Ok(plan);
+        }
         match (plan.options.action, plan.options.copies_for.clone()) {
             (Action::Restore, None) => plan.restore(self)?,
             (Action::Apply, Some(id)) if local => {

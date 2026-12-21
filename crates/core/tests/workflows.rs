@@ -491,6 +491,16 @@ fn existing_skill_links_are_visible_without_becoming_managed_copies() -> Result<
     assert!(plan.links.is_empty() && plan.changes.len() == 1);
     ws.confirm(here(), &plan.token)?;
     assert!(ws.state.ledger.copies.is_empty() && ws.state.ledger.links.is_empty());
+    let pause = ws.review(switch_skill(id, false))?;
+    assert_eq!(pause.shared_links[id], skill.available_apps);
+    ws.confirm(pause.options, &pause.token)?;
+    assert!(ws.skills()?[0].available_apps.is_empty());
+    assert_eq!(fs::read_link(&codex)?, shared);
+    assert!(!codex.join("SKILL.md").exists());
+    let resume = ws.review(switch_skill(id, true))?;
+    assert_eq!(resume.shared_links[id], skill.available_apps);
+    ws.confirm(resume.options, &resume.token)?;
+    assert_eq!(ws.skills()?[0].available_apps, skill.available_apps);
     assert_eq!(fs::read_link(&codex)?, shared);
     assert_eq!(
         fs::read_to_string(codex.join("SKILL.md"))?,
@@ -760,5 +770,181 @@ fn reviewed_install_binds_the_download_and_preserves_other_drafts() -> Result<()
     assert!(ws.document(&skill_path(&other))?.draft);
     assert!(ws.state.ledger.link_drafts.contains_key(&other));
     assert!(!ws.agent("codex")?.output.exists());
+    Ok(())
+}
+
+fn switch_skill(id: &str, enabled: bool) -> Options {
+    Options {
+        skill: Some(sops_core::skill_state::SkillAction::Switch {
+            id: id.into(),
+            enabled,
+        }),
+        ..Options::default()
+    }
+}
+
+fn save_skill(id: &str, apps: BTreeSet<String>, expected: BTreeSet<String>) -> Options {
+    Options {
+        skill: Some(sops_core::skill_state::SkillAction::Save {
+            id: id.into(),
+            apps,
+            expected,
+        }),
+        ..Options::default()
+    }
+}
+
+#[test]
+fn selecting_agents_installs_only_the_reviewed_skill_and_its_assets() -> Result<()> {
+    let (_dir, mut ws) = local()?;
+    let apps: BTreeSet<String> = ["codex", "claude", "pi", "antigravity"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    for name in &apps {
+        let mut agent = ws.agent(name)?.clone();
+        agent.enabled = true;
+        agent.create_dirs = true;
+        ws.set_agent(agent)?;
+    }
+    draft(&mut ws, SHARED, "Keep this draft")?;
+    let other = ws.new_skill("Outline", "Plan work", None)?;
+    ws.set_links(&other, here().targets)?;
+    let id = ws.new_skill("Recap", "Meeting notes", None)?;
+    draft(&mut ws, "shared/skills/recap/assets/demo.txt", "Example")?;
+    let selection = save_skill(&id, apps.clone(), BTreeSet::new());
+    let plan = ws.review(selection.clone())?;
+    assert!(plan.can_confirm(), "{:?}", plan.blocked);
+    assert_eq!(plan.changes.len(), 10);
+    assert_eq!(plan.links[0].after, apps);
+    assert!(plan.outputs.is_empty() && ws.link_targets(&id).is_empty());
+    assert!(ws
+        .confirm(
+            save_skill(&id, here().targets, BTreeSet::new()),
+            &plan.token
+        )
+        .is_err());
+    ws.confirm(plan.options, &plan.token)?;
+    let skill = ws.skills()?.into_iter().find(|item| item.id == id).unwrap();
+    assert_eq!(skill.available_apps, apps);
+    assert_eq!(skill.applied_apps, apps);
+    assert!(ws.document(SHARED)?.draft && ws.document(&skill_path(&other))?.draft);
+    assert_eq!(ws.link_targets(&other), here().targets);
+    assert!(!ws.review(selection)?.can_confirm());
+    for app in &apps {
+        let agent = ws.agent(app)?;
+        assert!(!agent.output.exists());
+        assert_eq!(
+            fs::read_to_string(agent.skills.as_ref().unwrap().join("recap/assets/demo.txt"))?,
+            "Example"
+        );
+    }
+    let fewer = ws.review(save_skill(&id, here().targets, apps))?;
+    assert_eq!(fewer.changes.len(), 6);
+    ws.confirm(fewer.options, &fewer.token)?;
+    assert_eq!(
+        ws.skills()?
+            .into_iter()
+            .find(|item| item.id == id)
+            .unwrap()
+            .available_apps,
+        here().targets
+    );
+    Ok(())
+}
+
+#[test]
+fn disabled_skill_keeps_assignments_drafts_and_assets_across_reopen_and_restore() -> Result<()> {
+    let (_dir, mut ws) = local()?;
+    let id = ws.new_skill("Scenes", "Draw a sunset", None)?;
+    let key = skill_path(&id);
+    draft(&mut ws, "shared/skills/scenes/guide.txt", "Guide")?;
+    let plan = ws.review(save_skill(&id, here().targets, BTreeSet::new()))?;
+    ws.confirm(plan.options, &plan.token)?;
+    let shared = ws.state.setup.root.join(&key);
+    let copy = ws
+        .agent("codex")?
+        .skills
+        .as_ref()
+        .unwrap()
+        .join("scenes/SKILL.md");
+    let original = fs::read(&shared)?;
+    draft(&mut ws, &key, "Changed description")?;
+    let pause = ws.review(switch_skill(&id, false))?;
+    assert!(pause.can_confirm(), "{:?}", pause.blocked);
+    ws.confirm(pause.options, &pause.token)?;
+    let profile = ws.profile.clone();
+    drop(ws);
+    let mut ws = profile.open()?;
+    for file in [&copy, &shared] {
+        assert!(!file.exists());
+        assert_eq!(
+            fs::read(file.with_file_name("SKILL.md.disabled"))?,
+            original
+        );
+        assert_eq!(
+            fs::read_to_string(file.with_file_name("guide.txt"))?,
+            "Guide"
+        );
+    }
+    let skills = ws.skills()?;
+    assert!(skills[0].disabled && skills[0].shared && skills[0].edited);
+    assert!(skills[0].available_apps.is_empty());
+    assert_eq!(skills[0].applied_apps, here().targets);
+    assert_eq!(skills[0].files.len(), 2);
+    assert!(ws
+        .search(
+            "description",
+            &SearchFilter {
+                agent: Some("codex".into()),
+                ..Default::default()
+            }
+        )?
+        .is_empty());
+    assert_eq!(ws.document(&key)?.text, "Changed description");
+    let update = ws.review(here())?;
+    assert!(update.can_confirm(), "{:?}", update.blocked);
+    ws.confirm(update.options, &update.token)?;
+    assert!(!copy.exists() && !shared.exists());
+    let resume = ws.review(switch_skill(&id, true))?;
+    let receipt = ws.confirm(resume.options, &resume.token)?;
+    assert_eq!(ws.skills()?[0].available_apps, here().targets);
+    assert_eq!(fs::read_to_string(&copy)?, "Changed description");
+    let restore = ws.review(Options {
+        action: Action::Restore,
+        receipt: Some(receipt.id),
+        ..Default::default()
+    })?;
+    ws.confirm(restore.options, &restore.token)?;
+    assert!(ws.skills()?[0].disabled && !copy.exists() && !shared.exists());
+    let resume = ws.review(switch_skill(&id, true))?;
+    ws.confirm(resume.options, &resume.token)?;
+    assert_eq!(ws.skills()?[0].available_apps, here().targets);
+    Ok(())
+}
+
+#[test]
+fn switch_never_clobbers_an_external_copy_or_a_conflicting_entry() -> Result<()> {
+    let (_dir, mut ws) = local()?;
+    let id = ws.new_skill("Pages", "Page notes", None)?;
+    let install = ws.review(save_skill(&id, here().targets, BTreeSet::new()))?;
+    ws.confirm(install.options, &install.token)?;
+    let source = ws.state.setup.root.join(skill_path(&id));
+    let copy = ws
+        .agent("codex")?
+        .skills
+        .as_ref()
+        .unwrap()
+        .join("pages/SKILL.md");
+    let pause = ws.review(switch_skill(&id, false))?;
+    let collision = source.with_file_name("SKILL.md.disabled");
+    fs::write(&collision, "Private")?;
+    assert!(ws.confirm(pause.options, &pause.token).is_err());
+    assert_eq!(fs::read_to_string(&collision)?, "Private");
+    fs::remove_file(collision)?;
+    fs::write(&copy, "Other")?;
+    assert!(!ws.review(switch_skill(&id, false))?.can_confirm());
+    assert_eq!(fs::read_to_string(&copy)?, "Other");
+    assert!(source.exists());
     Ok(())
 }

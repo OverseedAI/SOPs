@@ -114,7 +114,9 @@ export type RuleHint = { repeated:boolean, first:Hit, second:Hit }
 export type Preview = { sections: Section[], text: string, hints: RuleHint[] }
 export type Hit = { id: string, text: string, line: number }
 export type Action = 'apply' | 'restore'
-export type Options = { action: Action, targets: string[], overwrite: string[], receipt?: string, copiesFor?: string }
+export type SkillAction = { mode: 'switch', id: string, enabled: boolean } |
+  { mode: 'save', id: string, apps: string[], expected: string[] }
+export type Options = { action: Action, targets: string[], overwrite: string[], receipt?: string, copiesFor?: string, skill?: SkillAction }
 export type Change = {
   kind: 'source' | 'output' | 'skill'
   id: string
@@ -159,6 +161,8 @@ export type Skill = {
   apps: string[]
   appliedApps: string[]
   availableApps: string[]
+  saved: boolean
+  disabled: boolean
   edited: boolean
   renameOrigin: string | null
   removed: boolean

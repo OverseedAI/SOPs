@@ -39,6 +39,9 @@ impl Placement {
 }
 
 fn placement(ws: &Workspace, agent: &Agent, skill: &str) -> Option<Placement> {
+    if ws.skill_disabled(skill).unwrap_or(true) {
+        return None;
+    }
     let selected = ws
         .state
         .ledger

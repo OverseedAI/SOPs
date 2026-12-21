@@ -2,55 +2,16 @@ import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { call, skillFile, skillOf, type Skill } from './api'
 import { Alert, Dialog, Menu, Select, useAction, useLoad } from './components/Controls'
+import { SkillSwitch } from './components/SkillControls'
 import { Diff } from './components/Diff'
 import { useDesk, useEditorFocus } from './desk'
 import { MarkdownEditor, type EditorHandle } from './editor/MarkdownEditor'
 import { ReviewButton } from './Instructions'
 import type { Draft } from './useDraft'
 import { SkillAvailability, SkillReach } from './SkillAvailability'
+import { purposeField, replacePurpose } from './skillMetadata'
 import './library.css'
 import './skills.css'
-
-function scalar(token: string): string | undefined {
-  if (token.startsWith('"')) {
-    try {
-      const value: unknown = JSON.parse(token)
-      return typeof value === 'string' ? value : undefined
-    } catch {
-      return undefined
-    }
-  }
-  if (/^'(?:[^']|'')*'$/.test(token)) return token.slice(1, -1).replace(/''/g, "'")
-  if (/^[a-zA-Z][^\[\]{}:#\t]*$/.test(token) && !/^(true|false|null)$/i.test(token)) return token
-  return undefined
-}
-
-function purposeField(text: string) {
-  const block = /^(?:\uFEFF)?---[ \t]*\r?\n((?:(?!^(?:---|\.\.\.)[ \t]*\r?$)[^\r\n]*\r?\n)*)^---[ \t]*(?:\r?\n|$)/m.exec(text)
-  if (!block || block.index !== 0) return null
-  const prefix = block[0]
-  const metadata = block[1]
-  const keys = new Set<string>()
-  let offset = prefix.indexOf('\n') + 1
-  let purpose: { value: string, from: number, to: number } | undefined
-  for (const line of metadata.match(/[^\n]*\n/g) ?? []) {
-    const field = /^([a-zA-Z][\w-]*):([ \t]+)("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^#]*?)(?:[ \t]+#.*|[ \t]*)\r?\n$/.exec(line)
-    if (field) {
-      const [, key, spacing, token] = field
-      const value = scalar(token)
-      if (value === undefined || /[\r\n]/.test(value) || keys.has(key)) return null
-      keys.add(key)
-      if (key === 'description') {
-        const from = offset + key.length + 1 + spacing.length
-        purpose = { value, from, to: from + token.length }
-      }
-    } else if (!/^[ \t]*(?:#.*)?\r?\n$/.test(line)) {
-      return null
-    }
-    offset += line.length
-  }
-  return purpose && prefix.endsWith('\n') ? { ...purpose, prefix } : null
-}
 
 function assetName(id: string) {
   return id.split('/').slice(3).join('/')
@@ -69,6 +30,7 @@ function localConflict(skill: Skill) {
 
 function skillStatus(skill: Skill) {
   if (skill.removed) return 'Removal drafted'
+  if (skill.disabled) return skill.edited ? 'Disabled · Edited' : 'Disabled'
   if (localConflict(skill)) return 'Local conflict'
   if (skill.edited) return 'Edited'
   if (!skill.shared) return 'Local only'
@@ -81,7 +43,7 @@ function useSkills() {
 }
 
 export function Skills() {
-  const { draft, source, show, setup, info, sync } = useDesk()
+  const { draft, source, show, setup, info, sync, review } = useDesk()
   const [visible,setVisible] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const closeAvailability = () => {
@@ -99,6 +61,8 @@ export function Skills() {
   const available = chosen?.availableApps.length ?? 0
   const request = sync.skills.incoming[0]
   const canInspect = chosen?.shared && !chosen.removed
+  const reviewSkill = canInspect && !chosen.renameOrigin && !setup.readOnly ? chosen : undefined
+  const chooseDirectly = reviewSkill && !available && !visible && !sync.skills.device && !localConflict(reviewSkill)
   const copiesFor = canInspect && setup.linkDrafts.includes(chosen.id) &&
     !doc?.dirty && !setup.drafts.some(path=>skillOf(path)===chosen.id) ? chosen.id : undefined
   const search = query.trim().toLowerCase()
@@ -168,12 +132,16 @@ export function Skills() {
           {canInspect && <SkillReach skill={chosen} file={doc?.id}/>}
         </div>
         <div className="doc-buttons">
-          {canInspect && <button className="button quiet skill-count" ref={trigger} aria-expanded={visible}
-            aria-controls={visible ? 'skill-availability' : undefined} onClick={() => setVisible(value=>!value)}>
+          {reviewSkill?.saved && <SkillSwitch skill={reviewSkill}/>}
+          {canInspect && !chosen.disabled && <button className="button quiet skill-count" ref={trigger} aria-haspopup={chooseDirectly ? "dialog" : undefined} aria-expanded={chooseDirectly ? undefined : visible}
+            aria-controls={visible ? 'skill-availability' : undefined} onClick={() => {
+              if (chooseDirectly) review('apply',undefined,reviewSkill)
+              else setVisible(value=>!value)
+            }}>
             {available ? available + (available === 1 ? ' agent on this ' : ' agents on this ') + info.platform : 'Choose agents'}
-            <ChevronDown size={14} aria-hidden="true"/>
+            {!chooseDirectly && <ChevronDown size={14} aria-hidden="true"/>}
           </button>}
-          <ReviewButton copiesFor={copiesFor}/>
+          <ReviewButton skill={reviewSkill} copiesFor={copiesFor}/>
         </div>
       </header>
       {navigation.error && <Alert>{navigation.error}</Alert>}
@@ -216,7 +184,7 @@ export function Skills() {
           {inventory.busy ? 'Loading skill…' : chosen ? 'This file is no longer available.' : 'Select a skill to open it.'}
         </div>}
       </div>
-      {visible && canInspect && <SkillAvailability key={chosen.id} skill={chosen} copiesFor={copiesFor} close={closeAvailability}/>}
+      {visible && canInspect && !chosen.disabled && <SkillAvailability key={chosen.id} skill={chosen} copiesFor={copiesFor} close={closeAvailability}/>}
       </div>
     </section>
   </main>
@@ -225,7 +193,7 @@ export function Skills() {
 function SkillEditor({ doc }: { doc: Draft }) {
   const { draft, setup, editor } = useDesk()
   const bodyEditor = useRef<EditorHandle>(null)
-  const purpose = useRef<HTMLInputElement>(null)
+  const purpose = useRef<HTMLTextAreaElement>(null)
   const text = useRef(doc.text)
   text.current = doc.text
   const main = doc.id === skillFile(skillOf(doc.id) ?? '')
@@ -258,15 +226,8 @@ function SkillEditor({ doc }: { doc: Draft }) {
   return <div className="source-content skills-source">
     {field ? <label className="skills-purpose">
       <span>When to use this skill</span>
-      <input ref={purpose} value={field.value} readOnly={readOnly} onChange={event => {
-        const current = purposeField(text.current)
-        const description = event.target.value
-        if (current && description !== current.value) {
-          const quoted = JSON.stringify(description).replace(/[\u0085\u2028\u2029]/g, char =>
-            '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'))
-          update(text.current.slice(0, current.from) + quoted + text.current.slice(current.to))
-        }
-      }}/>
+      <textarea ref={purpose} rows={2} value={field.value} readOnly={readOnly}
+        onChange={event => update(replacePurpose(text.current, event.target.value))}/>
     </label> : main && <p className="skills-source-note muted">Editing the complete SKILL.md, including its metadata.</p>}
     <MarkdownEditor ref={bodyEditor} docId={setup.root + '/' + doc.id + (field ? '#body' : '')}
       ariaLabel={assetName(doc.id)} value={value} base={base.slice(baseField?.prefix.length ?? 0)}
@@ -494,10 +455,11 @@ function EditSkill({ skill }: { skill: Skill }) {
           notify('Rename saved to the private draft.')
         })
       }}>
-        <label className="field grow">New skill name<input required disabled={busy} value={rename}
+        <label className="field grow">New skill name<input required disabled={busy || skill.disabled} value={rename}
           onChange={event => setRename(event.target.value)}/></label>
+        {skill.disabled && <small>Enable this skill before renaming it.</small>}
         {rename.trim() && shared.length > 0 && <p className="hint">Renaming this skill will break existing links for {shared.map(copy=>copy.location).join(', ')}. SOPs leaves those links in place.</p>}
-        <button className="button" disabled={busy || !rename.trim()}>Draft rename</button>
+        <button className="button" disabled={busy || skill.disabled || !rename.trim()}>Draft rename</button>
       </form>
     </>}
     {!readOnly && <div className="stack">

@@ -219,9 +219,18 @@ function Workspace({reopen, updates}: {reopen: () => void, updates: ReturnType<t
       pageTo('prompts')
     },
     agent, host: host || setup.host, target: (a,h) => {setAgent(a);setHost(h)},
-    changes,revision, review: (action = 'apply',copiesFor) => task(async () => {
+    changes,revision, review: (action = 'apply',copiesFor,skill) => task(async () => {
       await draft.save()
-      show({type:'review', action, copiesFor})
+      if (!skill && !copiesFor && action === 'apply' && !setup.readOnly) {
+        const pending = new Set([...setup.linkDrafts, ...setup.drafts.map(skillOf)])
+        if (draft.doc?.dirty) pending.add(skillOf(draft.doc.id))
+        const [id] = pending
+        if (id && pending.size === 1) {
+          skill = (await call('skills')).find(item =>
+            item.id === id && item.shared && !item.removed && !item.renameOrigin)
+        }
+      }
+      show({type:'review', action, copiesFor, skill})
     }),task
   }
   return <DeskContext.Provider value={context}>
